@@ -1,0 +1,532 @@
+{
+ "chapter": "03",
+ "notebook": "03-Names-Names-Names.ipynb",
+ "setup": [
+  "CREATE OR REPLACE MACRO soundex(name) AS (\n    SELECT CASE WHEN s = '' THEN '0000' ELSE\n        substr(s, 1, 1) || left(regexp_replace(substr(\n            regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(c,\n                '11+', '1', 'g'), '22+', '2', 'g'), '33+', '3', 'g'), '44+', '4', 'g'), '55+', '5', 'g'), '66+', '6', 'g'),\n            2), '[^0-9]', '', 'g') || '000', 3)\n    END\n    FROM (SELECT s, translate(substr(s, 1, 1) || regexp_replace(substr(s, 2), '[HW]', '', 'g'),\n                              'BFPVCGJKQSXZDTLMNR', '111122222222334556') AS c\n          FROM (SELECT coalesce(upper(regexp_extract(name, '^[A-Za-z]+')), '') AS s))\n)"
+ ],
+ "cases": [
+  {
+   "id": "NB03-C004",
+   "inventory": "NB03-C004",
+   "sql": [
+    "SELECT",
+    "    /*",
+    "       Note the doubled single quote counts as a single character",
+    "    */",
+    "    REPLACE",
+    "    (",
+    "        TRANSLATE(LastName, '.,-''()[]`', '         '), ' ', ''",
+    "    ) AS \"Normalized Last Name\"",
+    "FROM crm.NormalizedCustomer",
+    "WHERE LastName IN ('O''Connor')",
+    "ORDER BY LastName",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": ["Normalized Last Name"],
+    "rows": [["OConnor"]]
+   }
+  },
+  {
+   "id": "NB03-C007",
+   "inventory": "NB03-C007",
+   "sql": [
+    "WITH v AS",
+    "(",
+    "    SELECT",
+    "        'O''Fallon' AS City,   /* How we store it   */",
+    "        'OFallon'   AS USPSCity /* How USPS wants it */",
+    ")",
+    "/*",
+    "   TRANSLATE, REPLACE and compare both sides.",
+    "*/",
+    "SELECT",
+    "    City,",
+    "    USPSCity AS \"USPS City\",",
+    "    CASE City",
+    "        WHEN USPSCity THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do They Match?\",",
+    "    REPLACE",
+    "    (",
+    "        TRANSLATE(City, '.,-''()[]`', '         '), ' ', ''",
+    "    ) AS \"Norm. City\",",
+    "    REPLACE",
+    "    (",
+    "        TRANSLATE(USPSCity, '.,-''()[]`', '         '), ' ', ''",
+    "    ) AS \"Norm. USPS City\",",
+    "    CASE REPLACE(TRANSLATE(City, '.,-''()[]`', '         '), ' ', '')",
+    "        WHEN REPLACE(TRANSLATE(USPSCity, '.,-''()[]`', '         '), ' ', '')",
+    "            THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do They Match Now?\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["City", "USPS City", "Do They Match?", "Norm. City", "Norm. USPS City", "Do They Match Now?"],
+    "rows": [["O'Fallon", "OFallon", "No Match!", "OFallon", "OFallon", "Match!"]]
+   }
+  },
+  {
+   "id": "NB03-C009-B1",
+   "inventory": "NB03-C009-B1",
+   "sql": [
+    "SELECT",
+    "    LastName AS \"As Entered\",",
+    "    REPLACE(TRANSLATE(LastName, '.,-''()[]`', '         '), ' ', '') AS \"Normalized\"",
+    "FROM (VALUES",
+    "    ('Snedley, Jr.'),",
+    "    ('Snedley, Jr'),",
+    "    ('Snedley Jr.'),",
+    "    ('Snedley Jr')",
+    ") AS t(LastName);"
+   ],
+   "expect": {
+    "columns": ["As Entered", "Normalized"],
+    "rows": [
+     ["Snedley, Jr.", "SnedleyJr"],
+     ["Snedley, Jr", "SnedleyJr"],
+     ["Snedley Jr.", "SnedleyJr"],
+     ["Snedley Jr", "SnedleyJr"]
+    ]
+   }
+  },
+  {
+   "id": "NB03-C011",
+   "inventory": "NB03-C011",
+   "sql": [
+    "SELECT",
+    "    LastName AS \"Last Name\",",
+    "    LEFT(LastName,",
+    "        /*",
+    "           If a comma and space are found...",
+    "        */",
+    "        CASE WHEN INSTR(LastName, ', ') > 0",
+    "            /*",
+    "               ...then use the length before it.",
+    "            */",
+    "            THEN INSTR(LastName, ', ') - 1",
+    "            /*",
+    "               Else use the string length.",
+    "            */",
+    "            ELSE LENGTH(LastName) END) AS \"Normalized Last Name\",",
+    "    RIGHT(LastName,",
+    "        /*",
+    "           If a comma and space are found...",
+    "        */",
+    "        CASE WHEN INSTR(LastName, ', ') > 0",
+    "            /*",
+    "               ...then use the length of what follows them.",
+    "            */",
+    "            THEN LENGTH(LastName) - INSTR(LastName, ', ') - 1",
+    "            /*",
+    "               Else there is none.",
+    "            */",
+    "            ELSE 0 END) AS \"Suffix\"",
+    "FROM crm.NormalizedCustomer",
+    "WHERE",
+    "    LastName LIKE 'Snedley%'",
+    "ORDER BY LastName;"
+   ],
+   "expect": {
+    "columns": ["Last Name", "Normalized Last Name", "Suffix"],
+    "rows": [
+     ["Snedley", "Snedley", ""],
+     ["Snedley", "Snedley", ""],
+     ["Snedley", "Snedley", ""],
+     ["Snedley", "Snedley", ""],
+     ["Snedley, Jr.", "Snedley", "Jr."]
+    ]
+   }
+  },
+  {
+   "id": "NB03-C011-other-lengths",
+   "inventory": "NB03-C011",
+   "sql": [
+    "SELECT",
+    "    LastName AS \"Last Name\",",
+    "    LEFT(LastName, INSTR(LastName, ', ') - 1) AS \"Normalized Last Name\",",
+    "    RIGHT(LastName, LENGTH(LastName) - INSTR(LastName, ', ') - 1) AS \"Suffix\"",
+    "FROM (VALUES",
+    "    ('Smith, Jr.'),",
+    "    ('Woodsworth-Biggleson, III'),",
+    "    ('Snedley, Jr.')",
+    ") AS t(LastName)",
+    "ORDER BY LENGTH(LastName);"
+   ],
+   "expect": {
+    "columns": ["Last Name", "Normalized Last Name", "Suffix"],
+    "rows": [
+     ["Smith, Jr.", "Smith", "Jr."],
+     ["Snedley, Jr.", "Snedley", "Jr."],
+     ["Woodsworth-Biggleson, III", "Woodsworth-Biggleson", "III"]
+    ]
+   }
+  },
+  {
+   "id": "NB03-C014",
+   "inventory": "NB03-C014",
+   "sql": [
+    "SELECT",
+    "    REPLACE(",
+    "        TRANSLATE(",
+    "            LEFT(LastName,",
+    "                /*",
+    "                   If a space is found...",
+    "                */",
+    "                CASE WHEN INSTR(LastName, ' ') > 0",
+    "                    /*",
+    "                       ...then use its location.",
+    "                    */",
+    "                    THEN INSTR(LastName, ' ') - 1",
+    "                    /*",
+    "                       Else use this calculation instead.",
+    "                    */",
+    "                    ELSE LENGTH(LastName)",
+    "                    END",
+    "                ),",
+    "            '.,-''()[]`', /* Translate these characters */",
+    "            '         '   /* ...into spaces             */",
+    "            ),",
+    "        /*",
+    "           Replace spaces with empty strings",
+    "        */",
+    "        ' ', '') AS \"Normalized Last Name\"",
+    "FROM crm.NormalizedCustomer",
+    "WHERE",
+    "    LastName IN ('Snedley, Jr.', 'O''Connor')",
+    "ORDER BY LastName;"
+   ],
+   "expect": {
+    "columns": ["Normalized Last Name"],
+    "rows": [["OConnor"], ["Snedley"]]
+   }
+  },
+  {
+   "id": "NB03-C017",
+   "inventory": "NB03-C017",
+   "sql": [
+    "SELECT",
+    "    REPLACE(",
+    "        TRANSLATE(",
+    "            LEFT(LastName,",
+    "                /*",
+    "                   If a space is found...",
+    "                */",
+    "                CASE WHEN INSTR(LastName, ' ') > 0",
+    "                    /*",
+    "                       ...then use its location.",
+    "                    */",
+    "                    THEN INSTR(LastName, ' ') - 1",
+    "                    /*",
+    "                       Else use this calculation instead.",
+    "                    */",
+    "                    ELSE LENGTH(LastName)",
+    "                    END",
+    "                ),",
+    "            '.,-''()[]`', /* Translate these characters */",
+    "            '         '   /* ...into spaces             */",
+    "            ),",
+    "        /*",
+    "           Replace spaces with empty strings",
+    "        */",
+    "        ' ', '') AS \"Normalized Last Name\"",
+    "FROM crm.NormalizedCustomer",
+    "WHERE",
+    "    LastName = 'Garcia Lopez';"
+   ],
+   "expect": {
+    "columns": ["Normalized Last Name"],
+    "rows": [["Garcia"]]
+   }
+  },
+  {
+   "id": "NB03-C017-compare",
+   "inventory": "NB03-C017",
+   "sql": [
+    "SELECT",
+    "    LastName AS \"Last Name\",",
+    "    REPLACE(",
+    "        TRANSLATE(",
+    "            LEFT(LastName,",
+    "                CASE WHEN INSTR(LastName, ' ') > 0",
+    "                    THEN INSTR(LastName, ' ') - 1",
+    "                    ELSE LENGTH(LastName)",
+    "                    END",
+    "                ),",
+    "            '.,-''()[]`', '         '),",
+    "        ' ', '') AS \"Normalized Last Name\",",
+    "    REPLACE(TRANSLATE(LastName, '.,-''()[]`', '         '), ' ', '') AS \"Normalized Whole Field\"",
+    "FROM crm.NormalizedCustomer",
+    "WHERE",
+    "    LastName IN ('O''Connor', 'Garcia Lopez')",
+    "ORDER BY LastName;"
+   ],
+   "expect": {
+    "columns": ["Last Name", "Normalized Last Name", "Normalized Whole Field"],
+    "rows": [
+     ["Garcia Lopez", "Garcia", "GarciaLopez"],
+     ["O'Connor", "OConnor", "OConnor"]
+    ]
+   }
+  },
+  {
+   "id": "NB03-C020",
+   "inventory": "NB03-C020",
+   "sql": [
+    "WITH v AS",
+    "(",
+    "    SELECT 'Smith' AS FirstName, 'Smythe' AS SecondName",
+    ")",
+    "SELECT",
+    "    FirstName            AS \"Name #1\",",
+    "    SecondName           AS \"Name #2\",",
+    "    SOUNDEX(FirstName)   AS \"Soundex #1\",",
+    "    SOUNDEX(SecondName)  AS \"Soundex #2\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Name #1", "Name #2", "Soundex #1", "Soundex #2"],
+    "rows": [["Smith", "Smythe", "S530", "S530"]]
+   }
+  },
+  {
+   "id": "NB03-C023",
+   "inventory": "NB03-C023",
+   "sql": [
+    "WITH v AS",
+    "(",
+    "    SELECT 'Snedley' AS FirstName, 'Snedley, Jr.' AS SecondName",
+    ")",
+    "SELECT",
+    "    FirstName            AS \"Name #1\",",
+    "    SecondName           AS \"Name #2\",",
+    "    SOUNDEX(FirstName)   AS \"Soundex #1\",",
+    "    SOUNDEX(SecondName)  AS \"Soundex #2\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Name #1", "Name #2", "Soundex #1", "Soundex #2"],
+    "rows": [["Snedley", "Snedley, Jr.", "S534", "S534"]]
+   }
+  },
+  {
+   "id": "NB03-C026",
+   "inventory": "NB03-C026",
+   "sql": [
+    "WITH v AS",
+    "(",
+    "    SELECT 'Garcia' AS FirstName, 'Garcia-Lopez' AS SecondName, 'Garcia Lopez' AS ThirdName",
+    ")",
+    "SELECT",
+    "    FirstName            AS \"Name #1\",",
+    "    SecondName           AS \"Name #2\",",
+    "    ThirdName            AS \"Name #3\",",
+    "    SOUNDEX(FirstName)   AS \"Soundex #1\",",
+    "    SOUNDEX(SecondName)  AS \"Soundex #2\",",
+    "    SOUNDEX(ThirdName)   AS \"Soundex #3\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Name #1", "Name #2", "Name #3", "Soundex #1", "Soundex #2", "Soundex #3"],
+    "rows": [["Garcia", "Garcia-Lopez", "Garcia Lopez", "G620", "G620", "G620"]]
+   }
+  },
+  {
+   "id": "NB03-C026-reference",
+   "inventory": "NB03-C026",
+   "sql": [
+    "SELECT name AS \"Name\", SOUNDEX(name) AS \"Soundex\"",
+    "FROM (VALUES ('Robert'), ('Rupert'), ('Ashcraft'), ('Pfister'), ('Tymczak'), ('O''Connor')) AS t(name)",
+    "ORDER BY name;"
+   ],
+   "expect": {
+    "columns": ["Name", "Soundex"],
+    "rows": [
+     ["Ashcraft", "A261"],
+     ["O'Connor", "O000"],
+     ["Pfister", "P236"],
+     ["Robert", "R163"],
+     ["Rupert", "R163"],
+     ["Tymczak", "T522"]
+    ]
+   }
+  },
+  {
+   "id": "NB03-C031",
+   "inventory": "NB03-C031",
+   "sql": [
+    "SELECT",
+    "    LastName AS \"Last Name\",",
+    "    LEFT(FirstName, 1) AS \"First Initial\"",
+    "FROM crm.NormalizedCustomer",
+    "WHERE LastName IS NOT NULL",
+    "ORDER BY LastName, FirstName",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": ["Last Name", "First Initial"],
+    "rows": [
+     ["Abdallah", "J"],
+     ["Acey", "G"],
+     ["Acuff", "W"],
+     ["Adkin", "B"],
+     ["Agramonte", "F"],
+     ["Ahle", "D"],
+     ["Albares", "C"],
+     ["Amigon", "M"],
+     ["Amyot", "J"],
+     ["Andreason", "T"]
+    ]
+   }
+  },
+  {
+   "id": "NB03-C035",
+   "inventory": "NB03-C035",
+   "sql": [
+    "WITH v AS",
+    "(",
+    "    SELECT",
+    "        'James'  AS FirstName,   /* Our customer first name field  */",
+    "        'Thomas' AS MiddleName,  /* Our customer middle name field */",
+    "        'Tom'    AS NameToMatch  /* The incoming data to match     */",
+    ")",
+    "SELECT",
+    "    CASE",
+    "    WHEN LEFT(FirstName, 1) =  LEFT(NameToMatch, 1)",
+    "      OR LEFT(MiddleName, 1) = LEFT(NameToMatch, 1)",
+    "        THEN 'Match!'",
+    "    ELSE 'No Match!'",
+    "END AS \"Do They Match?\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Do They Match?"],
+    "rows": [["Match!"]]
+   }
+  },
+  {
+   "id": "NB03-C039",
+   "inventory": "NB03-C039",
+   "sql": [
+    "WITH v AS",
+    "(",
+    "    SELECT",
+    "        'Mortimer' AS FirstName,   /* Our customer first name field */",
+    "        'Junior'   AS Nickname,    /* Our customer nickname field   */",
+    "        'Junior'   AS NameToMatch  /* The incoming data to match    */",
+    ")",
+    "SELECT",
+    "    CASE",
+    "    WHEN LEFT(FirstName, 1) = LEFT(NameToMatch, 1)",
+    "      OR LEFT(Nickname, 1) =  LEFT(NameToMatch, 1)",
+    "        THEN 'Match!'",
+    "    ELSE 'No Match!'",
+    "END AS \"Do They Match?\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Do They Match?"],
+    "rows": [["Match!"]]
+   }
+  },
+  {
+   "id": "NB03-C043-B1",
+   "inventory": "NB03-C043-B1",
+   "sql": [
+    "SELECT",
+    "    FullName AS \"Full Name\",",
+    "    /*",
+    "       Take the first word with LEFT...",
+    "    */",
+    "    LEFT(FullName, INSTR(FullName || ' ', ' ') - 1) AS \"First Word\",",
+    "    /*",
+    "       ...and treat the remainder as a new string.",
+    "    */",
+    "    TRIM(SUBSTRING(FullName, INSTR(FullName || ' ', ' '))) AS \"Remainder\"",
+    "FROM (VALUES",
+    "    ('Mortimer J. Snedley, Jr.'),",
+    "    ('John Smith'),",
+    "    ('Smedley & Sons, L.L.C.'),",
+    "    ('Acme Inc')",
+    ") AS t(FullName);"
+   ],
+   "expect": {
+    "columns": ["Full Name", "First Word", "Remainder"],
+    "rows": [
+     ["Mortimer J. Snedley, Jr.", "Mortimer", "J. Snedley, Jr."],
+     ["John Smith", "John", "Smith"],
+     ["Smedley & Sons, L.L.C.", "Smedley", "& Sons, L.L.C."],
+     ["Acme Inc", "Acme", "Inc"]
+    ]
+   }
+  },
+  {
+   "id": "NB03-C045",
+   "inventory": "NB03-C045",
+   "sql": [
+    "WITH v AS",
+    "(",
+    "    SELECT",
+    "        'Smedley & Sons, L.L.C.' AS FullName,",
+    "        REPLACE",
+    "        (",
+    "            TRANSLATE('Smedley & Sons, L.L.C.', '.,-''()[]`', '         '), ' ', ''",
+    "        ) AS NormalizedName",
+    ")",
+    "SELECT",
+    "    FullName       AS \"Full Name\",",
+    "    NormalizedName AS \"Normalized Full Name\",",
+    "    /*",
+    "       Important to use normalized name here to rid us of that",
+    "       pesky punctuation first. UPPER makes the test ignore case,",
+    "       as the SQL Server collation of the original did.",
+    "    */",
+    "    CASE",
+    "        WHEN RIGHT(UPPER(NormalizedName), 3)  IN ('LLC', 'INC')   THEN 'Business'",
+    "        WHEN RIGHT(UPPER(NormalizedName), 4)  IN ('CORP')         THEN 'Business'",
+    "        WHEN RIGHT(UPPER(NormalizedName), 5)  IN ('TRUST')        THEN 'Business'",
+    "        WHEN RIGHT(UPPER(NormalizedName), 6)  IN ('ESTATE')       THEN 'Business'",
+    "        WHEN RIGHT(UPPER(NormalizedName), 7)  IN ('LIMITED')      THEN 'Business'",
+    "        WHEN RIGHT(UPPER(NormalizedName), 11) IN ('CORPORATION')  THEN 'Business'",
+    "        WHEN RIGHT(UPPER(NormalizedName), 12) IN ('INCORPORATED') THEN 'Business'",
+    "        ELSE 'Person'",
+    "    END AS \"Contact Type\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Full Name", "Normalized Full Name", "Contact Type"],
+    "rows": [["Smedley & Sons, L.L.C.", "Smedley&SonsLLC", "Business"]]
+   }
+  },
+  {
+   "id": "NB03-C045-mixed-case",
+   "inventory": "NB03-C045",
+   "sql": [
+    "SELECT",
+    "    FullName AS \"Full Name\",",
+    "    CASE",
+    "        WHEN RIGHT(UPPER(REPLACE(TRANSLATE(FullName, '.,-''()[]`', '         '), ' ', '')), 3)  IN ('LLC', 'INC')   THEN 'Business'",
+    "        WHEN RIGHT(UPPER(REPLACE(TRANSLATE(FullName, '.,-''()[]`', '         '), ' ', '')), 4)  IN ('CORP')         THEN 'Business'",
+    "        WHEN RIGHT(UPPER(REPLACE(TRANSLATE(FullName, '.,-''()[]`', '         '), ' ', '')), 6)  IN ('ESTATE')       THEN 'Business'",
+    "        ELSE 'Person'",
+    "    END AS \"Contact Type\"",
+    "FROM (VALUES",
+    "    ('Acme Corp.'),",
+    "    ('Foo, Inc.'),",
+    "    ('Mortimer Snedley Estate'),",
+    "    ('Mortimer Snedley')",
+    ") AS t(FullName);"
+   ],
+   "expect": {
+    "columns": ["Full Name", "Contact Type"],
+    "rows": [
+     ["Acme Corp.", "Business"],
+     ["Foo, Inc.", "Business"],
+     ["Mortimer Snedley Estate", "Business"],
+     ["Mortimer Snedley", "Person"]
+    ]
+   }
+  }
+ ]
+}

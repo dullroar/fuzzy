@@ -1,0 +1,276 @@
+{
+ "chapter": "04",
+ "setup": [
+  "CREATE OR REPLACE MACRO replace_ci(s, find, repl) AS regexp_replace(s, find, repl, 'gi')"
+ ],
+ "cases": [
+  {
+   "id": "SG04-TRACE-ADDR",
+   "inventory": "NB04-C025",
+   "sql": [
+    "SELECT C.address AS customer, P.address AS incoming, C.address = P.address AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 426 AND P.incoming_id = 6;"
+   ],
+   "expect": {"columns": ["customer", "incoming", "same"], "rows": [["443 Arroyo Rd", "443 Arroyo Road", false]]}
+  },
+  {
+   "id": "SG04-TRACE-ZIP5",
+   "inventory": "NB04-C025",
+   "sql": [
+    "SELECT C.zip AS customer, P.zip AS incoming,",
+    "       LEFT(C.zip, 5) AS customer5, LEFT(P.zip, 5) AS incoming5,",
+    "       LEFT(C.zip, 5) = LEFT(P.zip, 5) AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 426 AND P.incoming_id = 6;"
+   ],
+   "expect": {"columns": ["customer", "incoming", "customer5", "incoming5", "same"], "rows": [["87740", "87740-0956", "87740", "87740", true]]}
+  },
+  {
+   "id": "SG04-TRACE-LEFT10",
+   "inventory": "NB04-C028",
+   "sql": [
+    "SELECT LEFT(C.address, 10) AS customer10, LEFT(P.address, 10) AS incoming10,",
+    "       LEFT(C.address, 10) = LEFT(P.address, 10) AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 426 AND P.incoming_id = 6;"
+   ],
+   "expect": {"columns": ["customer10", "incoming10", "same"], "rows": [["443 Arroyo", "443 Arroyo", true]]}
+  },
+  {
+   "id": "SG04-TRACE-NORM",
+   "inventory": "NB04-C018",
+   "sql": [
+    "SELECT replace_ci(P.address, ' Road', ' Rd') AS incoming_normalized,",
+    "       C.address = replace_ci(P.address, ' Road', ' Rd') AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 426 AND P.incoming_id = 6;"
+   ],
+   "expect": {"columns": ["incoming_normalized", "same"], "rows": [["443 Arroyo Rd", true]]}
+  },
+  {
+   "id": "SG04-TRACE-DECISION",
+   "inventory": "NB04-C028",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN dbo.PotentialMatches P",
+    "  ON LEFT(C.zip, 5) = LEFT(P.zip, 5)",
+    " AND LEFT(C.address, 10) = LEFT(P.address, 10)",
+    "WHERE C.id = 426 AND P.incoming_id = 6",
+    "  AND C.last_name = P.last_name AND C.first_name = P.first_name;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[1]]}
+  },
+  {
+   "id": "SG04-COUNT-STRICT",
+   "inventory": "NB04-C025",
+   "sql": [
+    "SELECT COUNT(*) AS matched",
+    "FROM crm.Customer C",
+    "JOIN dbo.PotentialMatches P",
+    "  ON LEFT(C.zip, 5) = LEFT(P.zip, 5) AND C.address = P.address",
+    "WHERE C.last_name = P.last_name AND C.first_name = P.first_name AND C.last_name = 'Snedley';"
+   ],
+   "expect": {"columns": ["matched"], "rows": [[0]]}
+  },
+  {
+   "id": "SG04-COUNT-PREFIX",
+   "inventory": "NB04-C028",
+   "sql": [
+    "SELECT COUNT(*) AS matched",
+    "FROM crm.Customer C",
+    "JOIN dbo.PotentialMatches P",
+    "  ON LEFT(C.zip, 5) = LEFT(P.zip, 5) AND LEFT(C.address, 10) = LEFT(P.address, 10)",
+    "WHERE C.last_name = P.last_name AND C.first_name = P.first_name AND C.last_name = 'Snedley';"
+   ],
+   "expect": {"columns": ["matched"], "rows": [[10]]}
+  },
+  {
+   "id": "SG04-COUNT-NORM",
+   "inventory": "NB04-C018",
+   "sql": [
+    "SELECT COUNT(*) AS matched",
+    "FROM crm.Customer C",
+    "JOIN dbo.PotentialMatches P",
+    "  ON LEFT(C.zip, 5) = LEFT(P.zip, 5)",
+    " AND replace_ci(C.address, ' Road', ' Rd') = replace_ci(P.address, ' Road', ' Rd')",
+    "WHERE C.last_name = P.last_name AND C.first_name = P.first_name AND C.last_name = 'Snedley';"
+   ],
+   "expect": {"columns": ["matched"], "rows": [[10]]}
+  },
+  {
+   "id": "SG04-COUNT-ANY-STRICT",
+   "inventory": "NB04-C025",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN dbo.PotentialMatches P",
+    "  ON LEFT(C.zip, 5) = LEFT(P.zip, 5) AND C.address = P.address;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[18]]}
+  },
+  {
+   "id": "SG04-COUNT-ANY-PREFIX",
+   "inventory": "NB04-C028",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN dbo.PotentialMatches P",
+    "  ON LEFT(C.zip, 5) = LEFT(P.zip, 5) AND LEFT(C.address, 10) = LEFT(P.address, 10);"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[70]]}
+  },
+  {
+   "id": "SG04-COUNT-ANY-NORM",
+   "inventory": "NB04-C018",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN dbo.PotentialMatches P",
+    "  ON LEFT(C.zip, 5) = LEFT(P.zip, 5)",
+    " AND replace_ci(C.address, ' Road', ' Rd') = replace_ci(P.address, ' Road', ' Rd');"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[58]]}
+  },
+  {
+   "id": "SG04-EX1-LEN12",
+   "inventory": "NB04-C028",
+   "sql": [
+    "SELECT COUNT(*) AS matched",
+    "FROM crm.Customer C",
+    "JOIN dbo.PotentialMatches P",
+    "  ON LEFT(C.zip, 5) = LEFT(P.zip, 5) AND LEFT(C.address, 12) = LEFT(P.address, 12)",
+    "WHERE C.last_name = P.last_name AND C.first_name = P.first_name AND C.last_name = 'Snedley';"
+   ],
+   "expect": {"columns": ["matched"], "rows": [[10]]}
+  },
+  {
+   "id": "SG04-EX1-LEN13",
+   "inventory": "NB04-C028",
+   "sql": [
+    "SELECT COUNT(*) AS matched",
+    "FROM crm.Customer C",
+    "JOIN dbo.PotentialMatches P",
+    "  ON LEFT(C.zip, 5) = LEFT(P.zip, 5) AND LEFT(C.address, 13) = LEFT(P.address, 13)",
+    "WHERE C.last_name = P.last_name AND C.first_name = P.first_name AND C.last_name = 'Snedley';"
+   ],
+   "expect": {"columns": ["matched"], "rows": [[0]]}
+  },
+  {
+   "id": "SG04-EX2-MISS",
+   "inventory": "NB04-C028",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN read_csv('study-guides/cases/04/incoming_edit.csv', all_varchar = true) P",
+    "  ON LEFT(C.zip, 5) = LEFT(P.zip, 5) AND LEFT(C.address, 10) = LEFT(P.address, 10)",
+    "WHERE C.id = 426 AND P.incoming_id = '6';"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[0]]}
+  },
+  {
+   "id": "SG04-EX3-FALSE",
+   "inventory": "NB04-C028",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN read_csv('study-guides/cases/04/incoming_edit.csv', all_varchar = true) P",
+    "  ON LEFT(C.zip, 5) = LEFT(P.zip, 5) AND LEFT(C.address, 10) = LEFT(P.address, 10)",
+    "WHERE C.id = 426 AND P.incoming_id = '16';"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[1]]}
+  },
+  {
+   "id": "SG04-EX3-NORM",
+   "inventory": "NB04-C028",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN read_csv('study-guides/cases/04/incoming_edit.csv', all_varchar = true) P",
+    "  ON LEFT(C.zip, 5) = LEFT(P.zip, 5)",
+    " AND replace_ci(C.address, ' Road', ' Rd') = replace_ci(P.address, ' Road', ' Rd')",
+    "WHERE C.id = 426 AND P.incoming_id = '16';"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[0]]}
+  },
+  {
+   "id": "SG04-EX4-ZERO",
+   "inventory": "NB04-C025-ZERO",
+   "sql": [
+    "SELECT LEFT(zip, 5) AS five,",
+    "       CAST(CAST(LEFT(zip, 5) AS INTEGER) AS VARCHAR) AS round_trip,",
+    "       LEFT(zip, 5) = CAST(CAST(LEFT(zip, 5) AS INTEGER) AS VARCHAR) AS same",
+    "FROM dbo.PotentialMatches",
+    "WHERE zip LIKE '07009%';"
+   ],
+   "expect": {"columns": ["five", "round_trip", "same"], "rows": [["07009", "7009", false]]}
+  },
+  {
+   "id": "SG04-FM-PLUS4",
+   "inventory": "NB04-C031",
+   "sql": [
+    "SELECT LEFT(zip, 5) AS five, COUNT(DISTINCT zip) AS full_values",
+    "FROM dbo.PotentialMatches",
+    "WHERE LEFT(zip, 5) = '87740'",
+    "GROUP BY LEFT(zip, 5);"
+   ],
+   "expect": {"columns": ["five", "full_values"], "rows": [["87740", 2]]}
+  },
+  {
+   "id": "SG04-FM-CANADA",
+   "inventory": "NB04-C031",
+   "sql": [
+    "SELECT zip, LEFT(zip, 5) AS five",
+    "FROM dbo.PotentialMatches",
+    "WHERE state = 'NB';"
+   ],
+   "expect": {"columns": ["zip", "five"], "rows": [["E9E 0B6-6438", "E9E 0"]]}
+  },
+  {
+   "id": "SG04-FM-LIKE",
+   "inventory": "NB04-C012",
+   "sql": [
+    "SELECT COUNT(*) AS n",
+    "FROM crm.Customer",
+    "WHERE address LIKE '%Road%' OR address LIKE '%South%' OR address LIKE '%State%';"
+   ],
+   "expect": {"columns": ["n"], "rows": [[15]]}
+  },
+  {
+   "id": "SG04-FM-ILIKE",
+   "inventory": "NB04-C012",
+   "sql": [
+    "SELECT COUNT(*) AS n",
+    "FROM crm.Customer",
+    "WHERE address ILIKE '%Road%' OR address ILIKE '%South%' OR address ILIKE '%State%';"
+   ],
+   "expect": {"columns": ["n"], "rows": [[19]]}
+  },
+  {
+   "id": "SG04-FM-NAIVE",
+   "inventory": "NB04-C015",
+   "sql": [
+    "SELECT address AS before,",
+    "       replace_ci(replace_ci(address, 'South', 'S'), 'State', 'St') AS after",
+    "FROM crm.Customer",
+    "WHERE address IN ('721 Interstate 45 S', '72 Southern Blvd')",
+    "GROUP BY address",
+    "ORDER BY address;"
+   ],
+   "expect": {"columns": ["before", "after"], "rows": [["72 Southern Blvd", "72 Sern Blvd"], ["721 Interstate 45 S", "721 InterSt 45 S"]]}
+  },
+  {
+   "id": "SG04-FM-STATE",
+   "inventory": "NB04-C001-B1",
+   "sql": [
+    "SELECT DISTINCT P.state AS incoming_state",
+    "FROM dbo.PotentialMatches P",
+    "LEFT OUTER JOIN ref.PostalAbbreviations R ON P.state = R.Abbreviation",
+    "WHERE R.Abbreviation IS NULL",
+    "ORDER BY P.state;"
+   ],
+   "expect": {"columns": ["incoming_state"], "rows": [["NB"], [null]]}
+  }
+ ]
+}

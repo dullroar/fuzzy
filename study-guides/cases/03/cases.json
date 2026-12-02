@@ -1,0 +1,233 @@
+{
+ "chapter": "03",
+ "setup": [
+  "CREATE OR REPLACE MACRO soundex(name) AS (\n    SELECT CASE WHEN s = '' THEN '0000' ELSE\n        substr(s, 1, 1) || left(regexp_replace(substr(\n            regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(c,\n                '11+', '1', 'g'), '22+', '2', 'g'), '33+', '3', 'g'), '44+', '4', 'g'), '55+', '5', 'g'), '66+', '6', 'g'),\n            2), '[^0-9]', '', 'g') || '000', 3)\n    END\n    FROM (SELECT s, translate(substr(s, 1, 1) || regexp_replace(substr(s, 2), '[HW]', '', 'g'),\n                              'BFPVCGJKQSXZDTLMNR', '111122222222334556') AS c\n          FROM (SELECT coalesce(upper(regexp_extract(name, '^[A-Za-z]+')), '') AS s))\n)"
+ ],
+ "cases": [
+  {
+   "id": "SG03-TRACE-RAW",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT id, last_name FROM crm.Customer WHERE id IN (427, 430) ORDER BY id"
+   ],
+   "expect": {
+    "columns": ["id", "last_name"],
+    "rows": [[427, "Snedley"], [430, "Snedley, Jr."]]
+   }
+  },
+  {
+   "id": "SG03-TRACE-CUT",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT id,",
+    "    '[' || LEFT(last_name, CASE WHEN INSTR(last_name, ' ') > 0 THEN INSTR(last_name, ' ') - 1 ELSE LENGTH(last_name) END) || ']' AS cut",
+    "FROM crm.Customer WHERE id IN (427, 430) ORDER BY id"
+   ],
+   "expect": {
+    "columns": ["id", "cut"],
+    "rows": [[427, "[Snedley]"], [430, "[Snedley,]"]]
+   }
+  },
+  {
+   "id": "SG03-TRACE-TRANSLATE",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT id,",
+    "    '[' || TRANSLATE(LEFT(last_name, CASE WHEN INSTR(last_name, ' ') > 0 THEN INSTR(last_name, ' ') - 1 ELSE LENGTH(last_name) END), '.,-''()[]`', '         ') || ']' AS translated",
+    "FROM crm.Customer WHERE id IN (427, 430) ORDER BY id"
+   ],
+   "expect": {
+    "columns": ["id", "translated"],
+    "rows": [[427, "[Snedley]"], [430, "[Snedley ]"]]
+   }
+  },
+  {
+   "id": "SG03-TRACE-REPLACE",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT id,",
+    "    '[' || REPLACE(TRANSLATE(LEFT(last_name, CASE WHEN INSTR(last_name, ' ') > 0 THEN INSTR(last_name, ' ') - 1 ELSE LENGTH(last_name) END), '.,-''()[]`', '         '), ' ', '') || ']' AS normalized",
+    "FROM crm.Customer WHERE id IN (427, 430) ORDER BY id"
+   ],
+   "expect": {
+    "columns": ["id", "normalized"],
+    "rows": [[427, "[Snedley]"], [430, "[Snedley]"]]
+   }
+  },
+  {
+   "id": "SG03-TRACE-DECIDE",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT a.last_name = b.last_name AS raw_equal,",
+    "    REPLACE(TRANSLATE(LEFT(a.last_name, CASE WHEN INSTR(a.last_name, ' ') > 0 THEN INSTR(a.last_name, ' ') - 1 ELSE LENGTH(a.last_name) END), '.,-''()[]`', '         '), ' ', '')",
+    "    = REPLACE(TRANSLATE(LEFT(b.last_name, CASE WHEN INSTR(b.last_name, ' ') > 0 THEN INSTR(b.last_name, ' ') - 1 ELSE LENGTH(b.last_name) END), '.,-''()[]`', '         '), ' ', '') AS names_equal,",
+    "    SOUNDEX(a.last_name) AS soundex_a, SOUNDEX(b.last_name) AS soundex_b,",
+    "    a.phone1 AS phone_a, b.phone1 AS phone_b",
+    "FROM crm.Customer a, crm.Customer b WHERE a.id = 427 AND b.id = 430"
+   ],
+   "expect": {
+    "columns": ["raw_equal", "names_equal", "soundex_a", "soundex_b", "phone_a", "phone_b"],
+    "rows": [[false, true, "S534", "S534", "575-555-0956", "575-555-0957"]]
+   }
+  },
+  {
+   "id": "SG03-PAIRS-COUNT",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT count(*) FILTER (WHERE a.last_name = b.last_name) AS strict_pairs,",
+    "    count(*) FILTER (WHERE REPLACE(TRANSLATE(LEFT(a.last_name, CASE WHEN INSTR(a.last_name, ' ') > 0 THEN INSTR(a.last_name, ' ') - 1 ELSE LENGTH(a.last_name) END), '.,-''()[]`', '         '), ' ', '')",
+    "        = REPLACE(TRANSLATE(LEFT(b.last_name, CASE WHEN INSTR(b.last_name, ' ') > 0 THEN INSTR(b.last_name, ' ') - 1 ELSE LENGTH(b.last_name) END), '.,-''()[]`', '         '), ' ', '')) AS normalized_pairs,",
+    "    count(*) FILTER (WHERE SOUNDEX(a.last_name) = SOUNDEX(b.last_name)) AS soundex_pairs",
+    "FROM crm.Customer a JOIN crm.Customer b ON a.id < b.id AND a.first_name = b.first_name",
+    "WHERE a.last_name IS NOT NULL AND b.last_name IS NOT NULL"
+   ],
+   "expect": {
+    "columns": ["strict_pairs", "normalized_pairs", "soundex_pairs"],
+    "rows": [[3, 6, 6]]
+   }
+  },
+  {
+   "id": "SG03-PAIRS-NORM-ONLY",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT a.id AS id_a, b.id AS id_b, a.last_name AS last_a, b.last_name AS last_b",
+    "FROM crm.Customer a JOIN crm.Customer b ON a.id < b.id AND a.first_name = b.first_name",
+    "WHERE a.last_name <> b.last_name",
+    "  AND REPLACE(TRANSLATE(LEFT(a.last_name, CASE WHEN INSTR(a.last_name, ' ') > 0 THEN INSTR(a.last_name, ' ') - 1 ELSE LENGTH(a.last_name) END), '.,-''()[]`', '         '), ' ', '')",
+    "    = REPLACE(TRANSLATE(LEFT(b.last_name, CASE WHEN INSTR(b.last_name, ' ') > 0 THEN INSTR(b.last_name, ' ') - 1 ELSE LENGTH(b.last_name) END), '.,-''()[]`', '         '), ' ', '')",
+    "ORDER BY a.id, b.id"
+   ],
+   "expect": {
+    "columns": ["id_a", "id_b", "last_a", "last_b"],
+    "rows": [
+     [427, 430, "Snedley", "Snedley, Jr."],
+     [428, 430, "Snedley", "Snedley, Jr."],
+     [429, 430, "Snedley", "Snedley, Jr."]
+    ]
+   }
+  },
+  {
+   "id": "SG03-PAIRS-SOUNDEX-ONLY",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT count(*) AS soundex_only",
+    "FROM crm.Customer a JOIN crm.Customer b ON a.id < b.id AND a.first_name = b.first_name",
+    "WHERE SOUNDEX(a.last_name) = SOUNDEX(b.last_name)",
+    "  AND REPLACE(TRANSLATE(LEFT(a.last_name, CASE WHEN INSTR(a.last_name, ' ') > 0 THEN INSTR(a.last_name, ' ') - 1 ELSE LENGTH(a.last_name) END), '.,-''()[]`', '         '), ' ', '')",
+    "    <> REPLACE(TRANSLATE(LEFT(b.last_name, CASE WHEN INSTR(b.last_name, ' ') > 0 THEN INSTR(b.last_name, ' ') - 1 ELSE LENGTH(b.last_name) END), '.,-''()[]`', '         '), ' ', '')"
+   ],
+   "expect": {
+    "columns": ["soundex_only"],
+    "rows": [[0]]
+   }
+  },
+  {
+   "id": "SG03-NO-COMMA",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT a.id AS id_a, b.id AS id_b,",
+    "    '[' || REPLACE(TRANSLATE(LEFT(a.last_name, CASE WHEN INSTR(a.last_name, ' ') > 0 THEN INSTR(a.last_name, ' ') - 1 ELSE LENGTH(a.last_name) END), '.-''()[]`', '        '), ' ', '') || ']' AS key_a,",
+    "    '[' || REPLACE(TRANSLATE(LEFT(b.last_name, CASE WHEN INSTR(b.last_name, ' ') > 0 THEN INSTR(b.last_name, ' ') - 1 ELSE LENGTH(b.last_name) END), '.-''()[]`', '        '), ' ', '') || ']' AS key_b,",
+    "    REPLACE(TRANSLATE(LEFT(a.last_name, CASE WHEN INSTR(a.last_name, ' ') > 0 THEN INSTR(a.last_name, ' ') - 1 ELSE LENGTH(a.last_name) END), '.-''()[]`', '        '), ' ', '')",
+    "    = REPLACE(TRANSLATE(LEFT(b.last_name, CASE WHEN INSTR(b.last_name, ' ') > 0 THEN INSTR(b.last_name, ' ') - 1 ELSE LENGTH(b.last_name) END), '.-''()[]`', '        '), ' ', '') AS names_equal",
+    "FROM crm.Customer a, crm.Customer b WHERE a.id = 427 AND b.id = 430"
+   ],
+   "expect": {
+    "columns": ["id_a", "id_b", "key_a", "key_b", "names_equal"],
+    "rows": [[427, 430, "[Snedley]", "[Snedley,]", false]]
+   }
+  },
+  {
+   "id": "SG03-CSV-EDIT",
+   "inventory": "SG03",
+   "sql": [
+    "WITH names AS (SELECT * FROM read_csv('study-guides/cases/03/names-edit.csv', header = true))",
+    "SELECT '[' || REPLACE(TRANSLATE(LEFT(a.last_name, CASE WHEN INSTR(a.last_name, ' ') > 0 THEN INSTR(a.last_name, ' ') - 1 ELSE LENGTH(a.last_name) END), '.,-''()[]`', '         '), ' ', '') || ']' AS key_a,",
+    "    '[' || REPLACE(TRANSLATE(LEFT(b.last_name, CASE WHEN INSTR(b.last_name, ' ') > 0 THEN INSTR(b.last_name, ' ') - 1 ELSE LENGTH(b.last_name) END), '.,-''()[]`', '         '), ' ', '') || ']' AS key_b,",
+    "    REPLACE(TRANSLATE(LEFT(a.last_name, CASE WHEN INSTR(a.last_name, ' ') > 0 THEN INSTR(a.last_name, ' ') - 1 ELSE LENGTH(a.last_name) END), '.,-''()[]`', '         '), ' ', '')",
+    "    = REPLACE(TRANSLATE(LEFT(b.last_name, CASE WHEN INSTR(b.last_name, ' ') > 0 THEN INSTR(b.last_name, ' ') - 1 ELSE LENGTH(b.last_name) END), '.,-''()[]`', '         '), ' ', '') AS names_equal",
+    "FROM names a, names b WHERE a.id = 427 AND b.id = 430"
+   ],
+   "expect": {
+    "columns": ["key_a", "key_b", "names_equal"],
+    "rows": [["[Snedley]", "[SnedleyJr]", false]]
+   }
+  },
+  {
+   "id": "SG03-WHOLE-FIELD",
+   "inventory": "SG03",
+   "sql": [
+    "WITH names AS (SELECT * FROM read_csv('study-guides/cases/03/names-edit.csv', header = true))",
+    "SELECT REPLACE(TRANSLATE(LEFT(a.last_name, CASE WHEN INSTR(a.last_name, ' ') > 0 THEN INSTR(a.last_name, ' ') - 1 ELSE LENGTH(a.last_name) END), '.,-''()[]`', '         '), ' ', '') AS first_word_a,",
+    "    REPLACE(TRANSLATE(LEFT(b.last_name, CASE WHEN INSTR(b.last_name, ' ') > 0 THEN INSTR(b.last_name, ' ') - 1 ELSE LENGTH(b.last_name) END), '.,-''()[]`', '         '), ' ', '') AS first_word_b,",
+    "    REPLACE(TRANSLATE(a.last_name, '.,-''()[]`', '         '), ' ', '') AS whole_a,",
+    "    REPLACE(TRANSLATE(b.last_name, '.,-''()[]`', '         '), ' ', '') AS whole_b,",
+    "    REPLACE(TRANSLATE(a.last_name, '.,-''()[]`', '         '), ' ', '') = REPLACE(TRANSLATE(b.last_name, '.,-''()[]`', '         '), ' ', '') AS whole_equal",
+    "FROM names a, names b WHERE a.id = 154 AND b.id = 9001"
+   ],
+   "expect": {
+    "columns": ["first_word_a", "first_word_b", "whole_a", "whole_b", "whole_equal"],
+    "rows": [["Garcia", "GarciaLopez", "GarciaLopez", "GarciaLopez", true]]
+   }
+  },
+  {
+   "id": "SG03-REORDER",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT SOUNDEX('Garcia Lopez') AS soundex_a, SOUNDEX('Lopez Garcia') AS soundex_b,",
+    "    LEFT('Garcia Lopez', INSTR('Garcia Lopez', ' ') - 1) AS key_a,",
+    "    LEFT('Lopez Garcia', INSTR('Lopez Garcia', ' ') - 1) AS key_b"
+   ],
+   "expect": {
+    "columns": ["soundex_a", "soundex_b", "key_a", "key_b"],
+    "rows": [["G620", "L120", "Garcia", "Lopez"]]
+   }
+  },
+  {
+   "id": "SG03-SOUNDEX-MACRO",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT function_type, internal FROM duckdb_functions() WHERE function_name = 'soundex'"
+   ],
+   "expect": {
+    "columns": ["function_type", "internal"],
+    "rows": [["macro", false]]
+   }
+  },
+  {
+   "id": "SG03-LEFT-NEGATIVE",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT INSTR('Snedley', ' ') AS found_at, LEFT('Snedley', INSTR('Snedley', ' ') - 1) AS unguarded"
+   ],
+   "expect": {
+    "columns": ["found_at", "unguarded"],
+    "rows": [[0, "Snedle"]]
+   }
+  },
+  {
+   "id": "SG03-FIRST-WORD-LOSS",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT REPLACE(TRANSLATE(LEFT(last_name, CASE WHEN INSTR(last_name, ' ') > 0 THEN INSTR(last_name, ' ') - 1 ELSE LENGTH(last_name) END), '.,-''()[]`', '         '), ' ', '') AS first_word_key,",
+    "    REPLACE(TRANSLATE(last_name, '.,-''()[]`', '         '), ' ', '') AS whole_field_key",
+    "FROM crm.Customer WHERE id = 154"
+   ],
+   "expect": {
+    "columns": ["first_word_key", "whole_field_key"],
+    "rows": [["Garcia", "GarciaLopez"]]
+   }
+  },
+  {
+   "id": "SG03-SOUNDEX-FALSE",
+   "inventory": "SG03",
+   "sql": [
+    "SELECT SOUNDEX('Robert') AS robert, SOUNDEX('Rupert') AS rupert, 'Robert' = 'Rupert' AS raw_equal"
+   ],
+   "expect": {
+    "columns": ["robert", "rupert", "raw_equal"],
+    "rows": [["R163", "R163", false]]
+   }
+  }
+ ]
+}

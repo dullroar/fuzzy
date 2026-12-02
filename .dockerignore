@@ -1,0 +1,19 @@
+# Keep these out of the image build context and out of the copy at /opt/fuzzy.
+.git
+.claude
+.agents
+.venv
+**/.venv
+_build
+**/__pycache__
+**/.ipynb_checkpoints
+*.duckdb
+*.duckdb.wal
+*.log
+# The six book files (built by a later step)
+fuzzy-data-matching-with-sql.pdf
+fuzzy-data-matching-with-sql.epub
+fuzzy-data-matching-with-sql-study-guides.pdf
+fuzzy-data-matching-with-sql-study-guides.epub
+curriculum.pdf
+curriculum.epub

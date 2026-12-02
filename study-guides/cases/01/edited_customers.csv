@@ -1,0 +1,4 @@
+id,first_name,last_name,company_name,address,city,county,state,zip,country,phone1,phone2,email,web_address
+1,,,Acme Corp,123 Snell Ave,Jefferson City,Cole,MO,65101,U.S.A.,,573-555-3256,,www.acme.test
+2,,Foo,"Foo, Inc.",457 Prairie View St,Boulder,Boulder,CO,80301,US,,303-555-5623,,www.foo.test
+3,,,"Snedley & Sons, L.L.C.",443 Arroyo Rd,Raton,Colfax,NM,87740,U.S.,,575-555-0956,,www.snedley.test

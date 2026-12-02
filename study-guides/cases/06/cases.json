@@ -1,0 +1,317 @@
+{
+ "chapter": "06",
+ "setup": [
+  "CREATE OR REPLACE MACRO digits(s) AS replace(translate(upper(s), '() -.,+#ABCDEFGHIJKLMNOPQRSTUVWXYZ', repeat('^', 34)), '^', '')"
+ ],
+ "cases": [
+  {
+   "id": "SG06-TRACE-RAW",
+   "inventory": "NB06-C014",
+   "sql": [
+    "SELECT C.phone1 AS customer, P.phone1 AS incoming, C.phone1 = P.phone1 AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 178 AND P.incoming_id = 17;"
+   ],
+   "expect": {"columns": ["customer", "incoming", "same"], "rows": [["707-555-1771", "555-1771", false]]}
+  },
+  {
+   "id": "SG06-TRACE-DIGITS",
+   "inventory": "NB06-C002",
+   "sql": [
+    "SELECT digits(C.phone1) AS customer_digits, digits(P.phone1) AS incoming_digits,",
+    "       digits(C.phone1) = digits(P.phone1) AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 178 AND P.incoming_id = 17;"
+   ],
+   "expect": {"columns": ["customer_digits", "incoming_digits", "same"], "rows": [["7075551771", "5551771", false]]}
+  },
+  {
+   "id": "SG06-TRACE-LEN",
+   "inventory": "NB06-C002",
+   "sql": [
+    "SELECT length(digits(C.phone1)) AS customer_length, length(digits(P.phone1)) AS incoming_length",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 178 AND P.incoming_id = 17;"
+   ],
+   "expect": {"columns": ["customer_length", "incoming_length"], "rows": [[10, 7]]}
+  },
+  {
+   "id": "SG06-TRACE-RIGHT7",
+   "inventory": "NB06-C014-suffix",
+   "sql": [
+    "SELECT right(digits(C.phone1), 7) AS customer7, right(digits(P.phone1), 7) AS incoming7,",
+    "       right(digits(C.phone1), 7) = right(digits(P.phone1), 7) AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 178 AND P.incoming_id = 17;"
+   ],
+   "expect": {"columns": ["customer7", "incoming7", "same"], "rows": [["5551771", "5551771", true]]}
+  },
+  {
+   "id": "SG06-TRACE-DECISION",
+   "inventory": "NB06-C014-suffix",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN dbo.PotentialMatches P",
+    "  ON right(digits(C.phone1), 7) = right(digits(P.phone1), 7)",
+    " AND C.last_name = P.last_name",
+    "WHERE C.id = 178 AND P.incoming_id = 17;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[1]]}
+  },
+  {
+   "id": "SG06-COUNT-STRICT",
+   "inventory": "NB06-C014",
+   "sql": [
+    "SELECT COUNT(*) AS pairs FROM (",
+    "  SELECT DISTINCT C.id, P.incoming_id",
+    "  FROM crm.Customer C JOIN dbo.PotentialMatches P",
+    "    ON C.phone1 = P.phone1 OR C.phone1 = P.phone2 OR C.phone2 = P.phone1 OR C.phone2 = P.phone2",
+    ") AS A;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[71]]}
+  },
+  {
+   "id": "SG06-COUNT-DIGITS",
+   "inventory": "NB06-C014",
+   "sql": [
+    "SELECT COUNT(*) AS pairs FROM (",
+    "  SELECT DISTINCT C.id, P.incoming_id",
+    "  FROM crm.Customer C JOIN dbo.PotentialMatches P",
+    "    ON digits(C.phone1) = digits(P.phone1) OR digits(C.phone1) = digits(P.phone2)",
+    "    OR digits(C.phone2) = digits(P.phone1) OR digits(C.phone2) = digits(P.phone2)",
+    ") AS A;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[71]]}
+  },
+  {
+   "id": "SG06-COUNT-RIGHT7",
+   "inventory": "NB06-C014-suffix",
+   "sql": [
+    "SELECT COUNT(*) AS pairs FROM (",
+    "  SELECT DISTINCT C.id, P.incoming_id",
+    "  FROM crm.Customer C JOIN dbo.PotentialMatches P",
+    "    ON right(digits(C.phone1), 7) = right(digits(P.phone1), 7)",
+    "    OR right(digits(C.phone1), 7) = right(digits(P.phone2), 7)",
+    "    OR right(digits(C.phone2), 7) = right(digits(P.phone1), 7)",
+    "    OR right(digits(C.phone2), 7) = right(digits(P.phone2), 7)",
+    ") AS A;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[74]]}
+  },
+  {
+   "id": "SG06-COUNT-STRICT-NAME",
+   "inventory": "NB06-C014",
+   "sql": [
+    "SELECT COUNT(*) AS pairs FROM (",
+    "  SELECT DISTINCT C.id, P.incoming_id",
+    "  FROM crm.Customer C JOIN dbo.PotentialMatches P",
+    "    ON (C.phone1 = P.phone1 OR C.phone1 = P.phone2 OR C.phone2 = P.phone1 OR C.phone2 = P.phone2)",
+    "   AND C.last_name = P.last_name",
+    ") AS A;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[39]]}
+  },
+  {
+   "id": "SG06-COUNT-DIGITS-NAME",
+   "inventory": "NB06-C014",
+   "sql": [
+    "SELECT COUNT(*) AS pairs FROM (",
+    "  SELECT DISTINCT C.id, P.incoming_id",
+    "  FROM crm.Customer C JOIN dbo.PotentialMatches P",
+    "    ON (digits(C.phone1) = digits(P.phone1) OR digits(C.phone1) = digits(P.phone2)",
+    "     OR digits(C.phone2) = digits(P.phone1) OR digits(C.phone2) = digits(P.phone2))",
+    "   AND C.last_name = P.last_name",
+    ") AS A;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[39]]}
+  },
+  {
+   "id": "SG06-COUNT-RIGHT7-NAME",
+   "inventory": "NB06-C014-suffix",
+   "sql": [
+    "SELECT COUNT(*) AS pairs FROM (",
+    "  SELECT DISTINCT C.id, P.incoming_id",
+    "  FROM crm.Customer C JOIN dbo.PotentialMatches P",
+    "    ON (right(digits(C.phone1), 7) = right(digits(P.phone1), 7)",
+    "     OR right(digits(C.phone1), 7) = right(digits(P.phone2), 7)",
+    "     OR right(digits(C.phone2), 7) = right(digits(P.phone1), 7)",
+    "     OR right(digits(C.phone2), 7) = right(digits(P.phone2), 7))",
+    "   AND C.last_name = P.last_name",
+    ") AS A;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[41]]}
+  },
+  {
+   "id": "SG06-COUNT-EXTRA",
+   "inventory": "NB06-C014-suffix",
+   "sql": [
+    "SELECT DISTINCT C.id AS customer, C.last_name AS customer_name, P.incoming_id AS incoming, P.last_name AS incoming_name",
+    "FROM crm.Customer C JOIN dbo.PotentialMatches P",
+    "  ON (right(digits(C.phone1), 7) = right(digits(P.phone1), 7)",
+    "   OR right(digits(C.phone1), 7) = right(digits(P.phone2), 7)",
+    "   OR right(digits(C.phone2), 7) = right(digits(P.phone1), 7)",
+    "   OR right(digits(C.phone2), 7) = right(digits(P.phone2), 7))",
+    "WHERE NOT (digits(C.phone1) = digits(P.phone1) OR digits(C.phone1) = digits(P.phone2)",
+    "       OR digits(C.phone2) = digits(P.phone1) OR digits(C.phone2) = digits(P.phone2))",
+    "ORDER BY C.id;"
+   ],
+   "expect": {"columns": ["customer", "customer_name", "incoming", "incoming_name"], "rows": [[33, "Bergesen", 19, "Kines"], [178, "Hamilton", 17, "Hamilton"], [483, "Waycott", 29, "Waycott"]]}
+  },
+  {
+   "id": "SG06-EX1-PLUS1",
+   "inventory": "NB06-C008",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN read_csv('study-guides/cases/06/phone_edit.csv', all_varchar = true) P",
+    "  ON digits(C.phone1) = digits(P.phone1)",
+    "WHERE C.id = 178 AND P.incoming_id = 901;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[0]]}
+  },
+  {
+   "id": "SG06-EX1-FIX",
+   "inventory": "NB06-C008",
+   "sql": [
+    "WITH E AS (",
+    "  SELECT incoming_id, digits(phone1) AS d",
+    "  FROM read_csv('study-guides/cases/06/phone_edit.csv', all_varchar = true)",
+    "), N AS (",
+    "  SELECT incoming_id,",
+    "         CASE WHEN left(d, 1) = '1' AND length(d) > 10 THEN substr(d, 2) ELSE d END AS d",
+    "  FROM E",
+    ")",
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C JOIN N ON digits(C.phone1) = N.d",
+    "WHERE C.id = 178 AND N.incoming_id = 901;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[1]]}
+  },
+  {
+   "id": "SG06-EX2-FALSE",
+   "inventory": "NB06-C014-suffix",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C JOIN dbo.PotentialMatches P",
+    "  ON right(digits(C.phone2), 7) = right(digits(P.phone2), 7)",
+    "WHERE C.id = 33 AND P.incoming_id = 19;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[1]]}
+  },
+  {
+   "id": "SG06-EX2-AREA",
+   "inventory": "NB06-C014-suffix",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C JOIN dbo.PotentialMatches P",
+    "  ON digits(C.phone2) = digits(P.phone2)",
+    "WHERE C.id = 33 AND P.incoming_id = 19;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[0]]}
+  },
+  {
+   "id": "SG06-EX3-EQUAL",
+   "inventory": "NB06-C002",
+   "sql": [
+    "SELECT digits(P.phone1) AS incoming_digits, digits(C.phone1) = digits(P.phone1) AS same",
+    "FROM crm.Customer C",
+    "JOIN read_csv('study-guides/cases/06/phone_edit.csv', all_varchar = true) P ON true",
+    "WHERE C.id = 178 AND P.incoming_id = 902;"
+   ],
+   "expect": {"columns": ["incoming_digits", "same"], "rows": [["707555177112", false]]}
+  },
+  {
+   "id": "SG06-EX3-LEFT10",
+   "inventory": "NB06-C002",
+   "sql": [
+    "SELECT left(digits(P.phone1), 10) AS incoming10, left(digits(C.phone1), 10) = left(digits(P.phone1), 10) AS same",
+    "FROM crm.Customer C",
+    "JOIN read_csv('study-guides/cases/06/phone_edit.csv', all_varchar = true) P ON true",
+    "WHERE C.id = 178 AND P.incoming_id = 902;"
+   ],
+   "expect": {"columns": ["incoming10", "same"], "rows": [["7075551771", true]]}
+  },
+  {
+   "id": "SG06-EX3-EXT",
+   "inventory": "NB06-C002-ext",
+   "sql": [
+    "SELECT regexp_extract(phone1, '(?i)(?:ext\\.?\\s*|,+)(\\d+)$', 1) AS extension",
+    "FROM read_csv('study-guides/cases/06/phone_edit.csv', all_varchar = true)",
+    "WHERE incoming_id = 902;"
+   ],
+   "expect": {"columns": ["extension"], "rows": [["12"]]}
+  },
+  {
+   "id": "SG06-EX4-ZERO",
+   "inventory": "NB06-C002-zero",
+   "sql": [
+    "WITH V AS (SELECT '0121 496 0123' AS PhoneNumber)",
+    "SELECT replace(PhoneNumber, ' ', '') AS as_text,",
+    "       CAST(replace(PhoneNumber, ' ', '') AS BIGINT) AS as_number,",
+    "       replace(PhoneNumber, ' ', '') = CAST(CAST(replace(PhoneNumber, ' ', '') AS BIGINT) AS VARCHAR) AS same",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["as_text", "as_number", "same"], "rows": [["01214960123", 1214960123, false]]}
+  },
+  {
+   "id": "SG06-FM-LAST4",
+   "inventory": "NB06-C022-false",
+   "sql": [
+    "WITH V(CustomerSSN, InputSSN) AS (",
+    "  VALUES ('555-55-5555', '***-**-5555'), ('123-45-5555', '***-**-5555'), ('555-55-5556', '***-**-5555')",
+    ")",
+    "SELECT CustomerSSN, right(CustomerSSN, 4) = right(InputSSN, 4) AS same_last4",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["CustomerSSN", "same_last4"], "rows": [["555-55-5555", true], ["123-45-5555", true], ["555-55-5556", false]]}
+  },
+  {
+   "id": "SG06-FM-CASE",
+   "inventory": "NB06-C002-case",
+   "sql": [
+    "WITH V AS (SELECT '(800) 555-1234 Ext. 67' AS PhoneNumber)",
+    "SELECT replace(translate(PhoneNumber, '() -.,+#ABCDEFGHIJKLMNOPQRSTUVWXYZ', repeat('^', 34)), '^', '') AS without_upper,",
+    "       digits(PhoneNumber) AS with_upper",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["without_upper", "with_upper"], "rows": [["8005551234xt67", "800555123467"]]}
+  },
+  {
+   "id": "SG06-FM-SUFFIX",
+   "inventory": "NB06-C014-suffix",
+   "sql": [
+    "SELECT COUNT(*) AS endings FROM (",
+    "  SELECT right(phone2, 8) AS ending",
+    "  FROM crm.Customer",
+    "  WHERE phone2 IS NOT NULL",
+    "  GROUP BY right(phone2, 8)",
+    "  HAVING COUNT(DISTINCT left(phone2, 3)) > 1",
+    ") AS A;"
+   ],
+   "expect": {"columns": ["endings"], "rows": [[11]]}
+  },
+  {
+   "id": "SG06-FM-TEN",
+   "inventory": "NB06-C008-ten",
+   "sql": [
+    "WITH V(d) AS (VALUES ('18005551234'), ('1235551234'))",
+    "SELECT d, length(CASE WHEN left(d, 1) = '1' AND length(d) > 9 THEN substr(d, 2, 10) ELSE d END) AS length_after",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["d", "length_after"], "rows": [["18005551234", 10], ["1235551234", 9]]}
+  },
+  {
+   "id": "SG06-FM-CLEAN",
+   "inventory": "NB06-C014",
+   "sql": [
+    "SELECT COUNT(*) AS changed_by_digits FROM (",
+    "  SELECT phone1 AS p FROM crm.Customer UNION ALL SELECT phone2 FROM crm.Customer",
+    "  UNION ALL SELECT phone1 FROM dbo.PotentialMatches UNION ALL SELECT phone2 FROM dbo.PotentialMatches",
+    ") AS A",
+    "WHERE p IS NOT NULL AND replace(p, '-', '') <> digits(p);"
+   ],
+   "expect": {"columns": ["changed_by_digits"], "rows": [[0]]}
+  }
+ ]
+}

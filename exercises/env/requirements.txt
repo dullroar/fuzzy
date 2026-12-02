@@ -1,0 +1,10 @@
+# Minimal dependencies for the CSV and DuckDB exercises.
+# Install: python -m pip install -r exercises/env/requirements.txt
+#
+# Terminal and Python path. DuckDB 1.1 added getvariable(), which the setup SQL uses.
+duckdb>=1.1
+
+# Notebook path and the lesson-case runner: use exercises/env/requirements-notebook.txt instead.
+#
+# The root requirements.txt is a freeze of the original book environment (UTF-8 text).
+# Keep it to render the book with Jupyter Book. Do not use it for the exercises.

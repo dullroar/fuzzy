@@ -1,0 +1,11 @@
+LastName,FirstName,Street,City,State,ZIP,Phone,TotalPurchases,TotalSpent
+Jim,Lehmer,123 Main St,Raton,NM,,575-555-2345,5,2315.14
+Smith,Jon,2345 Broadway Ave,New York,NY,10024,212-555-5648,1,149.95
+Smith,John,One Apple Park Way,Cupertino,CA,95014,(408) 555-9812,0,0
+Jones,Steve,"Box 11, Rural Route HH",Podunk,MI,48624,906 555 3840,2,983.45
+McDunnough,Herb,897 Sandy Lane,Tempe,AZ,85281,480-555-2094,3,765.87
+"McDunnough, Jr.",Herbert,897 Sandy Ln,Tempe,AZ,85281,(480) 555-2094,1,1092.34
+McDunnough Sr,Herbert,897 Sandy Ln,Tempe,AZ,85281,480-555-2057,7,16343.25
+McDunnough,Edwina,897 Sandy Ln,Tempe,AZ,85281,555-2057,,
+Smith-Jones,Jason,4356 Blue St,O'Fallon,MO,63366,"618-555-0148 use this # for Jane, too",4,3213.01
+Smith Jones,Jane,4356 Blue Street,OFallon,MO,63366,,1,25.99

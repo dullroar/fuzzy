@@ -1,0 +1,7 @@
+FROM mcr.microsoft.com/mssql/server:2022-latest
+
+USER root
+
+COPY ./docker-entrypoint.sh /entrypoint.sh
+COPY ./docker-db-init.sh /db-init.sh
+COPY ./sqlserver-backup.sql /db-init.sql

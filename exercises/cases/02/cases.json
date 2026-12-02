@@ -1,0 +1,1515 @@
+{
+ "chapter": "02",
+ "notebook": "02-Function-Junction.ipynb",
+ "setup": [
+  "CREATE OR REPLACE MACRO isdate(x) AS\n    try_strptime(x, ['%Y-%m-%d', '%B %d, %Y', '%d %b %Y', '%d %B %Y']) IS NOT NULL",
+  "CREATE OR REPLACE MACRO isnumeric(x) AS\n    try_cast(x AS DOUBLE) IS NOT NULL",
+  "CREATE OR REPLACE MACRO patindex(pattern, s) AS\n    CASE WHEN regexp_matches(s, regexp_replace(replace(trim(pattern, '%'), '%', '.*'), '_', '.'))\n         THEN length(regexp_extract(s,\n                  '^(.*?)(' || regexp_replace(replace(trim(pattern, '%'), '%', '.*'), '_', '.') || ')',\n                  1)) + 1\n         ELSE 0 END",
+  "CREATE OR REPLACE MACRO left_strict(s, n) AS\n    CASE WHEN n < 0 THEN error('Invalid length parameter passed to the left function.')\n         ELSE left(s, n) END",
+  "CREATE OR REPLACE MACRO substring_strict(s, start, n) AS\n    CASE WHEN n < 0 THEN error('Invalid length parameter passed to the LEFT or SUBSTRING function.')\n         ELSE substring(s, start, n) END"
+ ],
+ "cases": [
+  {
+   "id": "NB02-C001-B1",
+   "inventory": "NB02-C001-B1",
+   "sql": [
+    "SELECT",
+    "    LEFT(REPLACE(REPLACE(address, ' ', ''), '.', ''), 10) AS AddressPrefix",
+    "FROM crm.Customer",
+    "ORDER BY id",
+    "LIMIT 3"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "123SnellAv"
+     ],
+     [
+      "457Prairie"
+     ],
+     [
+      "443ArroyoR"
+     ]
+    ],
+    "columns": [
+     "AddressPrefix"
+    ]
+   }
+  },
+  {
+   "id": "NB02-C002",
+   "inventory": "NB02-C002",
+   "sql": [
+    "SELECT",
+    "    State,",
+    "    Total",
+    "FROM crm.CustomerCountByState",
+    "ORDER BY Total DESC, State",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "CA",
+      72
+     ],
+     [
+      "NJ",
+      52
+     ],
+     [
+      "NY",
+      46
+     ],
+     [
+      "TX",
+      32
+     ],
+     [
+      "PA",
+      29
+     ],
+     [
+      "FL",
+      28
+     ],
+     [
+      "OH",
+      22
+     ],
+     [
+      "MD",
+      17
+     ],
+     [
+      "IL",
+      15
+     ],
+     [
+      "MI",
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C007",
+   "inventory": "NB02-C007",
+   "sql": [
+    "SELECT MAX(Total) AS \"Highest # of Customers in Any State(s)\"",
+    "FROM crm.CustomerCountByState;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      72
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C010",
+   "inventory": "NB02-C010",
+   "sql": [
+    "SELECT State AS \"Top State\", Total AS \"# of Customers\"",
+    "FROM crm.CustomerCountByState",
+    "ORDER BY Total DESC",
+    "LIMIT 1;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "CA",
+      72
+     ]
+    ],
+    "columns": [
+     "Top State",
+     "# of Customers"
+    ]
+   }
+  },
+  {
+   "id": "NB02-C013",
+   "inventory": "NB02-C013",
+   "sql": [
+    "SELECT MIN(Total) AS \"Lowest # of Customers in Any State(s)\"",
+    "FROM crm.CustomerCountByState",
+    "WHERE Total > 0; -- Only where we actually have customers"
+   ],
+   "expect": {
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C016",
+   "inventory": "NB02-C016",
+   "sql": [
+    "SELECT COUNT(*) AS \"# of States and Districts in State Table\"",
+    "FROM ref.PostalAbbreviations;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      51
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C019",
+   "inventory": "NB02-C019",
+   "sql": [
+    "SELECT COUNT(company_name) AS \"# of Non-NULL Company Names\"",
+    "FROM crm.Customer;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C022",
+   "inventory": "NB02-C022",
+   "sql": [
+    "SELECT COUNT(DISTINCT state) AS \"# of Distinct State Values\"",
+    "FROM crm.Customer;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C024",
+   "inventory": "NB02-C022",
+   "sql": [
+    "-- 51 states and districts in the postal table, 47 with customers.",
+    "SELECT A.Abbreviation AS \"State With No Customers\"",
+    "FROM ref.PostalAbbreviations AS A",
+    "WHERE A.Abbreviation NOT IN (SELECT state FROM crm.Customer WHERE state IS NOT NULL)",
+    "ORDER BY 1;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "AL"
+     ],
+     [
+      "DE"
+     ],
+     [
+      "VT"
+     ],
+     [
+      "WV"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C026",
+   "inventory": "NB02-C026",
+   "sql": [
+    "SELECT SUM(Total) AS \"Total Customers\"",
+    "FROM crm.CustomerCountByState;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      508
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C029",
+   "inventory": "NB02-C029",
+   "sql": [
+    "SELECT AVG(Total) AS \"Average Customers Per State\",",
+    "       typeof(AVG(Total)) AS \"Result Type\"",
+    "FROM crm.CustomerCountByState;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      9.96078431372549,
+      "DOUBLE"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C033",
+   "inventory": "NB02-C033",
+   "sql": [
+    "SELECT",
+    "    RIGHT('00000' || CAST(zip AS VARCHAR), 5) AS \"Short ZIP Codes\"",
+    "FROM (SELECT CAST(zip AS INTEGER) AS zip FROM crm.Customer) -- the ZIP codes as numbers",
+    "WHERE zip < 10000",
+    "ORDER BY 1",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "01581"
+     ],
+     [
+      "01602"
+     ],
+     [
+      "01602"
+     ],
+     [
+      "01603"
+     ],
+     [
+      "01742"
+     ],
+     [
+      "01887"
+     ],
+     [
+      "02128"
+     ],
+     [
+      "02138"
+     ],
+     [
+      "02210"
+     ],
+     [
+      "02346"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C033-plus",
+   "inventory": "NB02-C033",
+   "sql": [
+    "-- DuckDB does not guess between adding and joining text. It stops.",
+    "SELECT '00000' + 5;"
+   ],
+   "expect": {
+    "error": "Could not choose a best candidate function"
+   }
+  },
+  {
+   "id": "NB02-C036",
+   "inventory": "NB02-C036",
+   "sql": [
+    "SELECT",
+    "    format('{:05d}', zip) AS \"Short ZIP Codes\"",
+    "FROM (SELECT CAST(zip AS INTEGER) AS zip FROM crm.Customer)",
+    "WHERE zip < 10000",
+    "ORDER BY 1",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "01581"
+     ],
+     [
+      "01602"
+     ],
+     [
+      "01602"
+     ],
+     [
+      "01603"
+     ],
+     [
+      "01742"
+     ],
+     [
+      "01887"
+     ],
+     [
+      "02128"
+     ],
+     [
+      "02138"
+     ],
+     [
+      "02210"
+     ],
+     [
+      "02346"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C039",
+   "inventory": "NB02-C039",
+   "sql": [
+    "-- A fixed date and time, so the result is the same on every run.",
+    "SELECT strftime(TIMESTAMP '2023-07-19 13:15:17.018', '%Y-%m-%dT%H:%M:%S.%g') AS \"Date/Time in ISO 8601\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "2023-07-19T13:15:17.018"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C039-now",
+   "inventory": "NB02-C039",
+   "sql": [
+    "-- The clock changes, so check the shape of the text and not its value.",
+    "SELECT regexp_matches(",
+    "           strftime(now(), '%Y-%m-%dT%H:%M:%S.%g'),",
+    "           '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}$') AS \"Looks Like ISO 8601\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C042",
+   "inventory": "NB02-C042",
+   "sql": [
+    "SELECT",
+    "    A.Abbreviation AS State,",
+    "    COALESCE(C.City, '_Unknown_') AS City",
+    "FROM ref.PostalAbbreviations AS A",
+    "LEFT OUTER JOIN crm.NormalizedCustomer AS C ON",
+    "    A.Abbreviation = C.State",
+    "ORDER BY COALESCE(C.City, '_Unknown_'), A.Abbreviation",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "MD",
+      "Aberdeen"
+     ],
+     [
+      "KS",
+      "Abilene"
+     ],
+     [
+      "KS",
+      "Abilene"
+     ],
+     [
+      "TX",
+      "Abilene"
+     ],
+     [
+      "TX",
+      "Abilene"
+     ],
+     [
+      "NJ",
+      "Absecon"
+     ],
+     [
+      "OH",
+      "Akron"
+     ],
+     [
+      "GA",
+      "Albany"
+     ],
+     [
+      "NY",
+      "Albany"
+     ],
+     [
+      "NE",
+      "Alliance"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C042-unknown",
+   "inventory": "NB02-C042",
+   "sql": [
+    "SELECT DISTINCT",
+    "    A.Abbreviation AS State,",
+    "    COALESCE(C.City, '_Unknown_') AS City",
+    "FROM ref.PostalAbbreviations AS A",
+    "LEFT OUTER JOIN crm.NormalizedCustomer AS C ON",
+    "    A.Abbreviation = C.State",
+    "WHERE C.City IS NULL",
+    "ORDER BY 1;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "AL",
+      "_Unknown_"
+     ],
+     [
+      "DE",
+      "_Unknown_"
+     ],
+     [
+      "VT",
+      "_Unknown_"
+     ],
+     [
+      "WV",
+      "_Unknown_"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C044-B1",
+   "inventory": "NB02-C044-B1",
+   "sql": [
+    "-- Two customers, and an import that changes only some fields. NULL means: no change.",
+    "WITH C AS (",
+    "    SELECT * FROM (VALUES",
+    "        (1, 'Snedley', 'Mortimer', 'Acme',    'm.snedley@example.com'),",
+    "        (2, 'Foo',     'Frank',    'Foo Inc', 'frank@example.com')",
+    "    ) AS t(CustomerId, LastName, FirstName, Company, Email)",
+    "),",
+    "I AS (",
+    "    SELECT * FROM (VALUES",
+    "        (1, CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), 'mortimer@example.com'),",
+    "        (2, 'Fu',                  CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR), CAST(NULL AS VARCHAR))",
+    "    ) AS t(CustomerId, LastName, FirstName, Company, Email)",
+    ")",
+    "SELECT",
+    "    COALESCE(I.LastName,  C.LastName)  AS LastName,",
+    "    COALESCE(I.FirstName, C.FirstName) AS FirstName,",
+    "    COALESCE(I.Company,   C.Company)   AS Company,",
+    "    COALESCE(I.Email,     C.Email)     AS Email",
+    "FROM C",
+    "INNER JOIN I ON",
+    "    C.CustomerId = I.CustomerId",
+    "ORDER BY C.CustomerId;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "Snedley",
+      "Mortimer",
+      "Acme",
+      "mortimer@example.com"
+     ],
+     [
+      "Fu",
+      "Frank",
+      "Foo Inc",
+      "frank@example.com"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C046",
+   "inventory": "NB02-C046",
+   "sql": [
+    "SELECT",
+    "    COALESCE(TRY_CAST('0xFFFF' AS INTEGER), 0) AS \"Parsed Valid Hex Constant\",",
+    "    COALESCE(TRY_CAST('0xFFFG' AS INTEGER), 0) AS \"Invalid Constant Cast To 0\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      65535,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C046-cast",
+   "inventory": "NB02-C046",
+   "sql": [
+    "-- Plain CAST stops with an error. TRY_CAST gave NULL for the same text.",
+    "SELECT CAST('0xFFFG' AS INTEGER);"
+   ],
+   "expect": {
+    "error": "Could not convert string"
+   }
+  },
+  {
+   "id": "NB02-C050",
+   "inventory": "NB02-C050",
+   "sql": [
+    "SELECT md5('A value to be hashed.') AS \"Hashed Value\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "931c5d69b943b57b7a844be14d791009"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C053",
+   "inventory": "NB02-C053",
+   "sql": [
+    "-- Keep the last 8 bytes (16 hex digits) of the hash, as a signed 64-bit number.",
+    "WITH H AS (",
+    "    SELECT CAST('0x' || RIGHT(md5('A value to be hashed.'), 16) AS UBIGINT) AS Low64",
+    ")",
+    "SELECT",
+    "    CAST(CASE WHEN Low64 >= 9223372036854775808",
+    "              THEN CAST(Low64 AS HUGEINT) - 18446744073709551616",
+    "              ELSE Low64 END AS BIGINT) AS \"Hashed Value As BIGINT\"",
+    "FROM H;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      8828264600592519177
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C057",
+   "inventory": "NB02-C057",
+   "sql": [
+    "-- The clock changes, so check the type and the order of magnitude and not the value.",
+    "SELECT",
+    "    typeof(CAST(now() AS TIMESTAMP)) AS \"Type\",",
+    "    CAST(now() AS TIMESTAMP) > TIMESTAMP '2024-01-01' AS \"After 2024\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "TIMESTAMP",
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C060",
+   "inventory": "NB02-C060",
+   "sql": [
+    "WITH T AS (SELECT TIMESTAMP '2023-07-19 13:15:17.018' AS Today)",
+    "SELECT",
+    "    Today,",
+    "    Today + INTERVAL 100 YEAR AS \"100 Years From Today\",",
+    "    typeof(Today + INTERVAL 100 YEAR) AS \"Result Type\"",
+    "FROM T;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "2023-07-19T13:15:17.018000",
+      "2123-07-19T13:15:17.018000",
+      "TIMESTAMP"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C063",
+   "inventory": "NB02-C063",
+   "sql": [
+    "WITH T AS (SELECT TIMESTAMP '2023-07-19 13:15:17.018' AS Today)",
+    "SELECT Today, Today + INTERVAL 100 DAY AS \"100 Days From Today\"",
+    "FROM T;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "2023-07-19T13:15:17.018000",
+      "2023-10-27T13:15:17.018000"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C066",
+   "inventory": "NB02-C066",
+   "sql": [
+    "WITH T AS (SELECT TIMESTAMP '2023-07-19 13:15:17.018' AS Today)",
+    "SELECT Today, Today + INTERVAL (-29) MONTH AS \"29 Months Ago\"",
+    "FROM T;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "2023-07-19T13:15:17.018000",
+      "2021-02-19T13:15:17.018000"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C066-clamp",
+   "inventory": "NB02-C066",
+   "sql": [
+    "-- Month arithmetic stops at the end of a short month.",
+    "SELECT CAST(DATE '2023-03-31' - INTERVAL 1 MONTH AS DATE) AS \"One Month Before March 31\",",
+    "       CAST(DATE '2024-03-31' - INTERVAL 1 MONTH AS DATE) AS \"Same In A Leap Year\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "2023-02-28",
+      "2024-02-29"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C069",
+   "inventory": "NB02-C069",
+   "sql": [
+    "WITH T AS (SELECT TIMESTAMP '2023-07-19 13:15:17.018' AS Today)",
+    "SELECT",
+    "    Today,",
+    "    date_diff('year', TIMESTAMP '1966-09-08 20:30:00', Today) AS \"Years Since Star Trek Debuted\",",
+    "    -- Counts calendar boundaries, not full years:",
+    "    date_diff('year', DATE '2022-12-31', DATE '2023-01-01') AS \"One Day Apart\"",
+    "FROM T;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "2023-07-19T13:15:17.018000",
+      57,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C072",
+   "inventory": "NB02-C072",
+   "sql": [
+    "SELECT date_part('year', DATE '2023-07-19') AS \"Year\", date_part('month', DATE '2023-07-19') AS \"Month\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      2023,
+      7
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C075",
+   "inventory": "NB02-C075",
+   "sql": [
+    "SELECT year(DATE '2023-07-19') AS \"Year\", day(DATE '2023-07-19') AS \"Day\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      2023,
+      19
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C078",
+   "inventory": "NB02-C078",
+   "sql": [
+    "SELECT month(DATE '2020-01-01') AS \"What Ordinal For January?\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C081",
+   "inventory": "NB02-C081",
+   "sql": [
+    "SELECT",
+    "    isdate('1990-01-01')      AS \"YYYY-MM-DD\",       -- Valid format.",
+    "    isdate('January 1, 1990') AS \"Textual\",          -- Text is valid as long as it is correct!",
+    "    isdate('1 JAN 1990')      AS \"Abbreviated\",      -- And can be in many formats,",
+    "    isdate('Januwary 1, 1990') AS \"Misspelled Date\", -- Not a valid date.",
+    "    isdate('-9999/01/01')     AS \"Too Early\",        -- Not in one of the formats.",
+    "    isdate('99999/01/01')     AS \"Too Late\";         -- Ditto."
+   ],
+   "expect": {
+    "rows": [
+     [
+      true,
+      true,
+      true,
+      false,
+      false,
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C084",
+   "inventory": "NB02-C084",
+   "sql": [
+    "-- If January or February warn the reader! Two fixed dates, so the answer never changes.",
+    "SELECT",
+    "    strftime(D, '%Y-%m-%d') AS \"Today Is\",",
+    "    IF(month(D) < 3, 'Cold - Brrr!', 'Nice!') AS \"Bundle Up?\"",
+    "FROM (VALUES (DATE '2023-01-15'), (DATE '2023-07-19')) AS t(D)",
+    "ORDER BY D;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "2023-01-15",
+      "Cold - Brrr!"
+     ],
+     [
+      "2023-07-19",
+      "Nice!"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C087",
+   "inventory": "NB02-C087",
+   "sql": [
+    "-- strpos takes the text first and the search value second: the reverse of CHARINDEX.",
+    "SELECT",
+    "    strpos('800-555-1234', '-') AS \"Where Is First Dash?\",",
+    "    strpos('800-555-1234', '(') AS \"Where Is First Paren?\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      4,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C090",
+   "inventory": "NB02-C090",
+   "sql": [
+    "-- patindex is a macro made in the setup cell. It takes the pattern first, like PATINDEX.",
+    "SELECT",
+    "    patindex('%555%', '800-555-1234') AS \"Where Is First '555'?\",",
+    "    patindex('%Ext%', '800-555-1234') AS \"Where Is First 'Ext'?\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      5,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C094",
+   "inventory": "NB02-C094",
+   "sql": [
+    "-- Doubled single quotes escape a single quote. The || operator joins text.",
+    "SELECT",
+    "    length('This is a really long sentence ' ||",
+    "           'and would be hard to count its ' ||",
+    "           'characters by hand, don''t you think?') AS \"Sentence Length?\",",
+    "    length('') AS \"Empty String Length?\",",
+    "    length(NULL) AS \"NULL Length?\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      98,
+      0,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C098",
+   "inventory": "NB02-C098",
+   "sql": [
+    "SELECT LEFT('65201-0256', 5) AS \"5-Digit ZIP\""
+   ],
+   "expect": {
+    "rows": [
+     [
+      "65201"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C101",
+   "inventory": "NB02-C101",
+   "sql": [
+    "SELECT LEFT('12345', 10) AS \"ZIP+4\""
+   ],
+   "expect": {
+    "rows": [
+     [
+      "12345"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C104",
+   "inventory": "NB02-C104",
+   "sql": [
+    "SELECT LEFT(NULL, 5) AS \"NULL Is NULL...Again\""
+   ],
+   "expect": {
+    "rows": [
+     [
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C107",
+   "inventory": "NB02-C107",
+   "sql": [
+    "-- left_strict is a macro made in the setup cell. It fails like SQL Server's LEFT.",
+    "SELECT left_strict('65201-0256', -5) AS \"Ooops! Miscalculated Length!\""
+   ],
+   "expect": {
+    "error": "Invalid length parameter passed to the left function."
+   }
+  },
+  {
+   "id": "NB02-C107-native",
+   "inventory": "NB02-C107",
+   "sql": [
+    "-- DuckDB's own LEFT does not fail. A negative length means: all but the last 5 characters.",
+    "SELECT LEFT('65201-0256', -5) AS \"No Error, A Different Answer\""
+   ],
+   "expect": {
+    "rows": [
+     [
+      "65201"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C109",
+   "inventory": "NB02-C109",
+   "sql": [
+    "SELECT",
+    "    0   AS \"One Digit\",",
+    "    500 AS \"Three Digits\",",
+    "    RIGHT('00000' || CAST(0 AS VARCHAR), 5)   AS \"Five Digits\",",
+    "    RIGHT('00000' || CAST(500 AS VARCHAR), 5) AS \"Also Five Digits\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      0,
+      500,
+      "00000",
+      "00500"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C112",
+   "inventory": "NB02-C112",
+   "sql": [
+    "SELECT SUBSTRING('800-555-1234', 5, 3) AS \"Phone # Exchange\""
+   ],
+   "expect": {
+    "rows": [
+     [
+      "555"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C115",
+   "inventory": "NB02-C115",
+   "sql": [
+    "WITH NamesToBeParsed AS",
+    "(",
+    "    /* Pretend all names are \"first<space>last<optional comma, space & suffix>\" */",
+    "    SELECT FirstName || ' ' || LastName AS FullName",
+    "    FROM crm.NormalizedCustomer",
+    "    WHERE LastName = 'Snedley, Jr.'",
+    ")",
+    "SELECT",
+    "    FullName AS \"Full Name\",",
+    "    /* LEFT for first name */",
+    "    LEFT(FullName,",
+    "         strpos(FullName, ' ') - 1) AS \"First Name\",",
+    "    /* SUBSTRING to extract the last name */",
+    "    SUBSTRING(FullName,",
+    "              strpos(FullName, ' ') + 1,",
+    "              patindex('%, %', FullName) -",
+    "              strpos(FullName, ' ') - 1) AS \"Last Name\",",
+    "    /* RIGHT to grab the suffix */",
+    "    RIGHT(FullName,",
+    "          length(FullName) - 1 - patindex('%, %', FullName)) AS \"Suffix\"",
+    "FROM NamesToBeParsed;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "Mortimer Snedley, Jr.",
+      "Mortimer",
+      "Snedley",
+      "Jr."
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C118",
+   "inventory": "NB02-C118",
+   "sql": [
+    "-- Uses substring_strict, a macro made in the setup cell, so a negative length fails as in SQL Server.",
+    "WITH NamesToBeParsed AS",
+    "(",
+    "    /* No \"Jr.\" suffix in the LastName field this time. So what will patindex find? */",
+    "    SELECT FirstName || ' ' || LastName AS FullName",
+    "    FROM crm.NormalizedCustomer",
+    "    WHERE LastName = 'Snedley'",
+    "        AND FirstName = 'Mortimer'",
+    ")",
+    "SELECT",
+    "    FullName AS \"Full Name\",",
+    "    LEFT(FullName, strpos(FullName, ' ') - 1) AS \"First Name\",",
+    "    substring_strict(FullName,",
+    "                     strpos(FullName, ' ') + 1,",
+    "                     patindex('%, %', FullName) -",
+    "                     strpos(FullName, ' ') - 1) AS \"Last Name\"",
+    "FROM NamesToBeParsed;"
+   ],
+   "expect": {
+    "error": "Invalid length parameter passed to the LEFT or SUBSTRING function."
+   }
+  },
+  {
+   "id": "NB02-C118-native",
+   "inventory": "NB02-C118",
+   "sql": [
+    "-- The same query with DuckDB's own SUBSTRING. There is no error, and no correct answer either.",
+    "SELECT DISTINCT",
+    "    SUBSTRING(FullName,",
+    "              strpos(FullName, ' ') + 1,",
+    "              patindex('%, %', FullName) - strpos(FullName, ' ') - 1) AS \"Wrong Last Name\"",
+    "FROM (SELECT 'Mortimer Snedley' AS FullName);"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "Mortimer "
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C120",
+   "inventory": "NB02-C120",
+   "sql": [
+    "WITH NamesToBeParsed AS",
+    "(",
+    "    SELECT FirstName || ' ' || LastName AS FullName",
+    "    FROM crm.NormalizedCustomer",
+    "    WHERE LastName LIKE 'Snedley%'",
+    "        AND FirstName = 'Mortimer'",
+    ")",
+    "SELECT DISTINCT",
+    "    FullName AS \"Full Name\",",
+    "    LEFT(FullName, strpos(FullName, ' ') - 1) AS \"First Name\",",
+    "    SUBSTRING(FullName,",
+    "              -- Starting position is still the first space.",
+    "              strpos(FullName, ' ') + 1,",
+    "              -- If a \"comma and space\" is found...",
+    "              IF(patindex('%, %', FullName) > 0,",
+    "                 -- ...then use the original calculation to extract last name.",
+    "                 patindex('%, %', FullName) - strpos(FullName, ' ') - 1,",
+    "                 -- Else use this calculation instead.",
+    "                 length(FullName) - strpos(FullName, ' '))) AS \"Last Name\",",
+    "    -- If a \"comma and space\" is found...",
+    "    IF(patindex('%, %', FullName) > 0,",
+    "       -- ...then use the original calculation to extract suffix.",
+    "       RIGHT(FullName, length(FullName) - patindex('%, %', FullName) - 1),",
+    "       -- Else just send back an empty string (no one likes NULLs).",
+    "       '') AS \"Suffix\"",
+    "FROM NamesToBeParsed;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "Mortimer Snedley",
+      "Mortimer",
+      "Snedley",
+      ""
+     ],
+     [
+      "Mortimer Snedley, Jr.",
+      "Mortimer",
+      "Snedley",
+      "Jr."
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "NB02-C125",
+   "inventory": "NB02-C125",
+   "sql": [
+    "WITH P AS (SELECT '    Text surrounded by spaces.    ' AS PaddedData)",
+    "--                  0        1         2         3",
+    "--                  1234567890123456789012345678901234",
+    "SELECT",
+    "    length(PaddedData)         AS \"length Counts Trailing Spaces\",",
+    "    length(rtrim(PaddedData))  AS \"SQL Server LEN Would Say\",",
+    "    octet_length(CAST(PaddedData AS BLOB)) AS \"octet_length Counts Bytes\",",
+    "    length(trim(PaddedData))   AS \"Length After TRIM\"",
+    "FROM P;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      34,
+      30,
+      34,
+      26
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C129",
+   "inventory": "NB02-C129",
+   "sql": [
+    "SELECT",
+    "    LOWER('Mortimer Snedley') AS Lowercase,",
+    "    UPPER('Mortimer Snedley') AS Uppercase;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "mortimer snedley",
+      "MORTIMER SNEDLEY"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C133",
+   "inventory": "NB02-C133",
+   "sql": [
+    "SELECT",
+    "    phone1 AS \"Mobile Phone\",",
+    "    /* Get rid of normal punctuation found in phone numbers. */",
+    "    REPLACE",
+    "    (",
+    "        REPLACE",
+    "        (",
+    "            REPLACE",
+    "            (",
+    "                REPLACE",
+    "                (",
+    "                    phone1, '-', '' /* All hyphens with empty string        */",
+    "                ), ' ', ''          /* All spaces with empty string         */",
+    "            ), '(', ''              /* All open parens with empty string    */",
+    "        ), ')', ''                  /* All close parens with empty string   */",
+    "    ) AS \"Just Digits Now\"          /* The order of REPLACEs is unimportant */",
+    "FROM crm.Customer",
+    "WHERE phone1 IS NOT NULL",
+    "ORDER BY phone1",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "201-555-1553",
+      "2015551553"
+     ],
+     [
+      "201-555-1638",
+      "2015551638"
+     ],
+     [
+      "201-555-2514",
+      "2015552514"
+     ],
+     [
+      "201-555-2989",
+      "2015552989"
+     ],
+     [
+      "201-555-3967",
+      "2015553967"
+     ],
+     [
+      "201-555-4168",
+      "2015554168"
+     ],
+     [
+      "201-555-4924",
+      "2015554924"
+     ],
+     [
+      "201-555-5688",
+      "2015555688"
+     ],
+     [
+      "201-555-6245",
+      "2015556245"
+     ],
+     [
+      "201-555-7810",
+      "2015557810"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C136",
+   "inventory": "NB02-C136",
+   "sql": [
+    "SELECT",
+    "    phone1 AS \"Mobile Phone\",",
+    "    TRANSLATE(phone1, '-()', '   ') AS Translated",
+    "    /* \"From\" offsets: 123    123 <-- \"To\" offsets */",
+    "FROM crm.Customer",
+    "WHERE phone1 IS NOT NULL",
+    "ORDER BY phone1",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "201-555-1553",
+      "201 555 1553"
+     ],
+     [
+      "201-555-1638",
+      "201 555 1638"
+     ],
+     [
+      "201-555-2514",
+      "201 555 2514"
+     ],
+     [
+      "201-555-2989",
+      "201 555 2989"
+     ],
+     [
+      "201-555-3967",
+      "201 555 3967"
+     ],
+     [
+      "201-555-4168",
+      "201 555 4168"
+     ],
+     [
+      "201-555-4924",
+      "201 555 4924"
+     ],
+     [
+      "201-555-5688",
+      "201 555 5688"
+     ],
+     [
+      "201-555-6245",
+      "201 555 6245"
+     ],
+     [
+      "201-555-7810",
+      "201 555 7810"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C139",
+   "inventory": "NB02-C139",
+   "sql": [
+    "SELECT",
+    "    TRANSLATE('DEAD BEEF',    /* Silly example input string */",
+    "              'ABCDEFGHI',    /* First nine letters         */",
+    "              '123456789')    /* Ordinals for those letters */",
+    "    AS \"Letter Position\""
+   ],
+   "expect": {
+    "rows": [
+     [
+      "4514 2556"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C142",
+   "inventory": "NB02-C142",
+   "sql": [
+    "SELECT",
+    "    phone1 AS \"Mobile Phone\",",
+    "    REPLACE",
+    "    (",
+    "        TRANSLATE(phone1, '-()', '   '), ' ', ''",
+    "    ) AS \"Translated and Replaced\"",
+    "FROM crm.Customer",
+    "WHERE phone1 IS NOT NULL",
+    "ORDER BY phone1",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "201-555-1553",
+      "2015551553"
+     ],
+     [
+      "201-555-1638",
+      "2015551638"
+     ],
+     [
+      "201-555-2514",
+      "2015552514"
+     ],
+     [
+      "201-555-2989",
+      "2015552989"
+     ],
+     [
+      "201-555-3967",
+      "2015553967"
+     ],
+     [
+      "201-555-4168",
+      "2015554168"
+     ],
+     [
+      "201-555-4924",
+      "2015554924"
+     ],
+     [
+      "201-555-5688",
+      "2015555688"
+     ],
+     [
+      "201-555-6245",
+      "2015556245"
+     ],
+     [
+      "201-555-7810",
+      "2015557810"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C146",
+   "inventory": "NB02-C146",
+   "sql": [
+    "SELECT REVERSE('123ABC') AS \"Reversed!\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "CBA321"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C149",
+   "inventory": "NB02-C149",
+   "sql": [
+    "WITH StatesWithCustomers AS",
+    "(",
+    "    SELECT DISTINCT",
+    "        State",
+    "    FROM crm.NormalizedCustomer",
+    ")",
+    "SELECT",
+    "    'Boss, I am PROUD to say we now have customers in: ' ||",
+    "    STRING_AGG(State, ', ' ORDER BY State) || '.' AS \"Obsequious Self-Promoting\"",
+    "FROM StatesWithCustomers;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "Boss, I am PROUD to say we now have customers in: AK, AR, AZ, CA, CO, CT, DC, FL, GA, HI, IA, ID, IL, IN, KS, KY, LA, MA, MD, ME, MI, MN, MO, MS, MT, NC, ND, NE, NH, NJ, NM, NV, NY, OH, OK, OR, PA, RI, SC, SD, TN, TX, UT, VA, WA, WI, WY."
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C153",
+   "inventory": "NB02-C153",
+   "sql": [
+    "-- Not setting it, so it will be NULL.",
+    "WITH V AS (SELECT CAST(NULL AS INTEGER) AS NullableValue)",
+    "SELECT",
+    "    ifnull(NullableValue, 0)   AS \"Set to 0\",",
+    "    COALESCE(NullableValue, 0) AS \"This Was, Too\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C155",
+   "inventory": "NB02-C155",
+   "sql": [
+    "-- Now the value is set.",
+    "WITH V AS (SELECT CAST(2 AS INTEGER) AS NullableValue)",
+    "SELECT",
+    "    ifnull(NullableValue, 0)   AS \"Now Should Be 2\",",
+    "    COALESCE(NullableValue, 0) AS \"Should Be 2, Too\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      2,
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C158",
+   "inventory": "NB02-C158",
+   "sql": [
+    "-- isnumeric is a macro made in the setup cell: TRY_CAST to DOUBLE gives a number, not NULL.",
+    "SELECT isnumeric('123') AS \"Of Course It Is Numeric\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C161",
+   "inventory": "NB02-C161",
+   "sql": [
+    "SELECT",
+    "    isnumeric('1E3')     AS \"Sci Notation Is Numeric\",",
+    "    isnumeric('1.0')     AS \"As Is Decimal\",",
+    "    isnumeric('-1.0E-3') AS \"Neg #s and Exponents Are Numeric\",",
+    "    /* In SQL Server this one is numeric. Is it here? */",
+    "    isnumeric('$100.00') AS \"Currency Is, Too\";"
+   ],
+   "expect": {
+    "rows": [
+     [
+      true,
+      true,
+      true,
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB02-C164",
+   "inventory": "NB02-C164",
+   "sql": [
+    "SELECT Test, isnumeric(Test) AS Result, Comment",
+    "FROM (VALUES",
+    "    ('-',        'A hyphen is \"numeric\" in SQL Server'),",
+    "    ('.',        'A period is \"numeric\" in SQL Server'),",
+    "    ('+',        'A plus sign is \"numeric\" in SQL Server'),",
+    "    ('$',        'A currency symbol is \"numeric\" in SQL Server'),",
+    "    ('£',        'A currency symbol outside my locale is \"numeric\" in SQL Server'),",
+    "    (',',        'A comma is \"numeric,\" in SQL Server, because Europe'),",
+    "    ('/',        'Binary operators are not \"numeric.\"'),",
+    "    ('0xABCDEF', 'Hex is not considered \"numeric\"'),",
+    "    ('1/1/1990', 'A date is not consider \"numeric\"')",
+    ") AS t(Test, Comment)",
+    "ORDER BY Test;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "$",
+      false,
+      "A currency symbol is \"numeric\" in SQL Server"
+     ],
+     [
+      "+",
+      false,
+      "A plus sign is \"numeric\" in SQL Server"
+     ],
+     [
+      ",",
+      false,
+      "A comma is \"numeric,\" in SQL Server, because Europe"
+     ],
+     [
+      "-",
+      false,
+      "A hyphen is \"numeric\" in SQL Server"
+     ],
+     [
+      ".",
+      false,
+      "A period is \"numeric\" in SQL Server"
+     ],
+     [
+      "/",
+      false,
+      "Binary operators are not \"numeric.\""
+     ],
+     [
+      "0xABCDEF",
+      false,
+      "Hex is not considered \"numeric\""
+     ],
+     [
+      "1/1/1990",
+      false,
+      "A date is not consider \"numeric\""
+     ],
+     [
+      "£",
+      false,
+      "A currency symbol outside my locale is \"numeric\" in SQL Server"
+     ]
+    ]
+   }
+  }
+ ]
+}

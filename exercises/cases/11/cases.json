@@ -1,0 +1,381 @@
+{
+ "chapter": "11",
+ "notebook": "11-Data-Quality-Or-GIGO.ipynb",
+ "setup": [],
+ "cases": [
+  {
+   "id": "NB11-C006",
+   "inventory": "NB11-C006",
+   "sql": ["CREATE SCHEMA IF NOT EXISTS students;"],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB11-C008",
+   "inventory": "NB11-C008",
+   "sql": [
+    "CREATE OR REPLACE TABLE students.Grades",
+    "(",
+    "    LastName  VARCHAR,",
+    "    FirstName VARCHAR,",
+    "    Grade     VARCHAR",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB11-C009",
+   "inventory": "NB11-C009",
+   "sql": [
+    "INSERT INTO students.Grades VALUES",
+    "    ('Bachman',    'Jaclyn',  'B'),",
+    "    ('Hellickson', 'Dottie',  'F'),",
+    "    ('Herritt',    'Kirk',    'D'),",
+    "    ('Koppinger',  'Nan',     'A'),",
+    "    ('Lawler',     'Merlyn',  'H'),",
+    "    ('Waycott',    'Kanisha', 'Dropped');"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[6]]}
+  },
+  {
+   "id": "NB11-C011",
+   "inventory": "NB11-C011",
+   "sql": [
+    "SELECT *",
+    "FROM students.Grades",
+    "ORDER BY LastName, FirstName;"
+   ],
+   "expect": {
+    "columns": ["LastName", "FirstName", "Grade"],
+    "rows": [
+     ["Bachman", "Jaclyn", "B"],
+     ["Hellickson", "Dottie", "F"],
+     ["Herritt", "Kirk", "D"],
+     ["Koppinger", "Nan", "A"],
+     ["Lawler", "Merlyn", "H"],
+     ["Waycott", "Kanisha", "Dropped"]
+    ]
+   }
+  },
+  {
+   "id": "NB11-C014",
+   "inventory": "NB11-C014",
+   "sql": [
+    "SELECT",
+    "    LastName  AS \"Last Name\",",
+    "    FirstName AS \"First Name\",",
+    "    CASE",
+    "        WHEN Grade NOT IN ('A', 'B', 'C', 'D', 'F') THEN ''",
+    "        ELSE Grade",
+    "    END AS \"Grade\"",
+    "FROM students.Grades",
+    "ORDER BY LastName, FirstName;"
+   ],
+   "expect": {
+    "columns": ["Last Name", "First Name", "Grade"],
+    "rows": [
+     ["Bachman", "Jaclyn", "B"],
+     ["Hellickson", "Dottie", "F"],
+     ["Herritt", "Kirk", "D"],
+     ["Koppinger", "Nan", "A"],
+     ["Lawler", "Merlyn", ""],
+     ["Waycott", "Kanisha", ""]
+    ]
+   }
+  },
+  {
+   "id": "NB11-C014-measure",
+   "inventory": "NB11-C014",
+   "sql": [
+    "SELECT",
+    "    count(*)                                                   AS \"Rows\",",
+    "    count(*) FILTER (WHERE Grade NOT IN ('A', 'B', 'C', 'D', 'F')) AS \"Bad Grades\",",
+    "    round(100.0 * count(*) FILTER (WHERE Grade NOT IN ('A', 'B', 'C', 'D', 'F'))",
+    "          / count(*), 1)                                       AS \"Percent Bad\"",
+    "FROM students.Grades;"
+   ],
+   "expect": {"columns": ["Rows", "Bad Grades", "Percent Bad"], "rows": [[6, 2, 33.3]]}
+  },
+  {
+   "id": "NB11-C014-tripwire",
+   "inventory": "NB11-C014",
+   "sql": [
+    "SELECT",
+    "    'The grade for ' || FirstName || ' ' || LastName || ' is \"' || Grade",
+    "    || '\". Allowed grades are A, B, C, D and F. Please correct.' AS \"DQ Message\"",
+    "FROM students.Grades",
+    "WHERE Grade NOT IN ('A', 'B', 'C', 'D', 'F')",
+    "ORDER BY LastName, FirstName;"
+   ],
+   "expect": {
+    "columns": ["DQ Message"],
+    "rows": [
+     ["The grade for Merlyn Lawler is \"H\". Allowed grades are A, B, C, D and F. Please correct."],
+     ["The grade for Kanisha Waycott is \"Dropped\". Allowed grades are A, B, C, D and F. Please correct."]
+    ]
+   }
+  },
+  {
+   "id": "NB11-C014-copy",
+   "inventory": "NB11-C014",
+   "sql": [
+    "CREATE OR REPLACE TABLE students.GradesCopy AS",
+    "SELECT * FROM students.Grades;"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[6]]}
+  },
+  {
+   "id": "NB11-C014-copy-bad",
+   "inventory": "NB11-C014",
+   "sql": [
+    "INSERT INTO students.GradesCopy VALUES ('Zeller', 'Ira', 'E');"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB11-C014-copy-measure",
+   "inventory": "NB11-C014",
+   "sql": [
+    "SELECT 'students.Grades' AS \"Table\",",
+    "       count(*) AS \"Rows\",",
+    "       count(*) FILTER (WHERE Grade NOT IN ('A', 'B', 'C', 'D', 'F')) AS \"Bad Grades\"",
+    "FROM students.Grades",
+    "UNION ALL",
+    "SELECT 'students.GradesCopy',",
+    "       count(*),",
+    "       count(*) FILTER (WHERE Grade NOT IN ('A', 'B', 'C', 'D', 'F'))",
+    "FROM students.GradesCopy",
+    "ORDER BY \"Table\";"
+   ],
+   "expect": {
+    "columns": ["Table", "Rows", "Bad Grades"],
+    "rows": [["students.Grades", 6, 2], ["students.GradesCopy", 7, 3]]
+   }
+  },
+  {
+   "id": "NB11-C014-customer-measure",
+   "inventory": "NB11-C014",
+   "sql": [
+    "SELECT",
+    "    count(*) AS \"Rows\",",
+    "    count(*) FILTER (WHERE zip IS NULL OR NOT regexp_matches(zip, '^[0-9]{5}$')) AS \"Bad ZIP\",",
+    "    count(*) FILTER (WHERE state IS NULL OR NOT regexp_matches(state, '^[A-Z]{2}$')) AS \"Bad State\",",
+    "    count(*) FILTER (WHERE email IS NULL) AS \"No Email\"",
+    "FROM crm.Customer;"
+   ],
+   "expect": {"columns": ["Rows", "Bad ZIP", "Bad State", "No Email"], "rows": [[508, 0, 0, 4]]}
+  },
+  {
+   "id": "NB11-C014-customer-copy",
+   "inventory": "NB11-C014",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.CustomerCopy AS",
+    "SELECT * FROM crm.Customer;"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[508]]}
+  },
+  {
+   "id": "NB11-C014-customer-copy-bad",
+   "inventory": "NB11-C014",
+   "sql": [
+    "UPDATE staging.CustomerCopy",
+    "SET zip = '6O601'",
+    "WHERE id = (SELECT min(id) FROM staging.CustomerCopy);"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB11-C014-customer-copy-measure",
+   "inventory": "NB11-C014",
+   "sql": [
+    "SELECT 'crm.Customer' AS \"Table\",",
+    "       count(*) FILTER (WHERE zip IS NULL OR NOT regexp_matches(zip, '^[0-9]{5}$')) AS \"Bad ZIP\"",
+    "FROM crm.Customer",
+    "UNION ALL",
+    "SELECT 'staging.CustomerCopy',",
+    "       count(*) FILTER (WHERE zip IS NULL OR NOT regexp_matches(zip, '^[0-9]{5}$'))",
+    "FROM staging.CustomerCopy",
+    "ORDER BY \"Table\";"
+   ],
+   "expect": {"columns": ["Table", "Bad ZIP"], "rows": [["crm.Customer", 0], ["staging.CustomerCopy", 1]]}
+  },
+  {
+   "id": "NB11-C024",
+   "inventory": "NB11-C024",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.Customers AS",
+    "SELECT *",
+    "FROM crm.NormalizedCustomer;"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[508]]}
+  },
+  {
+   "id": "NB11-C026",
+   "inventory": "NB11-C026",
+   "sql": [
+    "SELECT",
+    "    LastName,",
+    "    FirstName",
+    "FROM staging.Customers",
+    "ORDER BY LastName, FirstName",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": ["LastName", "FirstName"],
+    "rows": [
+     ["Abdallah", "Johnetta"],
+     ["Acey", "Geoffrey"],
+     ["Acuff", "Weldon"],
+     ["Adkin", "Barbra"],
+     ["Agramonte", "Fausto"],
+     ["Ahle", "Delmy"],
+     ["Albares", "Cammy"],
+     ["Amigon", "Minna"],
+     ["Amyot", "Jutta"],
+     ["Andreason", "Tasia"]
+    ]
+   }
+  },
+  {
+   "id": "NB11-C031",
+   "inventory": "NB11-C031",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.Customers AS",
+    "SELECT *",
+    "FROM crm.NormalizedCustomer",
+    "/*",
+    "   Check out this cute trick in the WHERE clause.",
+    "*/",
+    "WHERE 0 = 1;"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[0]]}
+  },
+  {
+   "id": "NB11-C034",
+   "inventory": "NB11-C034",
+   "sql": [
+    "SELECT * FROM staging.Customers;"
+   ],
+   "expect": {
+    "columns": ["LastName", "FirstName", "Company", "Address1", "City", "County", "State",
+                "PostalCode", "country", "MobilePhone", "HomePhone", "Email", "Web"],
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB11-C037",
+   "inventory": "NB11-C037",
+   "sql": [
+    "/*",
+    "   This reads the catalog: information_schema.columns lists every",
+    "   column of every table. DuckDB has no sys.columns or sys.tables.",
+    "*/",
+    "SELECT",
+    "    column_name AS \"Column Name\"",
+    "FROM information_schema.columns",
+    "WHERE table_schema = 'staging'",
+    "  AND table_name = 'Customers'",
+    "ORDER BY ordinal_position;"
+   ],
+   "expect": {
+    "columns": ["Column Name"],
+    "rows": [["LastName"], ["FirstName"], ["Company"], ["Address1"], ["City"], ["County"], ["State"],
+             ["PostalCode"], ["country"], ["MobilePhone"], ["HomePhone"], ["Email"], ["Web"]]
+   }
+  },
+  {
+   "id": "NB11-C044",
+   "inventory": "NB11-C044",
+   "sql": [
+    "/*",
+    "   Import data into our own work area. This may not be practical",
+    "   without a WHERE clause to filter even at this step due to size.",
+    "   In this case we're going to emulate that with LIMIT 10.",
+    "*/",
+    "CREATE OR REPLACE TABLE staging.Customers AS",
+    "SELECT *",
+    "FROM crm.NormalizedCustomer",
+    "ORDER BY LastName",
+    "LIMIT 10;"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[10]]}
+  },
+  {
+   "id": "NB11-C046",
+   "inventory": "NB11-C046",
+   "sql": [
+    "/*",
+    "   Most of this data is already normalized by the NormalizedCustomer",
+    "   view we pulled from. In our case we will use this step to refine",
+    "   our column list.",
+    "*/",
+    "CREATE OR REPLACE TABLE staging.FilteredCustomers AS",
+    "SELECT",
+    "    LastName,",
+    "    FirstName,",
+    "    Address1,",
+    "    PostalCode,",
+    "    MobilePhone",
+    "FROM staging.Customers;"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[10]]}
+  },
+  {
+   "id": "NB11-C048",
+   "inventory": "NB11-C048",
+   "sql": [
+    "/*",
+    "   Start working with the customer data. Perhaps this is some EDA",
+    "   to understand matching to the import data.",
+    "*/",
+    "CREATE OR REPLACE TABLE staging.InterestingAreaCodes AS",
+    "SELECT",
+    "    LastName,",
+    "    FirstName,",
+    "    Address1,",
+    "    PostalCode,",
+    "    MobilePhone",
+    "FROM staging.FilteredCustomers",
+    "WHERE left(MobilePhone, 3) IN ('847', '212', '401');"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[4]]}
+  },
+  {
+   "id": "NB11-C050",
+   "inventory": "NB11-C050",
+   "sql": [
+    "SELECT * FROM staging.InterestingAreaCodes",
+    "ORDER BY LastName;"
+   ],
+   "expect": {
+    "columns": ["LastName", "FirstName", "Address1", "PostalCode", "MobilePhone"],
+    "rows": [
+     ["Acey", "Geoffrey", "7 West Ave #1", "60067", "8475551734"],
+     ["Acuff", "Weldon", "73 W Barstow Ave", "60004", "8475552156"],
+     ["Agramonte", "Fausto", "5 Harrison Rd", "10038", "2125551783"],
+     ["Ahle", "Delmy", "65895 S 16th St", "02909", "4015552547"]
+    ]
+   }
+  },
+  {
+   "id": "NB11-C053",
+   "inventory": "NB11-C053",
+   "sql": [
+    "SELECT 'CREATE TABLE dbo.Foo_' ||",
+    "       strftime(now(), '%Y%m%d%H%M%S') ||",
+    "       ' AS SELECT * FROM dbo.Foo;' AS \"Copy and Paste This To Backup The Table\";"
+   ],
+   "expect": {"columns": ["Copy and Paste This To Backup The Table"], "row_count": 1}
+  },
+  {
+   "id": "NB11-C053-check",
+   "inventory": "NB11-C053",
+   "sql": [
+    "SELECT regexp_matches(",
+    "    'CREATE TABLE dbo.Foo_' || strftime(now(), '%Y%m%d%H%M%S') || ' AS SELECT * FROM dbo.Foo;',",
+    "    '^CREATE TABLE dbo\\.Foo_[0-9]{14} AS SELECT \\* FROM dbo\\.Foo;$'",
+    ") AS \"Looks Right\";"
+   ],
+   "expect": {"columns": ["Looks Right"], "rows": [[true]]}
+  }
+ ]
+}

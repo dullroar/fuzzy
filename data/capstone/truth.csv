@@ -1,0 +1,42 @@
+incoming_id,customer_id,kind,why
+1,,trap,"same address and phone as customer 41, another person in the same home"
+2,19,match,email in mixed case; long street words
+3,10,match,zero-width space in the last name; phone with +1
+4,98,match,nickname; ZIP+4; phone with brackets
+5,,none,no customer has this name or address
+6,11,match,long street type; email in capitals
+7,21,match,first and last name swapped; ZIP+4
+8,,none,a company with no customer record
+9,,trap,"name like customer 86 (Daniela), same address and phone, other email"
+10,37,match,first and last name swapped; phone with dots
+11,60,match,nickname; long street words
+12,26,match,zero-width space at the start of the last name; phone with brackets; ZIP+4
+13,,trap,"same address and phone as customer 79, another person in the same home"
+14,34,match,long street words; phone with brackets
+15,14,match,email in capitals; phone with dots; ZIP+4
+16,,none,"name like customer 98, other state and address"
+17,,trap,"child with the name of the parent (customer 68): same address, other phone and email"
+18,,none,"last name, street name and ZIP like customer 109, other first name and number"
+19,15,match,nickname; long street type
+20,22,match,spaces and a no-break space after the last name; phone with dots
+21,29,match,spaces before the email; phone without punctuation; ZIP+4
+22,125,match,nickname; email in other case
+23,7,match,last name in capitals; ZIP+4; phone with spaces
+24,9,match,spaces around the email; long street words; ZIP+4
+25,12,match,first phone empty; second phone with brackets; ZIP+4
+26,4,match,short first name; long street type
+27,6,match,first and last name swapped
+28,35,match,first name spelled with one n; email in capitals; ZIP+4
+29,13,match,comma after the last name
+30,8,match,first and last name swapped; phone with dots
+31,,none,no customer has this name or address
+32,,none,"name and street like customer 66, other city"
+33,16,match,no-break space after the first name; long street words
+34,23,match,nickname; long street word
+35,5,match,nickname; period after the last name; long street type
+36,24,match,accent in the city; email in mixed case
+37,,none,"same last name as customer 60, other first name and address"
+38,18,match,last name in lower case; phone without a space; ZIP+4
+39,27,match,last name in capitals; long street words
+40,20,match,first name in capitals; long street type; phone with spaces
+41,,none,no customer has this name or address

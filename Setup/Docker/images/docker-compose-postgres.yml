@@ -1,0 +1,17 @@
+version: "3.1"
+services:
+  jupyter:
+    image: kastl/fuzzy-jupyter-postgres
+
+    ports:
+      - 8889:8888
+  db:
+    image: kastl/fuzzy-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: CHANGE_ME
+      POSTGRES_DB: postgres
+    ports:
+      - 5433:5432
+

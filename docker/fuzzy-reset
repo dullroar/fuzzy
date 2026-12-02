@@ -1,0 +1,20 @@
+#!/bin/sh
+# Make /work/fuzzy equal to /opt/fuzzy again. Run me when: I changed files in /work/fuzzy and want the originals back.
+#
+# Uses tar and no Git, because the mounted checkout can be a Git worktree.
+set -eu
+src=/opt/fuzzy
+dst=/work/fuzzy
+if [ ! -d "$src" ]; then
+    echo "fuzzy-reset: $src does not exist" >&2
+    exit 1
+fi
+# Do not remove $dst itself: a shell can have it as its working directory.
+mkdir -p "$dst"
+find "$dst" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+tar -C "$src" --exclude=./.git --exclude=./.venv --exclude=./_build \
+    -cf - . | tar -C "$dst" --no-same-owner -xf -
+chmod -R u+rwX "$dst"
+if [ "${1:-}" != "--quiet" ]; then
+    echo "fuzzy-reset: $dst now matches $src"
+fi

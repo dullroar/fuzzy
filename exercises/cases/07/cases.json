@@ -1,0 +1,397 @@
+{
+ "chapter": "07",
+ "notebook": "07-Dates-Dates-Dates.ipynb",
+ "setup": [],
+ "cases": [
+  {
+   "id": "NB07-C002",
+   "inventory": "NB07-C002",
+   "sql": [
+    "WITH V AS (",
+    "    SELECT TIMESTAMP '1990-04-01 12:53:49' AS CustomerDOB,",
+    "           DATE '1990-04-01'               AS IncomingDOB",
+    ")",
+    "SELECT",
+    "    CASE",
+    "        WHEN date_part('year',  CustomerDOB) = date_part('year',  IncomingDOB)",
+    "         AND date_part('month', CustomerDOB) = date_part('month', IncomingDOB)",
+    "         AND date_part('day',   CustomerDOB) = date_part('day',   IncomingDOB)",
+    "            THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do They Match?\"",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["Do They Match?"], "rows": [["Match!"]]}
+  },
+  {
+   "id": "NB07-C002-time",
+   "inventory": "NB07-C002",
+   "sql": [
+    "-- The trap: compare the whole timestamp with the date. The time of day breaks the match.",
+    "WITH V AS (",
+    "    SELECT TIMESTAMP '1990-04-01 12:53:49' AS CustomerDOB,",
+    "           DATE '1990-04-01'               AS IncomingDOB",
+    ")",
+    "SELECT",
+    "    CASE WHEN CustomerDOB = IncomingDOB THEN 'Match!' ELSE 'No Match!' END AS \"Do They Match?\"",
+    "FROM V;"
+   ],
+   "expect": {"rows": [["No Match!"]]}
+  },
+  {
+   "id": "NB07-C005",
+   "inventory": "NB07-C005",
+   "sql": [
+    "WITH V AS (",
+    "    SELECT TIMESTAMP '1990-04-01 12:53:49' AS CustomerDOB,",
+    "           DATE '1990-04-01'               AS IncomingDOB",
+    ")",
+    "SELECT",
+    "    CASE",
+    "        WHEN year(CustomerDOB)  = year(IncomingDOB)",
+    "         AND month(CustomerDOB) = month(IncomingDOB)",
+    "         AND day(CustomerDOB)   = day(IncomingDOB)",
+    "            THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do They Match?\"",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["Do They Match?"], "rows": [["Match!"]]}
+  },
+  {
+   "id": "NB07-C008",
+   "inventory": "NB07-C008",
+   "sql": [
+    "WITH V AS (",
+    "    SELECT TIMESTAMP '1990-04-01 12:53:49' AS CustomerDOB,",
+    "           DATE '1990-04-01'               AS IncomingDOB",
+    ")",
+    "SELECT",
+    "    CASE",
+    "        -- '%Y-%m-%d' is ISO 8601 format YYYY-MM-DD",
+    "        WHEN strftime(CustomerDOB, '%Y-%m-%d') = strftime(IncomingDOB, '%Y-%m-%d')",
+    "            THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do They Match?\"",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["Do They Match?"], "rows": [["Match!"]]}
+  },
+  {
+   "id": "NB07-C011",
+   "inventory": "NB07-C011",
+   "sql": [
+    "WITH V AS (",
+    "    SELECT TIMESTAMP '1990-04-01 12:53:49' AS CustomerDOB,",
+    "           DATE '1990-04-01'               AS IncomingDOB",
+    ")",
+    "SELECT",
+    "    CASE",
+    "        WHEN CAST(CustomerDOB AS DATE) = IncomingDOB",
+    "            THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do They Match?\"",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["Do They Match?"], "rows": [["Match!"]]}
+  },
+  {
+   "id": "NB07-C011-other-day",
+   "inventory": "NB07-C011",
+   "sql": [
+    "-- Change check: one day later gives No Match!, even in the same month.",
+    "WITH V AS (",
+    "    SELECT TIMESTAMP '1990-04-01 12:53:49' AS CustomerDOB,",
+    "           DATE '1990-04-02'               AS IncomingDOB",
+    ")",
+    "SELECT",
+    "    CASE WHEN CAST(CustomerDOB AS DATE) = IncomingDOB THEN 'Match!' ELSE 'No Match!' END AS \"Do They Match?\"",
+    "FROM V;"
+   ],
+   "expect": {"rows": [["No Match!"]]}
+  },
+  {
+   "id": "NB07-C014",
+   "inventory": "NB07-C014",
+   "sql": [
+    "-- Text needs an explicit format. '%B %d, %Y' reads 'April 1, 1990'.",
+    "WITH V AS (",
+    "    SELECT TIMESTAMP '1990-04-01 12:53:49' AS CustomerDOB,",
+    "           'April 1, 1990'                 AS IncomingDOB",
+    ")",
+    "SELECT",
+    "    CASE",
+    "        WHEN CAST(CustomerDOB AS DATE) = CAST(strptime(IncomingDOB, '%B %d, %Y') AS DATE)",
+    "            THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do They Match?\"",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["Do They Match?"], "rows": [["Match!"]]}
+  },
+  {
+   "id": "NB07-C014-cast",
+   "inventory": "NB07-C014",
+   "sql": [
+    "-- DuckDB CAST reads only ISO text (YYYY-MM-DD). SQL Server CAST read 'April 1, 1990'.",
+    "SELECT CAST('April 1, 1990' AS DATE) AS Parsed;"
+   ],
+   "expect": {"error": "invalid date field format"}
+  },
+  {
+   "id": "NB07-C017",
+   "inventory": "NB07-C017",
+   "sql": [
+    "-- Fails on purpose: 'Aprool' is misspelled, and strptime stops with an error.",
+    "WITH V AS (",
+    "    SELECT TIMESTAMP '1990-04-01 12:53:49' AS CustomerDOB,",
+    "           'Aprool 1, 1990'                AS IncomingDOB",
+    ")",
+    "SELECT",
+    "    CASE",
+    "        WHEN CAST(CustomerDOB AS DATE) = CAST(strptime(IncomingDOB, '%B %d, %Y') AS DATE)",
+    "            THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do They Match?\"",
+    "FROM V;"
+   ],
+   "expect": {"error": "Could not parse string"}
+  },
+  {
+   "id": "NB07-C019",
+   "inventory": "NB07-C019",
+   "sql": [
+    "-- try_strptime gives NULL for text that does not parse. NULL is the test for a valid date.",
+    "WITH V AS (",
+    "    SELECT TIMESTAMP '1990-04-01 12:53:49' AS CustomerDOB,",
+    "           'Aprool 1, 1990'                AS IncomingDOB",
+    ")",
+    "SELECT",
+    "    CASE",
+    "        WHEN try_strptime(IncomingDOB, '%B %d, %Y') IS NOT NULL",
+    "         AND CAST(CustomerDOB AS DATE) = CAST(try_strptime(IncomingDOB, '%B %d, %Y') AS DATE)",
+    "            THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do They Match?\"",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["Do They Match?"], "rows": [["No Match!"]]}
+  },
+  {
+   "id": "NB07-C019-null",
+   "inventory": "NB07-C019",
+   "sql": [
+    "-- NULL behavior: a failed parse is NULL, and a comparison with NULL is NULL (not false).",
+    "-- A CASE treats NULL as not true, so it takes the ELSE branch.",
+    "SELECT",
+    "    try_strptime('Aprool 1, 1990', '%B %d, %Y')                          AS Parsed,",
+    "    CAST(try_strptime('Aprool 1, 1990', '%B %d, %Y') AS DATE) = DATE '1990-04-01' AS Compared,",
+    "    CASE WHEN CAST(try_strptime('Aprool 1, 1990', '%B %d, %Y') AS DATE) = DATE '1990-04-01'",
+    "         THEN 'Match!' ELSE 'No Match!' END                              AS Decision,",
+    "    CASE WHEN CAST(try_strptime('Aprool 1, 1990', '%B %d, %Y') AS DATE) <> DATE '1990-04-01'",
+    "         THEN 'Different!' ELSE 'Not Different!' END                     AS NotEqualDecision;"
+   ],
+   "expect": {
+    "columns": ["Parsed", "Compared", "Decision", "NotEqualDecision"],
+    "rows": [[null, null, "No Match!", "Not Different!"]]
+   }
+  },
+  {
+   "id": "NB07-C019-formats",
+   "inventory": "NB07-C019",
+   "sql": [
+    "-- Each text fits one format. The other formats give NULL.",
+    "SELECT",
+    "    Incoming,",
+    "    CAST(try_strptime(Incoming, '%Y-%m-%d')  AS DATE) AS Iso,",
+    "    CAST(try_strptime(Incoming, '%B %d, %Y') AS DATE) AS LongName,",
+    "    CAST(try_strptime(Incoming, '%Y%m%d')    AS DATE) AS Compact,",
+    "    CAST(try_strptime(Incoming, '%m/%d/%y')  AS DATE) AS Slashes",
+    "FROM (VALUES",
+    "    ('1990-04-01'),",
+    "    ('April 1, 1990'),",
+    "    ('19900401'),",
+    "    ('04/01/90'),",
+    "    ('April Fool''s!')",
+    ") AS T(Incoming);"
+   ],
+   "expect": {
+    "columns": ["Incoming", "Iso", "LongName", "Compact", "Slashes"],
+    "rows": [
+     ["1990-04-01", "1990-04-01", null, null, null],
+     ["April 1, 1990", null, "1990-04-01", null, null],
+     ["19900401", null, null, "1990-04-01", null],
+     ["04/01/90", null, null, null, "1990-04-01"],
+     ["April Fool's!", null, null, null, null]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "NB07-C022",
+   "inventory": "NB07-C022",
+   "sql": [
+    "-- The reference date is fixed, so the answer is the same on every run.",
+    "-- To use the clock, replace the reference date with current_date.",
+    "WITH Ref AS (SELECT DATE '2023-07-27' AS Today),",
+    "     Past AS (",
+    "        SELECT TIMESTAMP '2990-04-01' AS FutureDOB,    -- Oops, data entry error",
+    "               TIMESTAMP '2020-01-20' AS TooYoungDOB,  -- Here, too",
+    "               TIMESTAMP '1890-04-01' AS HesDeadJimDOB -- Probably not alive",
+    "     )",
+    "SELECT",
+    "    date_diff('day',  Today, FutureDOB)     AS \"DOB # Days in Future\",",
+    "    date_diff('year', Today, TooYoungDOB)   AS \"DOB # Years Into Past\",",
+    "    date_diff('year', Today, HesDeadJimDOB) AS \"DOB # Years Into Past 2\"",
+    "FROM Ref, Past;"
+   ],
+   "expect": {"rows": [[353073, -3, -133]]}
+  },
+  {
+   "id": "NB07-C025",
+   "inventory": "NB07-C025",
+   "sql": [
+    "WITH Ref AS (SELECT DATE '2023-07-27' AS Today),",
+    "     Past AS (",
+    "        SELECT TIMESTAMP '2990-04-01' AS FutureDOB,",
+    "               TIMESTAMP '2020-01-20' AS TooYoungDOB,",
+    "               TIMESTAMP '1890-04-01' AS HesDeadJimDOB",
+    "     )",
+    "SELECT",
+    "    CASE",
+    "        -- Any positive number is in the future.",
+    "        WHEN date_diff('day', Today, FutureDOB) > 0 THEN 'Not Born Yet!'",
+    "        ELSE 'Valid.'",
+    "    END AS \"Is Birthday Valid?\",",
+    "    CASE",
+    "        -- Pick an age with whom you may not legally do business - 18?",
+    "        WHEN date_diff('year', Today, TooYoungDOB) > -18",
+    "            THEN 'Too Young to Sign Contract!'",
+    "        ELSE 'Valid.'",
+    "    END AS \"Is Customer Old Enough?\",",
+    "    CASE",
+    "        -- 110 years old s.b. celebrated - but are they doing biz with you?",
+    "        WHEN date_diff('year', Today, HesDeadJimDOB) <= -110",
+    "            THEN 'He''s Dead, Jim'",
+    "        ELSE 'Alive'",
+    "    END AS \"Past Best By Date?\"",
+    "FROM Ref, Past;"
+   ],
+   "expect": {
+    "columns": ["Is Birthday Valid?", "Is Customer Old Enough?", "Past Best By Date?"],
+    "rows": [["Not Born Yet!", "Too Young to Sign Contract!", "He's Dead, Jim"]]
+   }
+  },
+  {
+   "id": "NB07-C025-boundary",
+   "inventory": "NB07-C025",
+   "sql": [
+    "-- Note: date_diff('year', ...) counts calendar-year boundaries, as DATEDIFF did.",
+    "-- A person born on 2005-12-31 is 17 years old on 2023-07-27, but the year count is 18.",
+    "-- date_sub('year', ...) counts full years.",
+    "SELECT",
+    "    date_diff('year', DATE '2005-12-31', DATE '2023-07-27') AS BoundaryYears,",
+    "    date_sub('year',  DATE '2005-12-31', DATE '2023-07-27') AS FullYears;"
+   ],
+   "expect": {"rows": [[18, 17]]}
+  },
+  {
+   "id": "NB07-C028",
+   "inventory": "NB07-C028",
+   "sql": [
+    "-- DuckDB reads %y with a pivot at 69: 00 to 68 are 20xx, and 69 to 99 are 19xx.",
+    "-- SQL Server used 49 as the pivot: 00 to 49 were 20xx, and 50 to 99 were 19xx.",
+    "SELECT",
+    "    year(strptime('04-01-00', '%m-%d-%y')) AS \"04-01-00\",",
+    "    year(strptime('04-01-20', '%m-%d-%y')) AS \"04-01-20\",",
+    "    year(strptime('04-01-40', '%m-%d-%y')) AS \"04-01-40\",",
+    "    year(strptime('04-01-49', '%m-%d-%y')) AS \"04-01-49\",",
+    "    year(strptime('04-01-50', '%m-%d-%y')) AS \"04-01-50\",",
+    "    year(strptime('04-01-60', '%m-%d-%y')) AS \"04-01-60\",",
+    "    year(strptime('04-01-80', '%m-%d-%y')) AS \"04-01-80\";"
+   ],
+   "expect": {
+    "columns": ["04-01-00", "04-01-20", "04-01-40", "04-01-49", "04-01-50", "04-01-60", "04-01-80"],
+    "rows": [[2000, 2020, 2040, 2049, 2050, 2060, 1980]]
+   }
+  },
+  {
+   "id": "NB07-C028-pivot",
+   "inventory": "NB07-C028",
+   "sql": [
+    "-- Find the pivot: the first two-digit year that DuckDB reads as 19xx.",
+    "SELECT",
+    "    year(strptime('04-01-68', '%m-%d-%y')) AS \"04-01-68\",",
+    "    year(strptime('04-01-69', '%m-%d-%y')) AS \"04-01-69\";"
+   ],
+   "expect": {"rows": [[2068, 1969]]}
+  },
+  {
+   "id": "NB07-C028-cast",
+   "inventory": "NB07-C028",
+   "sql": [
+    "-- Fails on purpose: CAST has no two-digit-year rule at all.",
+    "SELECT CAST('04-01-80' AS DATE) AS Parsed;"
+   ],
+   "expect": {"error": "out of range"}
+  },
+  {
+   "id": "NB07-C031",
+   "inventory": "NB07-C031",
+   "sql": [
+    "-- The mortgage maturity dates are all in this century. Move any 19xx year ahead 100 years.",
+    "WITH M AS (SELECT CAST(strptime('04-01-80', '%m-%d-%y') AS DATE) AS MortgageMaturity)",
+    "SELECT",
+    "    MortgageMaturity AS \"As Imported\",",
+    "    CASE",
+    "        WHEN year(MortgageMaturity) < 2000",
+    "            THEN MortgageMaturity + INTERVAL 100 YEAR",
+    "        ELSE MortgageMaturity",
+    "    END::DATE AS \"Actual Maturity Date\"",
+    "FROM M;"
+   ],
+   "expect": {
+    "columns": ["As Imported", "Actual Maturity Date"],
+    "rows": [["1980-04-01", "2080-04-01"]]
+   }
+  },
+  {
+   "id": "NB07-C034-order",
+   "inventory": "NB07-C034",
+   "sql": [
+    "-- Both dates are valid in either order. Only the format tells them apart.",
+    "SELECT",
+    "    CAST(strptime('1/4/2023', '%m/%d/%Y') AS DATE) AS \"As month/day/year\",",
+    "    CAST(strptime('1/4/2023', '%d/%m/%Y') AS DATE) AS \"As day/month/year\";"
+   ],
+   "expect": {"rows": [["2023-01-04", "2023-04-01"]]}
+  },
+  {
+   "id": "NB07-C034",
+   "inventory": "NB07-C034",
+   "sql": [
+    "WITH T AS (",
+    "    SELECT TIMESTAMP '2023-04-01 00:00:01.123' AS Sys1Event1Time,",
+    "           TIMESTAMP '2023-04-01 00:00:02.004' AS Sys2Event1Time,",
+    "           TIMESTAMP '2023-04-01 00:00:03.734' AS Sys1Event2Time,",
+    "           TIMESTAMP '2023-04-01 00:00:05.898' AS Sys2Event2Time",
+    ")",
+    "SELECT",
+    "    date_diff('millisecond', Sys1Event1Time, Sys2Event1Time) AS \"Event 1 Time Δ in ms\",",
+    "    CASE",
+    "        WHEN date_diff('millisecond', Sys1Event1Time, Sys2Event1Time) <= 1000 THEN 'Maybe?'",
+    "        ELSE 'Not the Same Event!'",
+    "    END AS \"Sys1 and Sys2 Events #1 Correlated?\",",
+    "    date_diff('millisecond', Sys1Event2Time, Sys2Event2Time) AS \"Event 2 Time Δ in ms\",",
+    "    CASE",
+    "        WHEN date_diff('millisecond', Sys1Event2Time, Sys2Event2Time) <= 1000 THEN 'Maybe?'",
+    "        ELSE 'Not the Same Event!'",
+    "    END AS \"Sys1 and Sys2 Events #2 Correlated?\"",
+    "FROM T;"
+   ],
+   "expect": {
+    "rows": [[881, "Maybe?", 2164, "Not the Same Event!"]]
+   }
+  }
+ ]
+}

@@ -1,0 +1,1609 @@
+{
+ "chapter": "01",
+ "notebook": "01-A-SELECT-Review.ipynb",
+ "setup": [],
+ "cases": [
+  {
+   "id": "NB01-C002",
+   "inventory": "NB01-C002",
+   "sql": [
+    "-- No ORDER BY: DuckDB may return these ten rows in any order.",
+    "SELECT * FROM crm.CustomerCountByState LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "Total"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "NB01-C002-ORD",
+   "inventory": "NB01-C002",
+   "sql": [
+    "-- ORDER BY with a tie-breaker makes the first ten rows the same on every run.",
+    "SELECT * FROM crm.CustomerCountByState ORDER BY Total DESC, State LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "Total"
+    ],
+    "rows": [
+     [
+      "CA",
+      72
+     ],
+     [
+      "NJ",
+      52
+     ],
+     [
+      "NY",
+      46
+     ],
+     [
+      "TX",
+      32
+     ],
+     [
+      "PA",
+      29
+     ],
+     [
+      "FL",
+      28
+     ],
+     [
+      "OH",
+      22
+     ],
+     [
+      "MD",
+      17
+     ],
+     [
+      "IL",
+      15
+     ],
+     [
+      "MI",
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C005",
+   "inventory": "NB01-C005",
+   "sql": [
+    "SELECT",
+    "    LastName,",
+    "    FirstName,",
+    "    City,",
+    "    State",
+    "FROM crm.NormalizedCustomer",
+    "ORDER BY State   -- Ties: many customers share a State.",
+    "LIMIT 10;        -- Which of the tied rows are kept is not defined."
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "City",
+     "State"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "NB01-C005-TIE",
+   "inventory": "NB01-C005",
+   "sql": [
+    "-- How many customers of each State did the LIMIT keep, and how many exist?",
+    "SELECT",
+    "    T.State,",
+    "    COUNT(*) AS kept,",
+    "    (SELECT COUNT(*) FROM crm.NormalizedCustomer N WHERE N.State = T.State) AS in_table",
+    "FROM",
+    "(",
+    "    SELECT State",
+    "    FROM crm.NormalizedCustomer",
+    "    ORDER BY State",
+    "    LIMIT 10",
+    ") T",
+    "GROUP BY T.State",
+    "ORDER BY T.State;"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "kept",
+     "in_table"
+    ],
+    "rows": [
+     [
+      "AK",
+      6,
+      6
+     ],
+     [
+      "AR",
+      1,
+      1
+     ],
+     [
+      "AZ",
+      3,
+      9
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C005-FIX",
+   "inventory": "NB01-C005",
+   "sql": [
+    "SELECT",
+    "    LastName,",
+    "    FirstName,",
+    "    City,",
+    "    State",
+    "FROM crm.NormalizedCustomer",
+    "ORDER BY State, LastName, FirstName, City, Address1   -- Enough columns to break every tie.",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "City",
+     "State"
+    ],
+    "rows": [
+     [
+      "Campain",
+      "Roxane",
+      "Fairbanks",
+      "AK"
+     ],
+     [
+      "Ferencz",
+      "Erick",
+      "Fairbanks",
+      "AK"
+     ],
+     [
+      "Giguere",
+      "Wilda",
+      "Anchorage",
+      "AK"
+     ],
+     [
+      "Kitty",
+      "Gail",
+      "Anchorage",
+      "AK"
+     ],
+     [
+      "Paprocki",
+      "Lenna",
+      "Anchorage",
+      "AK"
+     ],
+     [
+      "Weight",
+      "Penney",
+      "Anchorage",
+      "AK"
+     ],
+     [
+      "Deleo",
+      "Carin",
+      "Little Rock",
+      "AR"
+     ],
+     [
+      "Borgman",
+      "Keneth",
+      "Phoenix",
+      "AZ"
+     ],
+     [
+      "Eschberger",
+      "Christiane",
+      "Phoenix",
+      "AZ"
+     ],
+     [
+      "Kannady",
+      "Regenia",
+      "Scottsdale",
+      "AZ"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C008",
+   "inventory": "NB01-C008",
+   "sql": [
+    "SELECT",
+    "    State,",
+    "    COUNT(*) Total  /* \"Total\" is the name assigned to the column in the result set */",
+    "FROM crm.NormalizedCustomer",
+    "GROUP BY State      /* Required for aggregate functions      */",
+    "ORDER BY 2 DESC, 1  -- States with most customers first",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "Total"
+    ],
+    "rows": [
+     [
+      "CA",
+      72
+     ],
+     [
+      "NJ",
+      52
+     ],
+     [
+      "NY",
+      46
+     ],
+     [
+      "TX",
+      32
+     ],
+     [
+      "PA",
+      29
+     ],
+     [
+      "FL",
+      28
+     ],
+     [
+      "OH",
+      22
+     ],
+     [
+      "MD",
+      17
+     ],
+     [
+      "IL",
+      15
+     ],
+     [
+      "MI",
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C011",
+   "inventory": "NB01-C011",
+   "sql": [
+    "SELECT",
+    "    State    AS \"Top 10 States\",   /* You can put spaces in column names to make */",
+    "    COUNT(*) AS \"Total Customers\"  /* the results more readable (and if you do,  */",
+    "                                   /* surround the name with double quotes).     */",
+    "FROM crm.NormalizedCustomer",
+    "GROUP BY State",
+    "ORDER BY COUNT(*) DESC, State  -- Note using the COUNT function again",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "Top 10 States",
+     "Total Customers"
+    ],
+    "rows": [
+     [
+      "CA",
+      72
+     ],
+     [
+      "NJ",
+      52
+     ],
+     [
+      "NY",
+      46
+     ],
+     [
+      "TX",
+      32
+     ],
+     [
+      "PA",
+      29
+     ],
+     [
+      "FL",
+      28
+     ],
+     [
+      "OH",
+      22
+     ],
+     [
+      "MD",
+      17
+     ],
+     [
+      "IL",
+      15
+     ],
+     [
+      "MI",
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C014",
+   "inventory": "NB01-C014",
+   "sql": [
+    "/*",
+    "   Think of a CTE as a temporary \"view,\"",
+    "   although it isn't as performant. In",
+    "   this case the CTE name is CustomerCountByState.",
+    "*/",
+    "WITH CustomerCountByState",
+    "AS",
+    "(",
+    "    SELECT",
+    "        State,",
+    "        COUNT(*) Total",
+    "    FROM crm.NormalizedCustomer",
+    "    GROUP BY State",
+    ")",
+    "/*",
+    "   Now we can use our CTE.",
+    "*/",
+    "SELECT",
+    "    State AS \"States w/More Than 10 Customers\",",
+    "    Total AS \"# in State\"",
+    "FROM CustomerCountByState",
+    "WHERE Total > 9             /* Or >= 10, your choice */",
+    "ORDER BY Total DESC, State;"
+   ],
+   "expect": {
+    "columns": [
+     "States w/More Than 10 Customers",
+     "# in State"
+    ],
+    "rows": [
+     [
+      "CA",
+      72
+     ],
+     [
+      "NJ",
+      52
+     ],
+     [
+      "NY",
+      46
+     ],
+     [
+      "TX",
+      32
+     ],
+     [
+      "PA",
+      29
+     ],
+     [
+      "FL",
+      28
+     ],
+     [
+      "OH",
+      22
+     ],
+     [
+      "MD",
+      17
+     ],
+     [
+      "IL",
+      15
+     ],
+     [
+      "MI",
+      14
+     ],
+     [
+      "MA",
+      12
+     ],
+     [
+      "WI",
+      11
+     ],
+     [
+      "TN",
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C017",
+   "inventory": "NB01-C017",
+   "sql": [
+    "SELECT",
+    "    State AS \"States w/More Than 10 Customers\",",
+    "    Total AS \"# in State\"",
+    "FROM",
+    "(",
+    "    SELECT",
+    "        State,",
+    "        COUNT(*) Total",
+    "    FROM crm.NormalizedCustomer",
+    "    GROUP BY State",
+    ") CustomerCountByState   /* Gotta give the subquery an alias.",
+    "                            It can be anything. I often use \"A\"",
+    "                            for simple queries like this, but am",
+    "                            naming it the same as the CTE to be",
+    "                            explicit. */",
+    "WHERE Total > 9",
+    "ORDER BY Total DESC, State;"
+   ],
+   "expect": {
+    "columns": [
+     "States w/More Than 10 Customers",
+     "# in State"
+    ],
+    "rows": [
+     [
+      "CA",
+      72
+     ],
+     [
+      "NJ",
+      52
+     ],
+     [
+      "NY",
+      46
+     ],
+     [
+      "TX",
+      32
+     ],
+     [
+      "PA",
+      29
+     ],
+     [
+      "FL",
+      28
+     ],
+     [
+      "OH",
+      22
+     ],
+     [
+      "MD",
+      17
+     ],
+     [
+      "IL",
+      15
+     ],
+     [
+      "MI",
+      14
+     ],
+     [
+      "MA",
+      12
+     ],
+     [
+      "WI",
+      11
+     ],
+     [
+      "TN",
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C020",
+   "inventory": "NB01-C020",
+   "sql": [
+    "WITH CustomerCountByState",
+    "AS",
+    "(",
+    "    SELECT",
+    "        State,",
+    "        COUNT(*) Total",
+    "    FROM crm.NormalizedCustomer",
+    "    GROUP BY State",
+    "),",
+    "CitiesInTopStates",
+    "AS",
+    "(",
+    "    SELECT",
+    "        City,",
+    "        State,",
+    "        COUNT(*) Total",
+    "    FROM crm.NormalizedCustomer",
+    "    WHERE",
+    "        /*",
+    "           States with more than 4 (or >= 5) customers.",
+    "        */",
+    "        State IN (SELECT State FROM CustomerCountByState WHERE Total > 4)",
+    "    GROUP BY City, State",
+    ")",
+    "SELECT",
+    "    City,",
+    "    State,",
+    "    Total",
+    "FROM CitiesInTopStates",
+    "/*",
+    "   Cities with 5 or more (or > 4) customers.",
+    "*/",
+    "WHERE Total >= 5",
+    "ORDER BY Total DESC, City, State;"
+   ],
+   "expect": {
+    "columns": [
+     "City",
+     "State",
+     "Total"
+    ],
+    "rows": [
+     [
+      "New York",
+      "NY",
+      14
+     ],
+     [
+      "Philadelphia",
+      "PA",
+      8
+     ],
+     [
+      "Chicago",
+      "IL",
+      7
+     ],
+     [
+      "Miami",
+      "FL",
+      6
+     ],
+     [
+      "Raton",
+      "NM",
+      6
+     ],
+     [
+      "Baltimore",
+      "MD",
+      5
+     ],
+     [
+      "Gardena",
+      "CA",
+      5
+     ],
+     [
+      "Milwaukee",
+      "WI",
+      5
+     ],
+     [
+      "Orlando",
+      "FL",
+      5
+     ],
+     [
+      "Phoenix",
+      "AZ",
+      5
+     ],
+     [
+      "San Francisco",
+      "CA",
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C023",
+   "inventory": "NB01-C023",
+   "sql": [
+    "WITH TopTenStates",
+    "AS",
+    "(",
+    "    SELECT",
+    "        State,",
+    "        COUNT(*) Total",
+    "    FROM crm.NormalizedCustomer",
+    "    GROUP BY State",
+    ")",
+    "SELECT",
+    "    State AS \"Top 10 States\",",
+    "    Total AS \"Total Customers\"",
+    "FROM TopTenStates",
+    "ORDER BY Total DESC, State",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "Top 10 States",
+     "Total Customers"
+    ],
+    "rows": [
+     [
+      "CA",
+      72
+     ],
+     [
+      "NJ",
+      52
+     ],
+     [
+      "NY",
+      46
+     ],
+     [
+      "TX",
+      32
+     ],
+     [
+      "PA",
+      29
+     ],
+     [
+      "FL",
+      28
+     ],
+     [
+      "OH",
+      22
+     ],
+     [
+      "MD",
+      17
+     ],
+     [
+      "IL",
+      15
+     ],
+     [
+      "MI",
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C026",
+   "inventory": "NB01-C026",
+   "sql": [
+    "DROP TABLE IF EXISTS Foo;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB01-C027",
+   "inventory": "NB01-C027",
+   "sql": [
+    "-- DuckDB has no SELECT ... INTO. CREATE TABLE ... AS makes the same one-row table.",
+    "CREATE TABLE Foo AS SELECT 'O''Fallon' City, 'OFallon' USPSCity;"
+   ],
+   "expect": {
+    "row_count": 1
+   }
+  },
+  {
+   "id": "NB01-C029",
+   "inventory": "NB01-C029",
+   "sql": [
+    "SELECT City, USPSCity FROM Foo;"
+   ],
+   "expect": {
+    "columns": [
+     "City",
+     "USPSCity"
+    ],
+    "rows": [
+     [
+      "O'Fallon",
+      "OFallon"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C032",
+   "inventory": "NB01-C032",
+   "sql": [
+    "/*",
+    "   We will cover this example in depth in the chapter on names.",
+    "*/",
+    "WITH NormalizeCities",
+    "AS",
+    "(",
+    "    SELECT",
+    "        City,",
+    "        USPSCity,",
+    "        REPLACE(TRANSLATE(City,     '.,-''()[]`', '         '), ' ', '') NormCity,",
+    "        REPLACE(TRANSLATE(USPSCity, '.,-''()[]`', '         '), ' ', '') NormUSPSCity",
+    "    FROM Foo",
+    ")",
+    "SELECT",
+    "    City,",
+    "    USPSCity AS \"USPS City\",",
+    "    /*",
+    "       Single-line CASE statement.",
+    "    */",
+    "    CASE City WHEN USPSCity THEN 'Match!' ELSE 'No Match!' END AS \"Match?\",",
+    "    NormCity AS \"Norm. City\",",
+    "    NormUSPSCity AS \"Norm. USPS City\",",
+    "    /*",
+    "       Multi-line CASE with expression test after the CASE.",
+    "    */",
+    "    CASE NormCity",
+    "        WHEN NormUSPSCity THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do Normalized Match?\",",
+    "    /*",
+    "       Multi-LINE CASE with expression test in the WHEN. Note \"=\".",
+    "    */",
+    "    CASE",
+    "        WHEN NormCity = NormUSPSCity THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Still?\"",
+    "FROM NormalizeCities;"
+   ],
+   "expect": {
+    "columns": [
+     "City",
+     "USPS City",
+     "Match?",
+     "Norm. City",
+     "Norm. USPS City",
+     "Do Normalized Match?",
+     "Still?"
+    ],
+    "rows": [
+     [
+      "O'Fallon",
+      "OFallon",
+      "No Match!",
+      "OFallon",
+      "OFallon",
+      "Match!",
+      "Match!"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C034",
+   "inventory": "NB01-C034",
+   "sql": [
+    "DROP TABLE IF EXISTS Foo;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB01-C036",
+   "inventory": "NB01-C036",
+   "sql": [
+    "/* DuckDB has no DECLARE. A one-row CTE named v holds the two values. */",
+    "WITH v AS",
+    "(",
+    "    SELECT 'St Louis'    AS City,         /* How we store it           */",
+    "           'Saint Louis' AS ImportCity    /* How Marketing receives it */",
+    ")",
+    "SELECT",
+    "    City,",
+    "    ImportCity AS \"Imported City\",",
+    "    CASE",
+    "        /*",
+    "           Really crude approach, but effective. Note trailing spaces in each",
+    "           match term to make sure and not find embedded \"st\" instances, for",
+    "           example.",
+    "        */",
+    "        WHEN REPLACE(City, 'St ',   'Saint ') =  ImportCity THEN 'Match!'",
+    "        WHEN REPLACE(City, 'St. ',  'Saint ') =  ImportCity THEN 'Match!'",
+    "        WHEN REPLACE(City, 'Ste ',  'Sainte ') = ImportCity THEN 'Match!'",
+    "        WHEN REPLACE(City, 'Ste. ', 'Sainte ') = ImportCity THEN 'Match!'",
+    "        /*",
+    "           And so on, and so forth...however many CASEs you got...",
+    "        */",
+    "        ELSE 'No Match!'",
+    "    END AS \"Result?\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": [
+     "City",
+     "Imported City",
+     "Result?"
+    ],
+    "rows": [
+     [
+      "St Louis",
+      "Saint Louis",
+      "Match!"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C039",
+   "inventory": "NB01-C039",
+   "sql": [
+    "WITH v AS",
+    "(",
+    "    SELECT 'Ste Genevieve' AS City,        /* How we store it           */",
+    "           'St Genevieve'  AS ImportCity   /* How Marketing receives it */",
+    ")",
+    "SELECT",
+    "    City,",
+    "    ImportCity AS \"Imported City\",",
+    "    CASE",
+    "        /*",
+    "           WHENs can actually check all variety of tests.",
+    "        */",
+    "        WHEN REPLACE(City, 'St ',   'Saint ') =  ImportCity THEN 'Match!'",
+    "        WHEN REPLACE(City, 'St. ',  'Saint ') =  ImportCity THEN 'Match!'",
+    "        WHEN REPLACE(City, 'Ste ',  'Sainte ') = ImportCity THEN 'Match!'",
+    "        WHEN REPLACE(City, 'Ste. ', 'Sainte ') = ImportCity THEN 'Match!'",
+    "        WHEN LEFT(ImportCity, LENGTH('St ')) = 'St '",
+    "            AND RIGHT(ImportCity, LENGTH('Genevieve')) = 'Genevieve'",
+    "            THEN 'Chauvinist!'",
+    "        WHEN LEFT(ImportCity, LENGTH('St. ')) = 'St. '",
+    "            AND RIGHT(ImportCity, LENGTH('Genevieve')) = 'Genevieve'",
+    "            THEN 'Chauvinist!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Result?\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": [
+     "City",
+     "Imported City",
+     "Result?"
+    ],
+    "rows": [
+     [
+      "Ste Genevieve",
+      "St Genevieve",
+      "Chauvinist!"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C043",
+   "inventory": "NB01-C043",
+   "sql": [
+    "SELECT",
+    "    C.LastName AS \"Last Name\",",
+    "    C.FirstName AS \"First Name\",",
+    "    C.City,",
+    "    A.StateOrProvince AS State",
+    "/*",
+    "   Both tables are in the FROM",
+    "*/",
+    "FROM crm.NormalizedCustomer C,",
+    "     ref.PostalAbbreviations A",
+    "WHERE",
+    "    C.State = A.Abbreviation",
+    "ORDER BY C.LastName, C.FirstName",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "Last Name",
+     "First Name",
+     "City",
+     "State"
+    ],
+    "rows": [
+     [
+      "Abdallah",
+      "Johnetta",
+      "Chapel Hill",
+      "North Carolina"
+     ],
+     [
+      "Acey",
+      "Geoffrey",
+      "Palatine",
+      "Illinois"
+     ],
+     [
+      "Acuff",
+      "Weldon",
+      "Arlington Heights",
+      "Illinois"
+     ],
+     [
+      "Adkin",
+      "Barbra",
+      "Brooklyn",
+      "New York"
+     ],
+     [
+      "Agramonte",
+      "Fausto",
+      "New York",
+      "New York"
+     ],
+     [
+      "Ahle",
+      "Delmy",
+      "Providence",
+      "Rhode Island"
+     ],
+     [
+      "Albares",
+      "Cammy",
+      "Laredo",
+      "Texas"
+     ],
+     [
+      "Amigon",
+      "Minna",
+      "Kulpsville",
+      "Pennsylvania"
+     ],
+     [
+      "Amyot",
+      "Jutta",
+      "Broussard",
+      "Louisiana"
+     ],
+     [
+      "Andreason",
+      "Tasia",
+      "Kearny",
+      "New Jersey"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C046",
+   "inventory": "NB01-C046",
+   "sql": [
+    "SELECT",
+    "    C.LastName AS \"Last Name\",",
+    "    C.FirstName AS \"First Name\",",
+    "    C.City,",
+    "    A.StateOrProvince AS State",
+    "FROM crm.NormalizedCustomer C",
+    "INNER JOIN ref.PostalAbbreviations A ON",
+    "    C.State = A.Abbreviation",
+    "ORDER BY C.LastName, C.FirstName",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "Last Name",
+     "First Name",
+     "City",
+     "State"
+    ],
+    "rows": [
+     [
+      "Abdallah",
+      "Johnetta",
+      "Chapel Hill",
+      "North Carolina"
+     ],
+     [
+      "Acey",
+      "Geoffrey",
+      "Palatine",
+      "Illinois"
+     ],
+     [
+      "Acuff",
+      "Weldon",
+      "Arlington Heights",
+      "Illinois"
+     ],
+     [
+      "Adkin",
+      "Barbra",
+      "Brooklyn",
+      "New York"
+     ],
+     [
+      "Agramonte",
+      "Fausto",
+      "New York",
+      "New York"
+     ],
+     [
+      "Ahle",
+      "Delmy",
+      "Providence",
+      "Rhode Island"
+     ],
+     [
+      "Albares",
+      "Cammy",
+      "Laredo",
+      "Texas"
+     ],
+     [
+      "Amigon",
+      "Minna",
+      "Kulpsville",
+      "Pennsylvania"
+     ],
+     [
+      "Amyot",
+      "Jutta",
+      "Broussard",
+      "Louisiana"
+     ],
+     [
+      "Andreason",
+      "Tasia",
+      "Kearny",
+      "New Jersey"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C046-SAME",
+   "inventory": "NB01-C046",
+   "sql": [
+    "-- Rows in one result set and not in the other. Zero rows means the two are identical.",
+    "SELECT COUNT(*) AS different_rows",
+    "FROM",
+    "(",
+    "    (SELECT C.LastName, C.FirstName, C.City, A.StateOrProvince",
+    "     FROM crm.NormalizedCustomer C, ref.PostalAbbreviations A",
+    "     WHERE C.State = A.Abbreviation",
+    "     ORDER BY C.LastName, C.FirstName LIMIT 10)",
+    "    EXCEPT",
+    "    (SELECT C.LastName, C.FirstName, C.City, A.StateOrProvince",
+    "     FROM crm.NormalizedCustomer C",
+    "     INNER JOIN ref.PostalAbbreviations A ON C.State = A.Abbreviation",
+    "     ORDER BY C.LastName, C.FirstName LIMIT 10)",
+    ");"
+   ],
+   "expect": {
+    "rows": [
+     [
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C049",
+   "inventory": "NB01-C049",
+   "sql": [
+    "SELECT LastName, FirstName FROM crm.NormalizedCustomer WHERE LastName IS NULL;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName"
+    ],
+    "rows": [
+     [
+      null,
+      null
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      null,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C052",
+   "inventory": "NB01-C052",
+   "sql": [
+    "SELECT LastName, FirstName FROM staging.ImportCustomer ORDER BY LastName, FirstName;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName"
+    ],
+    "row_count": 34
+   }
+  },
+  {
+   "id": "NB01-C055",
+   "inventory": "NB01-C055",
+   "sql": [
+    "SELECT",
+    "    SC.LastName,",
+    "    SC.FirstName",
+    "FROM staging.ImportCustomer SC",
+    "INNER JOIN crm.NormalizedCustomer NC ON",
+    "    SC.LastName = NC.LastName",
+    "    AND SC.FirstName = NC.FirstName",
+    "ORDER BY SC.LastName, SC.FirstName;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName"
+    ],
+    "row_count": 32
+   }
+  },
+  {
+   "id": "NB01-C055-NULLS",
+   "inventory": "NB01-C055",
+   "sql": [
+    "-- How many rows of that join have a NULL name? NULL = NULL is not true, so none.",
+    "SELECT COUNT(*) AS rows_joined, COUNT(*) FILTER (WHERE SC.LastName IS NULL) AS null_names",
+    "FROM staging.ImportCustomer SC",
+    "INNER JOIN crm.NormalizedCustomer NC ON",
+    "    SC.LastName = NC.LastName",
+    "    AND SC.FirstName = NC.FirstName;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      32,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C058",
+   "inventory": "NB01-C058",
+   "sql": [
+    "-- SQL Server has SET ANSI_NULLS. DuckDB has no such setting, so this fails.",
+    "SET ANSI_NULLS OFF;"
+   ],
+   "expect": {
+    "error": "syntax error at or near \"OFF\""
+   }
+  },
+  {
+   "id": "NB01-C058-JOIN",
+   "inventory": "NB01-C058",
+   "sql": [
+    "SELECT",
+    "    SC.LastName,",
+    "    SC.FirstName",
+    "FROM staging.ImportCustomer SC",
+    "INNER JOIN crm.NormalizedCustomer NC ON",
+    "    SC.LastName = NC.LastName",
+    "    AND SC.FirstName = NC.FirstName",
+    "ORDER BY SC.LastName, SC.FirstName;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName"
+    ],
+    "row_count": 32
+   }
+  },
+  {
+   "id": "NB01-C061",
+   "inventory": "NB01-C061",
+   "sql": [
+    "-- The original query. Its subquery does not mention SC, so it is true for every row.",
+    "SELECT",
+    "    SC.LastName,",
+    "    SC.FirstName",
+    "FROM staging.ImportCustomer SC",
+    "WHERE EXISTS (SELECT LastName, FirstName FROM crm.NormalizedCustomer)",
+    "ORDER BY SC.LastName, SC.FirstName;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName"
+    ],
+    "row_count": 34
+   }
+  },
+  {
+   "id": "NB01-C061-FIX",
+   "inventory": "NB01-C061",
+   "sql": [
+    "-- Correlated: the subquery compares to SC. IS NOT DISTINCT FROM treats two NULLs as equal.",
+    "SELECT",
+    "    SC.LastName,",
+    "    SC.FirstName",
+    "FROM staging.ImportCustomer SC",
+    "WHERE EXISTS",
+    "(",
+    "    SELECT 1",
+    "    FROM crm.NormalizedCustomer NC",
+    "    WHERE NC.LastName IS NOT DISTINCT FROM SC.LastName",
+    "      AND NC.FirstName IS NOT DISTINCT FROM SC.FirstName",
+    ")",
+    "ORDER BY SC.LastName, SC.FirstName;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName"
+    ],
+    "row_count": 29
+   }
+  },
+  {
+   "id": "NB01-C061-NULLS",
+   "inventory": "NB01-C061",
+   "sql": [
+    "-- The matches that have a NULL name: the three import rows without a name now match.",
+    "SELECT COUNT(*) AS null_name_matches",
+    "FROM staging.ImportCustomer SC",
+    "WHERE SC.LastName IS NULL",
+    "  AND EXISTS",
+    "  (",
+    "      SELECT 1",
+    "      FROM crm.NormalizedCustomer NC",
+    "      WHERE NC.LastName IS NOT DISTINCT FROM SC.LastName",
+    "        AND NC.FirstName IS NOT DISTINCT FROM SC.FirstName",
+    "  );"
+   ],
+   "expect": {
+    "rows": [
+     [
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C065",
+   "inventory": "NB01-C065",
+   "sql": [
+    "SELECT",
+    "    A.StateOrProvince AS State,",
+    "    P.last_name AS \"Last Name\",",
+    "    P.first_name AS \"First Name\",",
+    "    P.company_name AS Company,",
+    "    P.City",
+    "FROM ref.PostalAbbreviations A",
+    "/*",
+    "   Attempt to join against our import data.",
+    "*/",
+    "LEFT OUTER JOIN dbo.PotentialMatches P ON",
+    "    A.Abbreviation = P.State",
+    "ORDER BY A.StateOrProvince, P.incoming_id   -- incoming_id breaks the ties inside a state",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "Last Name",
+     "First Name",
+     "Company",
+     "city"
+    ],
+    "rows": [
+     [
+      "Alabama",
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      "Alaska",
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      "Arizona",
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      "Arkansas",
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      "California",
+      "Hamilton",
+      "Charlene",
+      null,
+      "Santa Rosa"
+     ],
+     [
+      "California",
+      "Rochin",
+      "Xuan",
+      null,
+      "San Mateo"
+     ],
+     [
+      "California",
+      "Waycott",
+      "Kanisha",
+      null,
+      "L.A."
+     ],
+     [
+      "Colorado",
+      null,
+      null,
+      "Foo, Inc.",
+      "Boulder"
+     ],
+     [
+      "Connecticut",
+      "Layous",
+      "Ma",
+      null,
+      "North Haven"
+     ],
+     [
+      "Delaware",
+      null,
+      null,
+      null,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C068",
+   "inventory": "NB01-C068",
+   "sql": [
+    "SELECT",
+    "    A.StateOrProvince AS \"1st 10 States Not In Import File\"",
+    "FROM ref.PostalAbbreviations A",
+    "/*",
+    "   Join against our customer data.",
+    "*/",
+    "LEFT OUTER JOIN dbo.PotentialMatches P ON",
+    "    A.Abbreviation = P.State",
+    "WHERE",
+    "    P.State IS NULL     /* Where no match in import data */",
+    "ORDER BY A.StateOrProvince",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "1st 10 States Not In Import File"
+    ],
+    "rows": [
+     [
+      "Alabama"
+     ],
+     [
+      "Alaska"
+     ],
+     [
+      "Arizona"
+     ],
+     [
+      "Arkansas"
+     ],
+     [
+      "Delaware"
+     ],
+     [
+      "District of Columbia"
+     ],
+     [
+      "Georgia"
+     ],
+     [
+      "Idaho"
+     ],
+     [
+      "Illinois"
+     ],
+     [
+      "Iowa"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C072",
+   "inventory": "NB01-C072",
+   "sql": [
+    "SELECT",
+    "    A.StateOrProvince AS \"State Not In Import File\"",
+    "FROM ref.PostalAbbreviations A",
+    "/*",
+    "   Join against our customer data.",
+    "*/",
+    "LEFT OUTER JOIN crm.NormalizedCustomer C ON",
+    "    A.Abbreviation = C.State",
+    "WHERE",
+    "    C.State IS NULL     /* Where no match in customer data */",
+    "ORDER BY A.StateOrProvince",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "State Not In Import File"
+    ],
+    "rows": [
+     [
+      "Alabama"
+     ],
+     [
+      "Delaware"
+     ],
+     [
+      "Vermont"
+     ],
+     [
+      "West Virginia"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C075",
+   "inventory": "NB01-C075",
+   "sql": [
+    "SELECT",
+    "    StateOrProvince AS \"State without Customers\"",
+    "FROM ref.PostalAbbreviations",
+    "WHERE",
+    "    Abbreviation NOT IN (SELECT State FROM crm.NormalizedCustomer)",
+    "ORDER BY StateOrProvince;"
+   ],
+   "expect": {
+    "columns": [
+     "State without Customers"
+    ],
+    "rows": [
+     [
+      "Alabama"
+     ],
+     [
+      "Delaware"
+     ],
+     [
+      "Vermont"
+     ],
+     [
+      "West Virginia"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C078",
+   "inventory": "NB01-C078",
+   "sql": [
+    "SELECT",
+    "    COUNT(DISTINCT A.StateOrProvince) AS \"# States With Customers\"",
+    "FROM ref.PostalAbbreviations A",
+    "LEFT OUTER JOIN crm.NormalizedCustomer C ON",
+    "    A.Abbreviation = C.State",
+    "WHERE",
+    "    C.State IS NOT NULL;  -- At least 1 match in customer data"
+   ],
+   "expect": {
+    "rows": [
+     [
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C081",
+   "inventory": "NB01-C081",
+   "sql": [
+    "SELECT",
+    "    P.State AS \"Invalid State In Import File\"",
+    "FROM ref.PostalAbbreviations A",
+    "/*",
+    "   Join against our customer data.",
+    "*/",
+    "RIGHT OUTER JOIN dbo.PotentialMatches P ON",
+    "    A.Abbreviation = P.State",
+    "WHERE",
+    "    A.Abbreviation IS NULL     /* Where no match in left dataset */",
+    "ORDER BY P.State;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "NB"
+     ],
+     [
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C084",
+   "inventory": "NB01-C084",
+   "sql": [
+    "SELECT",
+    "    P.country,",
+    "    P.state AS \"Invalid State In Import File\"",
+    "FROM ref.PostalAbbreviations A",
+    "/*",
+    "   Join against our customer data.",
+    "*/",
+    "RIGHT OUTER JOIN dbo.PotentialMatches P ON",
+    "    A.Abbreviation = P.state",
+    "WHERE",
+    "    A.Abbreviation IS NULL     /* Where no match in left dataset */",
+    "ORDER BY P.state;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "Canada",
+      "NB"
+     ],
+     [
+      "U.S.",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB01-C087",
+   "inventory": "NB01-C087",
+   "sql": [
+    "SELECT",
+    "    last_name AS \"Last Name\",",
+    "    first_name AS \"FirstName\"",
+    "FROM dbo.PotentialMatches",
+    "WHERE state = 'NB';"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "Snedley",
+      "Clive"
+     ]
+    ]
+   }
+  }
+ ]
+}

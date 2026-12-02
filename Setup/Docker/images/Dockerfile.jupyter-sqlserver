@@ -1,0 +1,22 @@
+FROM jupyter/base-notebook:x86_64-ubuntu-22.04
+
+USER root
+
+RUN pip3 install SQLAlchemy==1.4.4
+RUN pip3 install pandas==1.5.3
+RUN pip3 install psycopg2-binary==2.9.5
+RUN pip3 install ipython-sql==0.4.1
+
+# install FreeTDS and dependencies
+RUN apt-get update \
+ && apt-get install unixodbc -y \
+ && apt-get install unixodbc-dev -y \
+ && apt-get install freetds-dev -y \
+ && apt-get install freetds-bin -y \
+ && apt-get install tdsodbc -y \
+ && apt-get install --reinstall build-essential -y
+
+RUN pip3 install pyodbc==4.0.26
+
+COPY ./odbcinst.ini /etc/odbcinst.ini
+COPY ./*.ipynb /home/jovyan/

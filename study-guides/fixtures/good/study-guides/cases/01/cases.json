@@ -1,0 +1,13 @@
+{
+ "chapter": "01",
+ "cases": [
+  {"id": "SG01-TRACE-STATE", "sql": ["SELECT upper('Tx')"], "expected": {"row_count": 1}},
+  {"id": "SG01-TRACE-GROUP", "sql": ["SELECT upper('Tx')"], "expected": {"row_count": 1}},
+  {"id": "SG01-COUNT-STRICT", "sql": ["SELECT 1"], "expected": {"row_count": 1}},
+  {"id": "SG01-COUNT-CLEAN", "sql": ["SELECT 1"], "expected": {"row_count": 1}},
+  {"id": "SG01-TIE-ORDER", "sql": ["SELECT 1"], "expected": {"row_count": 1}},
+  {"id": "SG01-CSV-EDIT", "sql": ["SELECT 1"], "expected": {"row_count": 1}},
+  {"id": "SG01-SPLIT-CASE", "sql": ["SELECT 1"], "expected": {"row_count": 1}},
+  {"id": "SG01-NO-ORDER", "sql": ["SELECT 1"], "expected": {"row_count": 1}}
+ ]
+}

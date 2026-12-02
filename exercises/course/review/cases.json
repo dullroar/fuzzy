@@ -1,0 +1,3295 @@
+{
+ "section": "review",
+ "setup": [
+  "CREATE OR REPLACE VIEW course.EnhancedCustomer\nAS\nWITH NormalizeCustomer\nAS\n(\n    SELECT\n        replace(translate(LastName, '''-.,', '    '), ' ', '')      AS \"LastName\",\n        left(FirstName, 1)                                          AS \"FirstInitial\",\n        left(replace(translate(Street, '.,-', '   '), ' ', ''), 10) AS \"Street\",\n        replace(translate(City, '''-.,', '    '), ' ', '')          AS \"City\",\n        coalesce(State, '')                                         AS \"State\",     -- Users hate NULLs\n        coalesce(ZIP, '')                                           AS \"ZIP\",\n        CASE\n            WHEN Phone IS NULL THEN ''\n            WHEN length(Phone) < 10 THEN ''\n            ELSE left(replace(translate(Phone, '()-', '   '), ' ', ''), 10)\n        END                                                         AS \"Phone\",\n        coalesce(TotalPurchases, 0)                                 AS \"TotalPurchases\",\n        coalesce(TotalSpent, 0.0)                                   AS \"TotalSpent\" -- Just a different way\n    FROM course.Customer\n),\n-- ETL Step 2 - Enhance the data by pulling out elements for separate consideration.\nEnhanceCustomer\nAS\n(\n    SELECT\n        CASE\n            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')\n                THEN left(LastName, length(LastName) - 2)\n            WHEN upper(right(LastName, 3)) IN ('III')\n                THEN left(LastName, length(LastName) - 3)\n            ELSE LastName\n        END                                               AS \"LastName\",\n        CASE\n            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')\n                THEN right(LastName, 2)\n            WHEN upper(right(LastName, 3)) IN ('III')\n                THEN right(LastName, 3)\n            ELSE ''\n        END                                               AS \"Suffix\",\n        FirstInitial,\n        Street,\n        City,\n        State,\n        ZIP,\n        left(Phone, 3)                                    AS \"Area Code\",\n        Phone,\n        TotalPurchases,\n        TotalSpent\n    FROM NormalizeCustomer\n)\n-- ETL Step 3 - Work with the cleaned data.\nSELECT * FROM EnhanceCustomer",
+  "CREATE OR REPLACE TABLE course.XMLDemo AS\nSELECT\n    '<Customer>\n         <LastName>Snedley</LastName>\n         <FirstName>Mortimer</FirstName>\n     </Customer>' AS \"ImportLine\"",
+  "CREATE OR REPLACE TABLE course.JSONDemo AS\nSELECT\n    '{\n        \"customer\":\n        {\n            \"lastName\": \"Snedley\",\n            \"firstName\": \"Clive\"\n        }\n     }' AS \"ImportLine\"",
+  "SET VARIABLE FullName = 'John Smith Jr'"
+ ],
+ "cases": [
+  {
+   "id": "S00-00",
+   "inventory": "FILE:Course/00-Setup-Scripts.sql",
+   "file": "Course/00-Setup-Scripts.sql",
+   "sql": [
+    "SELECT * FROM course.Customer ORDER BY LastName, FirstName"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      "123 Main St",
+      "Raton",
+      "NM",
+      null,
+      "575-555-2345",
+      5,
+      2315.14
+     ],
+     [
+      "Jones",
+      "Steve",
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "MI",
+      "48624",
+      "906 555 3840",
+      2,
+      983.45
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057",
+      null,
+      null
+     ],
+     [
+      "McDunnough",
+      "Herb",
+      "897 Sandy Lane",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2094",
+      3,
+      765.87
+     ],
+     [
+      "McDunnough Sr",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057",
+      7,
+      16343.25
+     ],
+     [
+      "McDunnough, Jr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "(480) 555-2094",
+      1,
+      1092.34
+     ],
+     [
+      "Smith",
+      "John",
+      "One Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014",
+      "(408) 555-9812",
+      0,
+      0.0
+     ],
+     [
+      "Smith",
+      "Jon",
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024",
+      "212-555-5648",
+      1,
+      149.95
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      "4356 Blue Street",
+      "OFallon",
+      "MO",
+      "63366",
+      null,
+      1,
+      25.99
+     ],
+     [
+      "Smith-Jones",
+      "Jason",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-0148 use this # for Jane, too",
+      4,
+      3213.01
+     ]
+    ]
+   }
+  },
+  {
+   "id": "S00-01",
+   "inventory": "FILE:Course/00-Setup-Scripts.sql",
+   "file": "Course/00-Setup-Scripts.sql",
+   "sql": [
+    "SELECT * FROM course.MarketingList ORDER BY LastName, FirstName, Street"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone"
+    ],
+    "rows": [
+     [
+      "Jones",
+      "Steven",
+      "Rural Route HH, Box 11",
+      "Podunk",
+      "MI",
+      "48624",
+      "906-555-3840"
+     ],
+     [
+      "Lehmer",
+      "James",
+      "123 Main St",
+      "Raton",
+      "NM",
+      "87740",
+      "575-555-2345"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057"
+     ],
+     [
+      "McDunnough, Jr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2094"
+     ],
+     [
+      "McDunnough, Sr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057"
+     ],
+     [
+      "Smith",
+      "John",
+      "1 Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014",
+      "408-555-9812"
+     ],
+     [
+      "Smith",
+      "Jon",
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024",
+      "212-555-5648"
+     ],
+     [
+      "Smith-Jones",
+      "Jane",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-2340"
+     ],
+     [
+      "Smith-Jones",
+      "Jason",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-0148"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "S00-02",
+   "inventory": "FILE:Course/00-Setup-Scripts.sql",
+   "file": "Course/00-Setup-Scripts.sql",
+   "sql": [
+    "SELECT * FROM ref.PostalAbbreviations ORDER BY StateOrProvince"
+   ],
+   "expect": {
+    "columns": [
+     "StateOrProvince",
+     "FIPS",
+     "Abbreviation"
+    ],
+    "row_count": 51
+   }
+  },
+  {
+   "id": "S00-04",
+   "inventory": "FILE:Course/00-Setup-Scripts.sql",
+   "file": "Course/00-Setup-Scripts.sql",
+   "sql": [
+    "SELECT * FROM course.EnhancedCustomer",
+    "ORDER BY LastName, FirstInitial, Street, City, State"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "Suffix",
+     "FirstInitial",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Area Code",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "",
+      "L",
+      "123MainSt",
+      "Raton",
+      "NM",
+      "",
+      "575",
+      "5755552345",
+      5,
+      2315.14
+     ],
+     [
+      "Jones",
+      "",
+      "S",
+      "Box11Rural",
+      "Podunk",
+      "MI",
+      "48624",
+      "906",
+      "9065553840",
+      2,
+      983.45
+     ],
+     [
+      "McDunnough",
+      "",
+      "E",
+      "897SandyLn",
+      "Tempe",
+      "AZ",
+      "85281",
+      "",
+      "",
+      0,
+      0.0
+     ],
+     [
+      "McDunnough",
+      "",
+      "H",
+      "897SandyLa",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480",
+      "4805552094",
+      3,
+      765.87
+     ],
+     [
+      "McDunnough",
+      "Jr",
+      "H",
+      "897SandyLn",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480",
+      "4805552094",
+      1,
+      1092.34
+     ],
+     [
+      "McDunnough",
+      "Sr",
+      "H",
+      "897SandyLn",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480",
+      "4805552057",
+      7,
+      16343.25
+     ],
+     [
+      "Smith",
+      "",
+      "J",
+      "2345Broadw",
+      "NewYork",
+      "NY",
+      "10024",
+      "212",
+      "2125555648",
+      1,
+      149.95
+     ],
+     [
+      "Smith",
+      "",
+      "J",
+      "OneApplePa",
+      "Cupertino",
+      "CA",
+      "95014",
+      "408",
+      "4085559812",
+      0,
+      0.0
+     ],
+     [
+      "SmithJones",
+      "",
+      "J",
+      "4356BlueSt",
+      "OFallon",
+      "MO",
+      "63366",
+      "618",
+      "6185550148",
+      4,
+      3213.01
+     ],
+     [
+      "SmithJones",
+      "",
+      "J",
+      "4356BlueSt",
+      "OFallon",
+      "MO",
+      "63366",
+      "",
+      "",
+      1,
+      25.99
+     ]
+    ]
+   }
+  },
+  {
+   "id": "S00-06",
+   "inventory": "FILE:Course/00-Setup-Scripts.sql",
+   "file": "Course/00-Setup-Scripts.sql",
+   "sql": [
+    "SELECT * FROM course.XMLDemo"
+   ],
+   "expect": {
+    "columns": [
+     "ImportLine"
+    ],
+    "rows": [
+     [
+      "<Customer>\n         <LastName>Snedley</LastName>\n         <FirstName>Mortimer</FirstName>\n     </Customer>"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "S00-08",
+   "inventory": "FILE:Course/00-Setup-Scripts.sql",
+   "file": "Course/00-Setup-Scripts.sql",
+   "sql": [
+    "SELECT * FROM course.JSONDemo"
+   ],
+   "expect": {
+    "columns": [
+     "ImportLine"
+    ],
+    "rows": [
+     [
+      "{\n        \"customer\":\n        {\n            \"lastName\": \"Snedley\",\n            \"firstName\": \"Clive\"\n        }\n     }"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R01-00",
+   "inventory": "FILE:Course/01-Review-SELECT.sql",
+   "file": "Course/01-Review-SELECT.sql",
+   "sql": [
+    "SELECT *",
+    "FROM course.Customer"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "R01-01",
+   "inventory": "FILE:Course/01-Review-SELECT.sql",
+   "file": "Course/01-Review-SELECT.sql",
+   "sql": [
+    "SELECT *",
+    "FROM course.Customer",
+    "ORDER BY LastName, FirstName"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      "123 Main St",
+      "Raton",
+      "NM",
+      null,
+      "575-555-2345",
+      5,
+      2315.14
+     ],
+     [
+      "Jones",
+      "Steve",
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "MI",
+      "48624",
+      "906 555 3840",
+      2,
+      983.45
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057",
+      null,
+      null
+     ],
+     [
+      "McDunnough",
+      "Herb",
+      "897 Sandy Lane",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2094",
+      3,
+      765.87
+     ],
+     [
+      "McDunnough Sr",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057",
+      7,
+      16343.25
+     ],
+     [
+      "McDunnough, Jr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "(480) 555-2094",
+      1,
+      1092.34
+     ],
+     [
+      "Smith",
+      "John",
+      "One Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014",
+      "(408) 555-9812",
+      0,
+      0.0
+     ],
+     [
+      "Smith",
+      "Jon",
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024",
+      "212-555-5648",
+      1,
+      149.95
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      "4356 Blue Street",
+      "OFallon",
+      "MO",
+      "63366",
+      null,
+      1,
+      25.99
+     ],
+     [
+      "Smith-Jones",
+      "Jason",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-0148 use this # for Jane, too",
+      4,
+      3213.01
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R01-02",
+   "inventory": "FILE:Course/01-Review-SELECT.sql",
+   "file": "Course/01-Review-SELECT.sql",
+   "sql": [
+    "SELECT",
+    "    *",
+    "FROM course.Customer",
+    "ORDER BY FirstName, LastName",
+    "LIMIT 3"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "rows": [
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057",
+      null,
+      null
+     ],
+     [
+      "McDunnough",
+      "Herb",
+      "897 Sandy Lane",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2094",
+      3,
+      765.87
+     ],
+     [
+      "McDunnough Sr",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057",
+      7,
+      16343.25
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R01-03",
+   "inventory": "FILE:Course/01-Review-SELECT.sql",
+   "file": "Course/01-Review-SELECT.sql",
+   "sql": [
+    "SELECT",
+    "    Street,",
+    "    City,",
+    "    State,",
+    "    ZIP",
+    "FROM course.Customer",
+    "ORDER BY ZIP NULLS FIRST, Street"
+   ],
+   "expect": {
+    "columns": [
+     "Street",
+     "City",
+     "State",
+     "ZIP"
+    ],
+    "rows": [
+     [
+      "123 Main St",
+      "Raton",
+      "NM",
+      null
+     ],
+     [
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024"
+     ],
+     [
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "MI",
+      "48624"
+     ],
+     [
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366"
+     ],
+     [
+      "4356 Blue Street",
+      "OFallon",
+      "MO",
+      "63366"
+     ],
+     [
+      "897 Sandy Lane",
+      "Tempe",
+      "AZ",
+      "85281"
+     ],
+     [
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281"
+     ],
+     [
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281"
+     ],
+     [
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281"
+     ],
+     [
+      "One Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R01-04",
+   "inventory": "FILE:Course/01-Review-SELECT.sql",
+   "file": "Course/01-Review-SELECT.sql",
+   "sql": [
+    "SELECT DISTINCT",
+    "    LastName",
+    "FROM course.Customer",
+    "ORDER BY LastName"
+   ],
+   "expect": {
+    "columns": [
+     "LastName"
+    ],
+    "rows": [
+     [
+      "Jim"
+     ],
+     [
+      "Jones"
+     ],
+     [
+      "McDunnough"
+     ],
+     [
+      "McDunnough Sr"
+     ],
+     [
+      "McDunnough, Jr."
+     ],
+     [
+      "Smith"
+     ],
+     [
+      "Smith Jones"
+     ],
+     [
+      "Smith-Jones"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R01-05",
+   "inventory": "FILE:Course/01-Review-SELECT.sql",
+   "file": "Course/01-Review-SELECT.sql",
+   "sql": [
+    "SELECT DISTINCT",
+    "    LastName,",
+    "    COUNT(*) AS \"# by Last Name\"",
+    "FROM course.Customer",
+    "GROUP BY LastName",
+    "ORDER BY 2 DESC, 1"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "# by Last Name"
+    ],
+    "rows": [
+     [
+      "McDunnough",
+      2
+     ],
+     [
+      "Smith",
+      2
+     ],
+     [
+      "Jim",
+      1
+     ],
+     [
+      "Jones",
+      1
+     ],
+     [
+      "McDunnough Sr",
+      1
+     ],
+     [
+      "McDunnough, Jr.",
+      1
+     ],
+     [
+      "Smith Jones",
+      1
+     ],
+     [
+      "Smith-Jones",
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R02-00",
+   "inventory": "FILE:Course/02-Review-JOIN.sql",
+   "file": "Course/02-Review-JOIN.sql",
+   "sql": [
+    "SELECT DISTINCT",
+    "    C.Street,",
+    "    C.City,",
+    "    A.StateOrProvince",
+    "FROM course.Customer AS C",
+    "INNER JOIN ref.PostalAbbreviations AS A ON",
+    "    C.State = A.Abbreviation",
+    "ORDER BY A.StateOrProvince, C.Street"
+   ],
+   "expect": {
+    "columns": [
+     "Street",
+     "City",
+     "StateOrProvince"
+    ],
+    "rows": [
+     [
+      "897 Sandy Lane",
+      "Tempe",
+      "Arizona"
+     ],
+     [
+      "897 Sandy Ln",
+      "Tempe",
+      "Arizona"
+     ],
+     [
+      "One Apple Park Way",
+      "Cupertino",
+      "California"
+     ],
+     [
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "Michigan"
+     ],
+     [
+      "4356 Blue St",
+      "O'Fallon",
+      "Missouri"
+     ],
+     [
+      "4356 Blue Street",
+      "OFallon",
+      "Missouri"
+     ],
+     [
+      "123 Main St",
+      "Raton",
+      "New Mexico"
+     ],
+     [
+      "2345 Broadway Ave",
+      "New York",
+      "New York"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R02-01",
+   "inventory": "FILE:Course/02-Review-JOIN.sql",
+   "file": "Course/02-Review-JOIN.sql",
+   "sql": [
+    "SELECT DISTINCT",
+    "    C.Street,",
+    "    C.City,",
+    "    A.StateOrProvince",
+    "FROM course.Customer AS C,",
+    "ref.PostalAbbreviations AS A",
+    "WHERE",
+    "    C.State = A.Abbreviation",
+    "ORDER BY A.StateOrProvince, C.Street"
+   ],
+   "expect": {
+    "columns": [
+     "Street",
+     "City",
+     "StateOrProvince"
+    ],
+    "rows": [
+     [
+      "897 Sandy Lane",
+      "Tempe",
+      "Arizona"
+     ],
+     [
+      "897 Sandy Ln",
+      "Tempe",
+      "Arizona"
+     ],
+     [
+      "One Apple Park Way",
+      "Cupertino",
+      "California"
+     ],
+     [
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "Michigan"
+     ],
+     [
+      "4356 Blue St",
+      "O'Fallon",
+      "Missouri"
+     ],
+     [
+      "4356 Blue Street",
+      "OFallon",
+      "Missouri"
+     ],
+     [
+      "123 Main St",
+      "Raton",
+      "New Mexico"
+     ],
+     [
+      "2345 Broadway Ave",
+      "New York",
+      "New York"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R02-02",
+   "inventory": "FILE:Course/02-Review-JOIN.sql",
+   "file": "Course/02-Review-JOIN.sql",
+   "sql": [
+    "SELECT",
+    "    COUNT(P.StateOrProvince) AS \"# States w/o Customers\"",
+    "FROM ref.PostalAbbreviations AS P",
+    "LEFT OUTER JOIN course.Customer AS C ON",
+    "    P.Abbreviation = C.State",
+    "WHERE",
+    "    C.State IS NULL"
+   ],
+   "expect": {
+    "columns": [
+     "# States w/o Customers"
+    ],
+    "rows": [
+     [
+      45
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R03-00",
+   "inventory": "FILE:Course/03-Review-CASE.sql",
+   "file": "Course/03-Review-CASE.sql",
+   "sql": [
+    "SELECT DISTINCT",
+    "    Street,",
+    "    CASE try_cast(left(Street, 1) AS INTEGER) IS NOT NULL",
+    "        WHEN true THEN 'Starts w/Street #'",
+    "        ELSE 'Invalid Street #?'",
+    "    END AS \"Checking for Street #\"",
+    "FROM course.Customer",
+    "ORDER BY 2, Street"
+   ],
+   "expect": {
+    "columns": [
+     "Street",
+     "Checking for Street #"
+    ],
+    "rows": [
+     [
+      "Box 11, Rural Route HH",
+      "Invalid Street #?"
+     ],
+     [
+      "One Apple Park Way",
+      "Invalid Street #?"
+     ],
+     [
+      "123 Main St",
+      "Starts w/Street #"
+     ],
+     [
+      "2345 Broadway Ave",
+      "Starts w/Street #"
+     ],
+     [
+      "4356 Blue St",
+      "Starts w/Street #"
+     ],
+     [
+      "4356 Blue Street",
+      "Starts w/Street #"
+     ],
+     [
+      "897 Sandy Lane",
+      "Starts w/Street #"
+     ],
+     [
+      "897 Sandy Ln",
+      "Starts w/Street #"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R03-01",
+   "inventory": "FILE:Course/03-Review-CASE.sql",
+   "file": "Course/03-Review-CASE.sql",
+   "sql": [
+    "SELECT DISTINCT",
+    "    LastName,",
+    "    CASE",
+    "        WHEN right(LastName, 2) IN ('Jr', 'Sr')",
+    "            OR instr(LastName, ',') > 0 THEN 'Name has a suffix'",
+    "        WHEN instr(LastName, ' ') > 0   THEN 'Multiple last names?'",
+    "        WHEN instr(LastName, '-') > 0   THEN 'Hyphenated name'",
+    "        WHEN LastName IN ('Dave', 'Jim', 'Mike', 'Pat')",
+    "                                        THEN 'Common first name! Is it correct?'",
+    "        ELSE                                 'Normal surname'",
+    "    END                                      AS \"Checking Last Name for Validity\"",
+    "FROM course.Customer",
+    "ORDER BY 2, LastName"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "Checking Last Name for Validity"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Common first name! Is it correct?"
+     ],
+     [
+      "Smith-Jones",
+      "Hyphenated name"
+     ],
+     [
+      "Smith Jones",
+      "Multiple last names?"
+     ],
+     [
+      "McDunnough Sr",
+      "Name has a suffix"
+     ],
+     [
+      "McDunnough, Jr.",
+      "Name has a suffix"
+     ],
+     [
+      "Jones",
+      "Normal surname"
+     ],
+     [
+      "McDunnough",
+      "Normal surname"
+     ],
+     [
+      "Smith",
+      "Normal surname"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R04-00",
+   "inventory": "FILE:Course/04-Review-CTEs.sql",
+   "file": "Course/04-Review-CTEs.sql",
+   "sql": [
+    "WITH Households",
+    "AS",
+    "(",
+    "    SELECT DISTINCT",
+    "        Street,",
+    "        City,",
+    "        State,",
+    "        ZIP",
+    "    FROM course.Customer",
+    ")",
+    "SELECT COUNT(*) AS \"# Households\"",
+    "FROM Households"
+   ],
+   "expect": {
+    "columns": [
+     "# Households"
+    ],
+    "rows": [
+     [
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R04-01",
+   "inventory": "FILE:Course/04-Review-CTEs.sql",
+   "file": "Course/04-Review-CTEs.sql",
+   "sql": [
+    "SELECT COUNT(*) AS \"# Households\"",
+    "FROM",
+    "(",
+    "    SELECT DISTINCT",
+    "        Street,",
+    "        City,",
+    "        State,",
+    "        ZIP",
+    "    FROM course.Customer",
+    ") AS Households"
+   ],
+   "expect": {
+    "columns": [
+     "# Households"
+    ],
+    "rows": [
+     [
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R04-02",
+   "inventory": "FILE:Course/04-Review-CTEs.sql",
+   "file": "Course/04-Review-CTEs.sql",
+   "sql": [
+    "CREATE OR REPLACE VIEW course.Households",
+    "AS",
+    "SELECT DISTINCT",
+    "    Street,",
+    "    City,",
+    "    State,",
+    "    ZIP",
+    "FROM course.Customer"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "R04-03",
+   "inventory": "FILE:Course/04-Review-CTEs.sql",
+   "file": "Course/04-Review-CTEs.sql",
+   "sql": [
+    "SELECT COUNT(*) AS \"# Households\"",
+    "FROM course.Households"
+   ],
+   "expect": {
+    "columns": [
+     "# Households"
+    ],
+    "rows": [
+     [
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R04-04",
+   "inventory": "FILE:Course/04-Review-CTEs.sql",
+   "file": "Course/04-Review-CTEs.sql",
+   "sql": [
+    "WITH TablesAndViews",
+    "AS",
+    "(",
+    "    SELECT",
+    "        schema_name AS TableSchema,",
+    "        table_name  AS TableOrViewName",
+    "    FROM duckdb_tables()",
+    "    WHERE",
+    "        NOT internal",
+    "        AND schema_name = 'course'",
+    "    UNION ALL",
+    "    SELECT",
+    "        schema_name,",
+    "        view_name",
+    "    FROM duckdb_views()",
+    "    WHERE",
+    "        NOT internal",
+    "        AND schema_name = 'course'",
+    "), -- SELECT * FROM TablesAndViews",
+    "ColumnNames",
+    "AS",
+    "(",
+    "    SELECT",
+    "        T.TableSchema,",
+    "        T.TableOrViewName,",
+    "        C.column_name  AS ColumnName,",
+    "        C.column_index AS ColumnId",
+    "    FROM duckdb_columns() AS C",
+    "    -- We'll talk about joins next.",
+    "    INNER JOIN TablesAndViews AS T ON",
+    "        C.schema_name = T.TableSchema",
+    "        AND C.table_name = T.TableOrViewName",
+    ")",
+    "SELECT",
+    "    'SELECT \"' ||",
+    "    string_agg(ColumnName, '\", \"' ORDER BY ColumnId) ||",
+    "    '\" FROM ' || TableSchema || '.' || TableOrViewName || ' LIMIT 10;'",
+    "    AS \"-- Generated SELECT Statements!\"",
+    "FROM ColumnNames",
+    "GROUP BY TableSchema, TableOrViewName",
+    "ORDER BY TableSchema, TableOrViewName"
+   ],
+   "expect": {
+    "columns": [
+     "-- Generated SELECT Statements!"
+    ],
+    "rows": [
+     [
+      "SELECT \"LastName\", \"FirstName\", \"Street\", \"City\", \"State\", \"ZIP\", \"Phone\", \"TotalPurchases\", \"TotalSpent\" FROM course.Customer LIMIT 10;"
+     ],
+     [
+      "SELECT \"LastName\", \"Suffix\", \"FirstInitial\", \"Street\", \"City\", \"State\", \"ZIP\", \"Area Code\", \"Phone\", \"TotalPurchases\", \"TotalSpent\" FROM course.EnhancedCustomer LIMIT 10;"
+     ],
+     [
+      "SELECT \"Street\", \"City\", \"State\", \"ZIP\" FROM course.Households LIMIT 10;"
+     ],
+     [
+      "SELECT \"ImportLine\" FROM course.JSONDemo LIMIT 10;"
+     ],
+     [
+      "SELECT \"LastName\", \"FirstName\", \"Street\", \"City\", \"State\", \"ZIP\", \"Phone\" FROM course.MarketingList LIMIT 10;"
+     ],
+     [
+      "SELECT \"ImportLine\" FROM course.XMLDemo LIMIT 10;"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R04-05",
+   "inventory": "FILE:Course/04-Review-CTEs.sql",
+   "file": "Course/04-Review-CTEs.sql",
+   "sql": [
+    "DROP VIEW course.Households"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "R05-00",
+   "inventory": "FILE:Course/05-Review-SQL-Functions-Aggregate.sql",
+   "file": "Course/05-Review-SQL-Functions-Aggregate.sql",
+   "sql": [
+    "SELECT",
+    "    COUNT(*)            AS \"# of Rows\",",
+    "    COUNT(ZIP)          AS \"# of non-NULL ZIP Values\",",
+    "    COUNT(DISTINCT ZIP) AS \"# of DISTINCT ZIP Values\"",
+    "FROM course.Customer"
+   ],
+   "expect": {
+    "columns": [
+     "# of Rows",
+     "# of non-NULL ZIP Values",
+     "# of DISTINCT ZIP Values"
+    ],
+    "rows": [
+     [
+      10,
+      9,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R05-01",
+   "inventory": "FILE:Course/05-Review-SQL-Functions-Aggregate.sql",
+   "file": "Course/05-Review-SQL-Functions-Aggregate.sql",
+   "sql": [
+    "SELECT",
+    "    MIN(State) AS \"MIN State\", -- Doesn't have to be numeric",
+    "    MAX(State) AS \"MAX State\"  -- ditto",
+    "FROM course.Customer"
+   ],
+   "expect": {
+    "columns": [
+     "MIN State",
+     "MAX State"
+    ],
+    "rows": [
+     [
+      "AZ",
+      "NY"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R05-02",
+   "inventory": "FILE:Course/05-Review-SQL-Functions-Aggregate.sql",
+   "file": "Course/05-Review-SQL-Functions-Aggregate.sql",
+   "sql": [
+    "SELECT",
+    "    SUM(TotalPurchases)                                           AS \"Tot Transactions\",",
+    "    CAST(AVG(TotalPurchases) AS DECIMAL(12, 2))                   AS \"Avg Trans/Cust\",",
+    "    SUM(TotalSpent)                                               AS \"Tot Sales Rev\",",
+    "    CAST(AVG(TotalSpent) AS DECIMAL(12, 2))                       AS \"Avg Amt/Cust\",",
+    "    CAST(SUM(TotalSpent) / SUM(TotalPurchases) AS DECIMAL(12, 2)) AS \"Avg Amt/Trans\"",
+    "FROM course.Customer"
+   ],
+   "expect": {
+    "columns": [
+     "Tot Transactions",
+     "Avg Trans/Cust",
+     "Tot Sales Rev",
+     "Avg Amt/Cust",
+     "Avg Amt/Trans"
+    ],
+    "rows": [
+     [
+      24,
+      2.67,
+      24889.0,
+      2765.44,
+      1037.04
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R05-03",
+   "inventory": "FILE:Course/05-Review-SQL-Functions-Aggregate.sql",
+   "file": "Course/05-Review-SQL-Functions-Aggregate.sql",
+   "sql": [
+    "SELECT",
+    "    State,",
+    "    COUNT(*) AS Total",
+    "FROM course.Customer",
+    "GROUP BY State",
+    "ORDER BY 2 DESC, State"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "Total"
+    ],
+    "rows": [
+     [
+      "AZ",
+      4
+     ],
+     [
+      "MO",
+      2
+     ],
+     [
+      "CA",
+      1
+     ],
+     [
+      "MI",
+      1
+     ],
+     [
+      "NM",
+      1
+     ],
+     [
+      "NY",
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R05-04",
+   "inventory": "FILE:Course/05-Review-SQL-Functions-Aggregate.sql",
+   "file": "Course/05-Review-SQL-Functions-Aggregate.sql",
+   "sql": [
+    "SELECT",
+    "    State,",
+    "    ZIP,",
+    "    COUNT(*) AS Total",
+    "FROM course.Customer",
+    "GROUP BY State, ZIP",
+    "ORDER BY Total, State, ZIP"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "ZIP",
+     "Total"
+    ],
+    "rows": [
+     [
+      "CA",
+      "95014",
+      1
+     ],
+     [
+      "MI",
+      "48624",
+      1
+     ],
+     [
+      "NM",
+      null,
+      1
+     ],
+     [
+      "NY",
+      "10024",
+      1
+     ],
+     [
+      "MO",
+      "63366",
+      2
+     ],
+     [
+      "AZ",
+      "85281",
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R06-00",
+   "inventory": "FILE:Course/06-Review-SQL-Functions-Dates.sql",
+   "file": "Course/06-Review-SQL-Functions-Dates.sql",
+   "sql": [
+    "SELECT",
+    "    Today                                                           AS \"Now\",",
+    "    date_part('year', Today)                                        AS \"This year\",",
+    "    CAST(Today + INTERVAL 107 DAY AS DATE)                          AS \"107 days from today\",",
+    "    CAST(Today - INTERVAL 1800 SECOND AS TIME)                      AS \"Half an hour ago\",",
+    "    /*",
+    "       If Today is always the 2nd parm of DATEDIFF, or the 1st parm of date_diff,",
+    "       then past events are always negative.",
+    "    */",
+    "    date_diff('year', Today, TIMESTAMP '1966-09-08 20:30:00')       AS \"Years since Star Trek debuted\",",
+    "    /*",
+    "       ...and hence future events are positive.",
+    "    */",
+    "    date_diff('year', Today, TIMESTAMP '2065-08-08 00:00:00')       AS \"Birthday in the future\"",
+    "FROM (SELECT CAST(now() AS TIMESTAMP) AS Today) AS Clock"
+   ],
+   "expect": {
+    "columns": [
+     "Now",
+     "This year",
+     "107 days from today",
+     "Half an hour ago",
+     "Years since Star Trek debuted",
+     "Birthday in the future"
+    ],
+    "row_count": 1
+   }
+  },
+  {
+   "id": "R06-01",
+   "inventory": "FILE:Course/06-Review-SQL-Functions-Dates.sql",
+   "file": "Course/06-Review-SQL-Functions-Dates.sql",
+   "sql": [
+    "SELECT",
+    "    date_part('year', Today)                                        AS \"This year\",",
+    "    CAST(Today + INTERVAL 107 DAY AS DATE)                          AS \"107 days from today\",",
+    "    CAST(Today - INTERVAL 1800 SECOND AS TIME)                      AS \"Half an hour ago\",",
+    "    date_diff('year', Today, TIMESTAMP '1966-09-08 20:30:00')       AS \"Years since Star Trek debuted\",",
+    "    date_diff('year', Today, TIMESTAMP '2065-08-08 00:00:00')       AS \"Birthday in the future\"",
+    "FROM (SELECT TIMESTAMP '2026-12-01 10:00:00' AS Today) AS Fixed"
+   ],
+   "expect": {
+    "columns": [
+     "This year",
+     "107 days from today",
+     "Half an hour ago",
+     "Years since Star Trek debuted",
+     "Birthday in the future"
+    ],
+    "rows": [
+     [
+      2026,
+      "2027-03-18",
+      "09:30:00",
+      -60,
+      39
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R06-02",
+   "inventory": "FILE:Course/06-Review-SQL-Functions-Dates.sql",
+   "file": "Course/06-Review-SQL-Functions-Dates.sql",
+   "sql": [
+    "WITH Dates",
+    "AS",
+    "(",
+    "    SELECT",
+    "        '2023-04-01'          AS DateAsString,",
+    "        'Not a date'          AS BadDate,",
+    "        DATE '2023-04-01'     AS DateAsDate,",
+    "        TIMESTAMP '2023-04-01 00:00:00' AS DateAsDateTime,",
+    "        'April 1, 2023'       AS DateAsCulturalString,",
+    "        '1 APR 2023'          AS DateAsCulturalString2",
+    ")",
+    "SELECT",
+    "   /*",
+    "      My preferred way because you never know when you need to",
+    "      add another WHEN condition.",
+    "   */",
+    "    CASE try_cast(DateAsString AS DATE) IS NULL WHEN true THEN 'No' ELSE 'Yes' END",
+    "                                                        AS \"DateAsString valid?\",",
+    "    /*",
+    "       But if you are SURE your choice will only ever be",
+    "       true/false, you can use the if function (SQL Server: IIF).",
+    "    */",
+    "    if(try_cast(BadDate AS DATE) IS NULL, 'No', 'Yes') AS \"BadDate valid?\",",
+    "    CAST(DateAsString AS DATE)                          AS \"Explicit CAST\",",
+    "    DateAsDate                                          AS \"Date as DATE\",",
+    "    DateAsDateTime                                      AS \"Date as DATETIME\",",
+    "    try_cast(DateAsCulturalString AS DATE)              AS \"CAST gives NULL\",",
+    "    strptime(DateAsCulturalString, '%B %d, %Y')::DATE   AS \"SQL handles it\",",
+    "    strptime(DateAsCulturalString2, '%d %b %Y')::DATE   AS \"In many flavors!\"",
+    "FROM Dates"
+   ],
+   "expect": {
+    "columns": [
+     "DateAsString valid?",
+     "BadDate valid?",
+     "Explicit CAST",
+     "Date as DATE",
+     "Date as DATETIME",
+     "CAST gives NULL",
+     "SQL handles it",
+     "In many flavors!"
+    ],
+    "rows": [
+     [
+      "Yes",
+      "No",
+      "2023-04-01",
+      "2023-04-01",
+      "2023-04-01T00:00:00",
+      null,
+      "2023-04-01",
+      "2023-04-01"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R06-03",
+   "inventory": "FILE:Course/06-Review-SQL-Functions-Dates.sql",
+   "file": "Course/06-Review-SQL-Functions-Dates.sql",
+   "sql": [
+    "WITH Since",
+    "AS",
+    "(",
+    "    SELECT TIMESTAMP '1993-04-01 12:34:56' AS CustomerSince",
+    ")",
+    "SELECT",
+    "   'Valued customer since ' || CAST(date_part('year', CustomerSince) AS VARCHAR) AS \"This?\",",
+    "   'Valued customer since ' || CAST(CustomerSince AS VARCHAR)                      AS \"Or This?\"",
+    "FROM Since"
+   ],
+   "expect": {
+    "columns": [
+     "This?",
+     "Or This?"
+    ],
+    "rows": [
+     [
+      "Valued customer since 1993",
+      "Valued customer since 1993-04-01 12:34:56"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R06-04",
+   "inventory": "FILE:Course/06-Review-SQL-Functions-Dates.sql",
+   "file": "Course/06-Review-SQL-Functions-Dates.sql",
+   "sql": [
+    "WITH Events",
+    "AS",
+    "(",
+    "    SELECT",
+    "        TIMESTAMP '2023-04-01 12:34:56.123' AS Sys1Event1,",
+    "        TIMESTAMP '2023-04-01 12:34:57.005' AS Sys2Event1,",
+    "        TIMESTAMP '2023-04-01 13:45:37.231' AS Sys1Event2,",
+    "        TIMESTAMP '2023-04-01 13:45:38.305' AS Sys2Event2",
+    ")",
+    "SELECT",
+    "   CASE",
+    "      WHEN date_diff('millisecond', Sys1Event1, Sys2Event1) <= 1000 THEN 'Correlated?'",
+    "      ELSE 'Not correlated'",
+    "   END AS \"Event 1 Forensics\",",
+    "   CASE",
+    "      WHEN date_diff('millisecond', Sys1Event2, Sys2Event2) <= 1000 THEN 'Correlated?'",
+    "      ELSE 'Not correlated'",
+    "   END AS \"Event 2 Forensics\"",
+    "FROM Events"
+   ],
+   "expect": {
+    "columns": [
+     "Event 1 Forensics",
+     "Event 2 Forensics"
+    ],
+    "rows": [
+     [
+      "Correlated?",
+      "Not correlated"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R07-00",
+   "inventory": "FILE:Course/07-Review-SQL-Functions-Strings.sql",
+   "file": "Course/07-Review-SQL-Functions-Strings.sql",
+   "sql": [
+    "SELECT",
+    "    LastName,",
+    "    CASE WHEN instr(LastName, ',') > 0 THEN 'Yes' ELSE 'No' END AS \"Name suffix?\",",
+    "    CASE WHEN LastName LIKE '%Jr%' THEN 'Yes' ELSE 'No' END     AS \"Father issues?\"",
+    "FROM course.Customer",
+    "ORDER BY LastName, FirstName"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "Name suffix?",
+     "Father issues?"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "No",
+      "No"
+     ],
+     [
+      "Jones",
+      "No",
+      "No"
+     ],
+     [
+      "McDunnough",
+      "No",
+      "No"
+     ],
+     [
+      "McDunnough",
+      "No",
+      "No"
+     ],
+     [
+      "McDunnough Sr",
+      "No",
+      "No"
+     ],
+     [
+      "McDunnough, Jr.",
+      "Yes",
+      "Yes"
+     ],
+     [
+      "Smith",
+      "No",
+      "No"
+     ],
+     [
+      "Smith",
+      "No",
+      "No"
+     ],
+     [
+      "Smith Jones",
+      "No",
+      "No"
+     ],
+     [
+      "Smith-Jones",
+      "No",
+      "No"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R07-01",
+   "inventory": "FILE:Course/07-Review-SQL-Functions-Strings.sql",
+   "file": "Course/07-Review-SQL-Functions-Strings.sql",
+   "sql": [
+    "SELECT",
+    "    LastName,",
+    "    FirstName,",
+    "    length(FirstName)                                 AS \"First Name Length\",",
+    "    left(FirstName, 1)                                AS \"First initial\",",
+    "    CASE instr(LastName, ', ')",
+    "        WHEN 0 THEN ''",
+    "        ELSE right(LastName, length(LastName) - instr(LastName, ', ') - 1)",
+    "    END                                               AS \"Suffix\"",
+    "FROM course.Customer",
+    "ORDER BY LastName, FirstName"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "First Name Length",
+     "First initial",
+     "Suffix"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      6,
+      "L",
+      ""
+     ],
+     [
+      "Jones",
+      "Steve",
+      5,
+      "S",
+      ""
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      6,
+      "E",
+      ""
+     ],
+     [
+      "McDunnough",
+      "Herb",
+      4,
+      "H",
+      ""
+     ],
+     [
+      "McDunnough Sr",
+      "Herbert",
+      7,
+      "H",
+      ""
+     ],
+     [
+      "McDunnough, Jr.",
+      "Herbert",
+      7,
+      "H",
+      "Jr."
+     ],
+     [
+      "Smith",
+      "John",
+      4,
+      "J",
+      ""
+     ],
+     [
+      "Smith",
+      "Jon",
+      3,
+      "J",
+      ""
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      4,
+      "J",
+      ""
+     ],
+     [
+      "Smith-Jones",
+      "Jason",
+      5,
+      "J",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R07-02",
+   "inventory": "FILE:Course/07-Review-SQL-Functions-Strings.sql",
+   "file": "Course/07-Review-SQL-Functions-Strings.sql",
+   "sql": [
+    "SELECT",
+    "    Street,",
+    "    left(Street, instr(Street, ' ') - 1)              AS \"Street #\",",
+    "    /*",
+    "        Cute but useful trick to get the last element",
+    "        from a string of elements delimted by the same",
+    "        character. The result keeps the space before it.",
+    "    */",
+    "    right(Street, instr(reverse(Street), ' '))        AS \"Street Type\",",
+    "    /*",
+    "        The middle: start after the first space, and stop before the last space.",
+    "    */",
+    "    substring(Street,",
+    "              instr(Street, ' ') + 1,",
+    "              length(Street) -",
+    "              instr(Street, ' ') -",
+    "              instr(reverse(Street), ' '))            AS \"Street Name\"",
+    "FROM course.Customer",
+    "ORDER BY Street"
+   ],
+   "expect": {
+    "columns": [
+     "Street",
+     "Street #",
+     "Street Type",
+     "Street Name"
+    ],
+    "rows": [
+     [
+      "123 Main St",
+      "123",
+      " St",
+      "Main"
+     ],
+     [
+      "2345 Broadway Ave",
+      "2345",
+      " Ave",
+      "Broadway"
+     ],
+     [
+      "4356 Blue St",
+      "4356",
+      " St",
+      "Blue"
+     ],
+     [
+      "4356 Blue Street",
+      "4356",
+      " Street",
+      "Blue"
+     ],
+     [
+      "897 Sandy Lane",
+      "897",
+      " Lane",
+      "Sandy"
+     ],
+     [
+      "897 Sandy Ln",
+      "897",
+      " Ln",
+      "Sandy"
+     ],
+     [
+      "897 Sandy Ln",
+      "897",
+      " Ln",
+      "Sandy"
+     ],
+     [
+      "897 Sandy Ln",
+      "897",
+      " Ln",
+      "Sandy"
+     ],
+     [
+      "Box 11, Rural Route HH",
+      "Box",
+      " HH",
+      "11, Rural Route"
+     ],
+     [
+      "One Apple Park Way",
+      "One",
+      " Way",
+      "Apple Park"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R07-03",
+   "inventory": "FILE:Course/07-Review-SQL-Functions-Strings.sql",
+   "file": "Course/07-Review-SQL-Functions-Strings.sql",
+   "sql": [
+    "SELECT",
+    "    LastName                                                   AS \"Last Name\",",
+    "    City,",
+    "    replace(translate(LastName, '''-.,', '    '), ' ', '')      AS \"Normalized Last Name\",",
+    "    replace(translate(City, '''-.,', '    '), ' ', '')          AS \"Normalized City\"",
+    "FROM course.Customer",
+    "ORDER BY LastName, City"
+   ],
+   "expect": {
+    "columns": [
+     "Last Name",
+     "City",
+     "Normalized Last Name",
+     "Normalized City"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Raton",
+      "Jim",
+      "Raton"
+     ],
+     [
+      "Jones",
+      "Podunk",
+      "Jones",
+      "Podunk"
+     ],
+     [
+      "McDunnough",
+      "Tempe",
+      "McDunnough",
+      "Tempe"
+     ],
+     [
+      "McDunnough",
+      "Tempe",
+      "McDunnough",
+      "Tempe"
+     ],
+     [
+      "McDunnough Sr",
+      "Tempe",
+      "McDunnoughSr",
+      "Tempe"
+     ],
+     [
+      "McDunnough, Jr.",
+      "Tempe",
+      "McDunnoughJr",
+      "Tempe"
+     ],
+     [
+      "Smith",
+      "Cupertino",
+      "Smith",
+      "Cupertino"
+     ],
+     [
+      "Smith",
+      "New York",
+      "Smith",
+      "NewYork"
+     ],
+     [
+      "Smith Jones",
+      "OFallon",
+      "SmithJones",
+      "OFallon"
+     ],
+     [
+      "Smith-Jones",
+      "O'Fallon",
+      "SmithJones",
+      "OFallon"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R08-00",
+   "inventory": "FILE:Course/08-Review-SQL-Functions-System.sql",
+   "file": "Course/08-Review-SQL-Functions-System.sql",
+   "sql": [
+    "SELECT LastName, TotalPurchases FROM course.Customer ORDER BY LastName, FirstName"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "TotalPurchases"
+    ],
+    "rows": [
+     [
+      "Jim",
+      5
+     ],
+     [
+      "Jones",
+      2
+     ],
+     [
+      "McDunnough",
+      null
+     ],
+     [
+      "McDunnough",
+      3
+     ],
+     [
+      "McDunnough Sr",
+      7
+     ],
+     [
+      "McDunnough, Jr.",
+      1
+     ],
+     [
+      "Smith",
+      0
+     ],
+     [
+      "Smith",
+      1
+     ],
+     [
+      "Smith Jones",
+      1
+     ],
+     [
+      "Smith-Jones",
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R08-01",
+   "inventory": "FILE:Course/08-Review-SQL-Functions-System.sql",
+   "file": "Course/08-Review-SQL-Functions-System.sql",
+   "sql": [
+    "SELECT",
+    "    LastName,",
+    "    COALESCE(TotalPurchases, 0) AS \"Replace NULLs this way\",",
+    "    ifnull(TotalPurchases, 0)   AS \"Or replace them this way\"",
+    "FROM course.Customer",
+    "ORDER BY LastName, FirstName"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "Replace NULLs this way",
+     "Or replace them this way"
+    ],
+    "rows": [
+     [
+      "Jim",
+      5,
+      5
+     ],
+     [
+      "Jones",
+      2,
+      2
+     ],
+     [
+      "McDunnough",
+      0,
+      0
+     ],
+     [
+      "McDunnough",
+      3,
+      3
+     ],
+     [
+      "McDunnough Sr",
+      7,
+      7
+     ],
+     [
+      "McDunnough, Jr.",
+      1,
+      1
+     ],
+     [
+      "Smith",
+      0,
+      0
+     ],
+     [
+      "Smith",
+      1,
+      1
+     ],
+     [
+      "Smith Jones",
+      1,
+      1
+     ],
+     [
+      "Smith-Jones",
+      4,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R08-02",
+   "inventory": "FILE:Course/08-Review-SQL-Functions-System.sql",
+   "file": "Course/08-Review-SQL-Functions-System.sql",
+   "sql": [
+    "SELECT",
+    "    try_cast(123 AS DOUBLE) IS NOT NULL       AS \"Unsurprising\",                          -- SQL Server 1",
+    "    try_cast('1E3' AS DOUBLE) IS NOT NULL     AS \"Sci Notation Is Numeric\",               -- SQL Server 1",
+    "    try_cast('1.0' AS DOUBLE) IS NOT NULL     AS \"As Is Decimal\",                         -- SQL Server 1",
+    "    try_cast('-1.0E-3' AS DOUBLE) IS NOT NULL AS \"Neg #s and Exponents Are Numeric\",      -- SQL Server 1",
+    "    /*",
+    "    Maybe this one is surprising to you? It originally was to me!",
+    "    SQL Server says 1 for currency. DuckDB says false.",
+    "    */",
+    "    try_cast('$100.00' AS DOUBLE) IS NOT NULL AS \"Currency Is, Too\""
+   ],
+   "expect": {
+    "columns": [
+     "Unsurprising",
+     "Sci Notation Is Numeric",
+     "As Is Decimal",
+     "Neg #s and Exponents Are Numeric",
+     "Currency Is, Too"
+    ],
+    "rows": [
+     [
+      true,
+      true,
+      true,
+      true,
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "id": "R08-03",
+   "inventory": "FILE:Course/08-Review-SQL-Functions-System.sql",
+   "file": "Course/08-Review-SQL-Functions-System.sql",
+   "sql": [
+    "SELECT",
+    "    try_cast('-' AS DOUBLE) IS NOT NULL          AS \"Wha?\",",
+    "    try_cast('.' AS DOUBLE) IS NOT NULL          AS \"Oh, No!\",",
+    "    try_cast('+' AS DOUBLE) IS NOT NULL          AS \"Make It Stop!\",",
+    "    try_cast('$' AS DOUBLE) IS NOT NULL          AS \"Bwahahaha!\",",
+    "    try_cast(',' AS DOUBLE) IS NOT NULL          AS \"Because Europe\",",
+    "    try_cast('/' AS DOUBLE) IS NOT NULL          AS \"Only Unary Operators\",",
+    "    try_cast('0xABCEDF' AS DOUBLE) IS NOT NULL   AS \"Hex Isn't Numeric?\",",
+    "    try_cast('01/01/1990' AS DOUBLE) IS NOT NULL AS \"Dates Neither\""
+   ],
+   "expect": {
+    "columns": [
+     "Wha?",
+     "Oh, No!",
+     "Make It Stop!",
+     "Bwahahaha!",
+     "Because Europe",
+     "Only Unary Operators",
+     "Hex Isn't Numeric?",
+     "Dates Neither"
+    ],
+    "rows": [
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "id": "A00-00",
+   "inventory": "FILE:Course/Lab-Files-For-Students/00-Setup-Scripts.sql",
+   "file": "Course/Lab-Files-For-Students/00-Setup-Scripts.sql",
+   "sql": [
+    "SELECT * FROM course.Customer ORDER BY LastName, FirstName"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "A00-01",
+   "inventory": "FILE:Course/Lab-Files-For-Students/00-Setup-Scripts.sql",
+   "file": "Course/Lab-Files-For-Students/00-Setup-Scripts.sql",
+   "sql": [
+    "SELECT * FROM course.MarketingList ORDER BY LastName, FirstName, Street"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone"
+    ],
+    "row_count": 9
+   }
+  },
+  {
+   "id": "A00-02",
+   "inventory": "FILE:Course/Lab-Files-For-Students/00-Setup-Scripts.sql",
+   "file": "Course/Lab-Files-For-Students/00-Setup-Scripts.sql",
+   "sql": [
+    "SELECT * FROM ref.PostalAbbreviations ORDER BY StateOrProvince"
+   ],
+   "expect": {
+    "columns": [
+     "StateOrProvince",
+     "FIPS",
+     "Abbreviation"
+    ],
+    "row_count": 51
+   }
+  },
+  {
+   "id": "A00-04",
+   "inventory": "FILE:Course/Lab-Files-For-Students/00-Setup-Scripts.sql",
+   "file": "Course/Lab-Files-For-Students/00-Setup-Scripts.sql",
+   "sql": [
+    "SELECT * FROM course.EnhancedCustomer",
+    "ORDER BY LastName, FirstInitial, Street, City, State"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "Suffix",
+     "FirstInitial",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Area Code",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "A00-06",
+   "inventory": "FILE:Course/Lab-Files-For-Students/00-Setup-Scripts.sql",
+   "file": "Course/Lab-Files-For-Students/00-Setup-Scripts.sql",
+   "sql": [
+    "SELECT * FROM course.XMLDemo"
+   ],
+   "expect": {
+    "columns": [
+     "ImportLine"
+    ],
+    "row_count": 1
+   }
+  },
+  {
+   "id": "A00-08",
+   "inventory": "FILE:Course/Lab-Files-For-Students/00-Setup-Scripts.sql",
+   "file": "Course/Lab-Files-For-Students/00-Setup-Scripts.sql",
+   "sql": [
+    "SELECT * FROM course.JSONDemo"
+   ],
+   "expect": {
+    "columns": [
+     "ImportLine"
+    ],
+    "row_count": 1
+   }
+  },
+  {
+   "id": "A02-00",
+   "inventory": "FILE:Course/Lab-Files-For-Students/02a-Lab-SELECT-and-CTEs.sql",
+   "file": "Course/Lab-Files-For-Students/02a-Lab-SELECT-and-CTEs.sql",
+   "sql": [
+    "SELECT * FROM course.Customer ORDER BY LastName, FirstName, Street, City, State"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "A02-01",
+   "inventory": "FILE:Course/Lab-Files-For-Students/02a-Lab-SELECT-and-CTEs.sql",
+   "file": "Course/Lab-Files-For-Students/02a-Lab-SELECT-and-CTEs.sql",
+   "sql": [
+    "SELECT",
+    "    State,",
+    "    SUM(TotalPurchases) AS \"Inventory Transactions\",",
+    "    SUM(TotalSpent)     AS \"Sales Revenue\",",
+    "    COUNT(*)            AS \"# Customers in State\"",
+    "FROM course.Customer",
+    "GROUP BY State",
+    "ORDER BY State"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "Inventory Transactions",
+     "Sales Revenue",
+     "# Customers in State"
+    ],
+    "row_count": 6
+   }
+  },
+  {
+   "id": "A04-00",
+   "inventory": "FILE:Course/Lab-Files-For-Students/04a-Lab-CASE-and-JOIN-.sql",
+   "file": "Course/Lab-Files-For-Students/04a-Lab-CASE-and-JOIN-.sql",
+   "sql": [
+    "SELECT * FROM course.Customer ORDER BY LastName, FirstName, Street, City, State"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "A08-01",
+   "inventory": "FILE:Course/Lab-Files-For-Students/08a-Lab-SQL-Functions.sql",
+   "file": "Course/Lab-Files-For-Students/08a-Lab-SQL-Functions.sql",
+   "sql": [
+    "SELECT getvariable('FullName') AS \"Full Name\""
+   ],
+   "expect": {
+    "columns": [
+     "Full Name"
+    ],
+    "rows": [
+     [
+      "John Smith Jr"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B02-00",
+   "inventory": "FILE:Course/Lab-Solutions/02b-Lab-SELECT-and-CTEs-Solutions.sql",
+   "file": "Course/Lab-Solutions/02b-Lab-SELECT-and-CTEs-Solutions.sql",
+   "sql": [
+    "SELECT * FROM course.Customer ORDER BY LastName, FirstName, Street, City, State"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "B02-01",
+   "inventory": "FILE:Course/Lab-Solutions/02b-Lab-SELECT-and-CTEs-Solutions.sql",
+   "file": "Course/Lab-Solutions/02b-Lab-SELECT-and-CTEs-Solutions.sql",
+   "sql": [
+    "SELECT",
+    "    State,",
+    "    SUM(TotalPurchases) AS \"Inventory Transactions\",",
+    "    SUM(TotalSpent)     AS \"Sales Revenue\",",
+    "    COUNT(*)            AS \"# Customers in State\"",
+    "FROM course.Customer",
+    "GROUP BY State",
+    "ORDER BY State"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "Inventory Transactions",
+     "Sales Revenue",
+     "# Customers in State"
+    ],
+    "row_count": 6
+   }
+  },
+  {
+   "id": "B02-02",
+   "inventory": "FILE:Course/Lab-Solutions/02b-Lab-SELECT-and-CTEs-Solutions.sql",
+   "file": "Course/Lab-Solutions/02b-Lab-SELECT-and-CTEs-Solutions.sql",
+   "sql": [
+    "WITH StateSalesTransactions",
+    "AS",
+    "(",
+    "    SELECT",
+    "        State,",
+    "        TotalPurchases,",
+    "        TotalSpent",
+    "    FROM course.Customer",
+    ")",
+    "SELECT * FROM StateSalesTransactions ORDER BY State, TotalSpent"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "rows": [
+     [
+      "AZ",
+      3,
+      765.87
+     ],
+     [
+      "AZ",
+      1,
+      1092.34
+     ],
+     [
+      "AZ",
+      7,
+      16343.25
+     ],
+     [
+      "AZ",
+      null,
+      null
+     ],
+     [
+      "CA",
+      0,
+      0.0
+     ],
+     [
+      "MI",
+      2,
+      983.45
+     ],
+     [
+      "MO",
+      1,
+      25.99
+     ],
+     [
+      "MO",
+      4,
+      3213.01
+     ],
+     [
+      "NM",
+      5,
+      2315.14
+     ],
+     [
+      "NY",
+      1,
+      149.95
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B02-03",
+   "inventory": "FILE:Course/Lab-Solutions/02b-Lab-SELECT-and-CTEs-Solutions.sql",
+   "file": "Course/Lab-Solutions/02b-Lab-SELECT-and-CTEs-Solutions.sql",
+   "sql": [
+    "WITH StateSalesTransactions",
+    "AS",
+    "(",
+    "    SELECT",
+    "        State,",
+    "        TotalPurchases,",
+    "        TotalSpent",
+    "    FROM course.Customer",
+    "),",
+    "StateSalesStatistics",
+    "AS",
+    "(",
+    "    SELECT",
+    "        State,",
+    "        SUM(TotalPurchases) AS \"Inventory Transactions\",",
+    "        SUM(TotalSpent)     AS \"Sales Revenue\",",
+    "        COUNT(*)            AS \"PAYING Customers in Each State\"",
+    "    FROM StateSalesTransactions",
+    "    WHERE",
+    "        0 <> COALESCE(TotalPurchases, 0)",
+    "        AND 0.0 <> COALESCE(TotalSpent, 0.0)",
+    "    GROUP BY State",
+    ")",
+    "SELECT * FROM StateSalesStatistics ORDER BY State"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "Inventory Transactions",
+     "Sales Revenue",
+     "PAYING Customers in Each State"
+    ],
+    "rows": [
+     [
+      "AZ",
+      11,
+      18201.46,
+      3
+     ],
+     [
+      "MI",
+      2,
+      983.45,
+      1
+     ],
+     [
+      "MO",
+      5,
+      3239.0,
+      2
+     ],
+     [
+      "NM",
+      5,
+      2315.14,
+      1
+     ],
+     [
+      "NY",
+      1,
+      149.95,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B02-04",
+   "inventory": "FILE:Course/Lab-Solutions/02b-Lab-SELECT-and-CTEs-Solutions.sql",
+   "file": "Course/Lab-Solutions/02b-Lab-SELECT-and-CTEs-Solutions.sql",
+   "sql": [
+    "WITH StateSalesTransactions",
+    "AS",
+    "(",
+    "    SELECT",
+    "        State,",
+    "        TotalPurchases,",
+    "        TotalSpent",
+    "    FROM course.Customer",
+    "),",
+    "StateSalesStatistics",
+    "AS",
+    "(",
+    "    SELECT",
+    "        State,",
+    "        SUM(TotalPurchases) AS \"Inventory Transactions\",",
+    "        SUM(TotalSpent)     AS \"Sales Revenue\",",
+    "        COUNT(*)            AS \"PAYING Customers in Each State\"",
+    "    FROM StateSalesTransactions",
+    "    WHERE",
+    "        0 <> COALESCE(TotalPurchases, 0)",
+    "        AND 0.0 <> COALESCE(TotalSpent, 0.0)",
+    "    GROUP BY State",
+    ")",
+    "SELECT * FROM StateSalesStatistics ORDER BY \"Sales Revenue\" DESC LIMIT 3"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "Inventory Transactions",
+     "Sales Revenue",
+     "PAYING Customers in Each State"
+    ],
+    "rows": [
+     [
+      "AZ",
+      11,
+      18201.46,
+      3
+     ],
+     [
+      "MO",
+      5,
+      3239.0,
+      2
+     ],
+     [
+      "NM",
+      5,
+      2315.14,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B04-00",
+   "inventory": "FILE:Course/Lab-Solutions/04b-Lab-CASE-and-JOIN-Solutions.sql",
+   "file": "Course/Lab-Solutions/04b-Lab-CASE-and-JOIN-Solutions.sql",
+   "sql": [
+    "SELECT * FROM course.Customer ORDER BY LastName, FirstName, Street, City, State"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "B04-01",
+   "inventory": "FILE:Course/Lab-Solutions/04b-Lab-CASE-and-JOIN-Solutions.sql",
+   "file": "Course/Lab-Solutions/04b-Lab-CASE-and-JOIN-Solutions.sql",
+   "sql": [
+    "WITH Exceptions",
+    "AS",
+    "(",
+    "    SELECT LastName, FirstName, 'Street'         AS \"Attribute\" FROM course.Customer WHERE Street         IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'City'           AS \"Attribute\" FROM course.Customer WHERE City           IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'State'          AS \"Attribute\" FROM course.Customer WHERE State          IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'ZIP'            AS \"Attribute\" FROM course.Customer WHERE ZIP            IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'Phone'          AS \"Attribute\" FROM course.Customer WHERE Phone          IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'TotalPurchases' AS \"Attribute\" FROM course.Customer WHERE TotalPurchases IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'TotalSpent'     AS \"Attribute\" FROM course.Customer WHERE TotalSpent     IS NULL",
+    ")",
+    "SELECT * FROM Exceptions ORDER BY LastName, FirstName, Attribute"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Attribute"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      "ZIP"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "TotalPurchases"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "TotalSpent"
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      "Phone"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B04-02",
+   "inventory": "FILE:Course/Lab-Solutions/04b-Lab-CASE-and-JOIN-Solutions.sql",
+   "file": "Course/Lab-Solutions/04b-Lab-CASE-and-JOIN-Solutions.sql",
+   "sql": [
+    "WITH Exceptions",
+    "AS",
+    "(",
+    "    SELECT LastName, FirstName, 'Street'         AS \"Attribute\" FROM course.Customer WHERE Street         IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'City'           AS \"Attribute\" FROM course.Customer WHERE City           IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'State'          AS \"Attribute\" FROM course.Customer WHERE State          IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'ZIP'            AS \"Attribute\" FROM course.Customer WHERE ZIP            IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'Phone'          AS \"Attribute\" FROM course.Customer WHERE Phone          IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'TotalPurchases' AS \"Attribute\" FROM course.Customer WHERE TotalPurchases IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'TotalSpent'     AS \"Attribute\" FROM course.Customer WHERE TotalSpent     IS NULL",
+    "),",
+    "Categories",
+    "AS",
+    "(",
+    "    SELECT",
+    "        LastName,",
+    "        FirstName,",
+    "        Attribute,",
+    "        CASE",
+    "            WHEN Attribute = 'Street'         THEN 'Address'",
+    "            WHEN Attribute = 'City'           THEN 'Address'",
+    "            WHEN Attribute = 'State'          THEN 'Address'",
+    "            WHEN Attribute = 'ZIP'            THEN 'Address'",
+    "            WHEN Attribute = 'Phone'          THEN Attribute -- :)",
+    "            WHEN Attribute = 'TotalPurchases' THEN 'Sales'",
+    "            WHEN Attribute = 'TotalSpent'     THEN 'Sales'",
+    "            ELSE                                   'Unknown'",
+    "        END AS \"Category\"",
+    "    FROM Exceptions",
+    ")",
+    "SELECT * FROM Categories ORDER BY LastName, FirstName, Attribute"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Attribute",
+     "Category"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      "ZIP",
+      "Address"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "TotalPurchases",
+      "Sales"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "TotalSpent",
+      "Sales"
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      "Phone",
+      "Phone"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B04-03",
+   "inventory": "FILE:Course/Lab-Solutions/04b-Lab-CASE-and-JOIN-Solutions.sql",
+   "file": "Course/Lab-Solutions/04b-Lab-CASE-and-JOIN-Solutions.sql",
+   "sql": [
+    "WITH Exceptions",
+    "AS",
+    "(",
+    "    SELECT LastName, FirstName, 'Street'         AS \"Attribute\" FROM course.Customer WHERE Street         IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'City'           AS \"Attribute\" FROM course.Customer WHERE City           IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'State'          AS \"Attribute\" FROM course.Customer WHERE State          IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'ZIP'            AS \"Attribute\" FROM course.Customer WHERE ZIP            IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'Phone'          AS \"Attribute\" FROM course.Customer WHERE Phone          IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'TotalPurchases' AS \"Attribute\" FROM course.Customer WHERE TotalPurchases IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'TotalSpent'     AS \"Attribute\" FROM course.Customer WHERE TotalSpent     IS NULL",
+    "),",
+    "Categories",
+    "AS",
+    "(",
+    "    SELECT",
+    "        LastName,",
+    "        FirstName,",
+    "        Attribute,",
+    "        CASE",
+    "            WHEN Attribute = 'Street'         THEN 'Address'",
+    "            WHEN Attribute = 'City'           THEN 'Address'",
+    "            WHEN Attribute = 'State'          THEN 'Address'",
+    "            WHEN Attribute = 'ZIP'            THEN 'Address'",
+    "            WHEN Attribute = 'Phone'          THEN Attribute -- :)",
+    "            WHEN Attribute = 'TotalPurchases' THEN 'Sales'",
+    "            WHEN Attribute = 'TotalSpent'     THEN 'Sales'",
+    "            ELSE                                   'Unknown'",
+    "        END AS \"Category\"",
+    "    FROM Exceptions",
+    ")",
+    "SELECT",
+    "    Cust.*,",
+    "    Cat.Attribute,",
+    "    Cat.Category",
+    "FROM course.Customer AS Cust",
+    "INNER JOIN Categories AS Cat ON",
+    "    Cust.LastName = Cat.LastName",
+    "    AND Cust.FirstName = Cat.FirstName",
+    "ORDER BY Cust.LastName, Cust.FirstName, Cat.Attribute"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent",
+     "Attribute",
+     "Category"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      "123 Main St",
+      "Raton",
+      "NM",
+      null,
+      "575-555-2345",
+      5,
+      2315.14,
+      "ZIP",
+      "Address"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057",
+      null,
+      null,
+      "TotalPurchases",
+      "Sales"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057",
+      null,
+      null,
+      "TotalSpent",
+      "Sales"
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      "4356 Blue Street",
+      "OFallon",
+      "MO",
+      "63366",
+      null,
+      1,
+      25.99,
+      "Phone",
+      "Phone"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B04-04",
+   "inventory": "FILE:Course/Lab-Solutions/04b-Lab-CASE-and-JOIN-Solutions.sql",
+   "file": "Course/Lab-Solutions/04b-Lab-CASE-and-JOIN-Solutions.sql",
+   "sql": [
+    "WITH Exceptions",
+    "AS",
+    "(",
+    "    SELECT LastName, FirstName, 'Street'         AS \"Attribute\" FROM course.Customer WHERE Street         IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'City'           AS \"Attribute\" FROM course.Customer WHERE City           IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'State'          AS \"Attribute\" FROM course.Customer WHERE State          IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'ZIP'            AS \"Attribute\" FROM course.Customer WHERE ZIP            IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'Phone'          AS \"Attribute\" FROM course.Customer WHERE Phone          IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'TotalPurchases' AS \"Attribute\" FROM course.Customer WHERE TotalPurchases IS NULL",
+    "    UNION",
+    "    SELECT LastName, FirstName, 'TotalSpent'     AS \"Attribute\" FROM course.Customer WHERE TotalSpent     IS NULL",
+    "),",
+    "Categories",
+    "AS",
+    "(",
+    "    SELECT",
+    "        LastName,",
+    "        FirstName,",
+    "        Attribute,",
+    "        CASE",
+    "            WHEN Attribute = 'Street'         THEN 'Address'",
+    "            WHEN Attribute = 'City'           THEN 'Address'",
+    "            WHEN Attribute = 'State'          THEN 'Address'",
+    "            WHEN Attribute = 'ZIP'            THEN 'Address'",
+    "            WHEN Attribute = 'Phone'          THEN Attribute -- :)",
+    "            WHEN Attribute = 'TotalPurchases' THEN 'Sales'",
+    "            WHEN Attribute = 'TotalSpent'     THEN 'Sales'",
+    "            ELSE                                   'Unknown'",
+    "        END AS \"Category\"",
+    "    FROM Exceptions",
+    ")",
+    "SELECT",
+    "    Cust.*,",
+    "    Cat.Attribute,",
+    "    Cat.Category",
+    "FROM course.Customer AS Cust",
+    "LEFT OUTER JOIN Categories AS Cat ON",
+    "    Cust.LastName = Cat.LastName",
+    "    AND Cust.FirstName = Cat.FirstName",
+    "ORDER BY Cust.LastName, Cust.FirstName, Cat.Attribute"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent",
+     "Attribute",
+     "Category"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      "123 Main St",
+      "Raton",
+      "NM",
+      null,
+      "575-555-2345",
+      5,
+      2315.14,
+      "ZIP",
+      "Address"
+     ],
+     [
+      "Jones",
+      "Steve",
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "MI",
+      "48624",
+      "906 555 3840",
+      2,
+      983.45,
+      null,
+      null
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057",
+      null,
+      null,
+      "TotalPurchases",
+      "Sales"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057",
+      null,
+      null,
+      "TotalSpent",
+      "Sales"
+     ],
+     [
+      "McDunnough",
+      "Herb",
+      "897 Sandy Lane",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2094",
+      3,
+      765.87,
+      null,
+      null
+     ],
+     [
+      "McDunnough Sr",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057",
+      7,
+      16343.25,
+      null,
+      null
+     ],
+     [
+      "McDunnough, Jr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "(480) 555-2094",
+      1,
+      1092.34,
+      null,
+      null
+     ],
+     [
+      "Smith",
+      "John",
+      "One Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014",
+      "(408) 555-9812",
+      0,
+      0.0,
+      null,
+      null
+     ],
+     [
+      "Smith",
+      "Jon",
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024",
+      "212-555-5648",
+      1,
+      149.95,
+      null,
+      null
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      "4356 Blue Street",
+      "OFallon",
+      "MO",
+      "63366",
+      null,
+      1,
+      25.99,
+      "Phone",
+      "Phone"
+     ],
+     [
+      "Smith-Jones",
+      "Jason",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-0148 use this # for Jane, too",
+      4,
+      3213.01,
+      null,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B08-01",
+   "inventory": "FILE:Course/Lab-Solutions/08b-Lab-SQL-Functions-Solutions.sql",
+   "file": "Course/Lab-Solutions/08b-Lab-SQL-Functions-Solutions.sql",
+   "sql": [
+    "SELECT getvariable('FullName') AS \"Full Name\""
+   ],
+   "expect": {
+    "columns": [
+     "Full Name"
+    ],
+    "rows": [
+     [
+      "John Smith Jr"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B08-02",
+   "inventory": "FILE:Course/Lab-Solutions/08b-Lab-SQL-Functions-Solutions.sql",
+   "file": "Course/Lab-Solutions/08b-Lab-SQL-Functions-Solutions.sql",
+   "sql": [
+    "SELECT",
+    "    substring(FullName,",
+    "              instr(FullName, ' ') + 1,",
+    "              length(FullName) -",
+    "                  instr(FullName, ' ') -",
+    "                  instr(reverse(FullName), ' '))                       AS \"LastName\",",
+    "    left(FullName, instr(FullName, ' ') - 1)                           AS \"FirstName\",",
+    "    right(FullName, instr(reverse(FullName), ' ') - 1)                 AS \"Suffix\"",
+    "FROM (SELECT getvariable('FullName') AS FullName) AS Input"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Suffix"
+    ],
+    "rows": [
+     [
+      "Smith",
+      "John",
+      "Jr"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B08-03",
+   "inventory": "FILE:Course/Lab-Solutions/08b-Lab-SQL-Functions-Solutions.sql",
+   "file": "Course/Lab-Solutions/08b-Lab-SQL-Functions-Solutions.sql",
+   "sql": [
+    "WITH ExtractFirstName",
+    "AS",
+    "(",
+    "    SELECT",
+    "        left(FullName, instr(FullName, ' ') - 1)                       AS \"FirstName\",",
+    "        right(FullName, length(FullName) - instr(FullName, ' '))       AS \"Remainder\"",
+    "    FROM (SELECT getvariable('FullName') AS FullName) AS Input",
+    ")",
+    "SELECT",
+    "    left(Remainder, instr(Remainder, ' ') - 1)                         AS \"LastName\",",
+    "    FirstName,",
+    "    right(Remainder, length(Remainder) - instr(Remainder, ' '))        AS \"Suffix\"",
+    "FROM ExtractFirstName"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Suffix"
+    ],
+    "rows": [
+     [
+      "Smith",
+      "John",
+      "Jr"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B08-04",
+   "inventory": "FILE:Course/Lab-Solutions/08b-Lab-SQL-Functions-Solutions.sql",
+   "file": "Course/Lab-Solutions/08b-Lab-SQL-Functions-Solutions.sql",
+   "sql": [
+    "SELECT",
+    "    trim(replace(replace(getvariable('FullName'), FirstName, ''), Suffix, '')) AS \"LastName\",",
+    "    FirstName,",
+    "    Suffix",
+    "FROM",
+    "(",
+    "    SELECT",
+    "        left(getvariable('FullName'), instr(getvariable('FullName'), ' ') - 1)             AS \"FirstName\",",
+    "        right(getvariable('FullName'), instr(reverse(getvariable('FullName')), ' ') - 1)   AS \"Suffix\"",
+    ") AS FirstNameAndSuffix"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Suffix"
+    ],
+    "rows": [
+     [
+      "Smith",
+      "John",
+      "Jr"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B08-05",
+   "inventory": "FILE:Course/Lab-Solutions/08b-Lab-SQL-Functions-Solutions.sql",
+   "file": "Course/Lab-Solutions/08b-Lab-SQL-Functions-Solutions.sql",
+   "sql": [
+    "SELECT",
+    "    split_part(getvariable('FullName'), ' ', 2) AS \"LastName\",",
+    "    split_part(getvariable('FullName'), ' ', 1) AS \"FirstName\",",
+    "    split_part(getvariable('FullName'), ' ', 3) AS \"Suffix\""
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Suffix"
+    ],
+    "rows": [
+     [
+      "Smith",
+      "John",
+      "Jr"
+     ]
+    ]
+   }
+  }
+ ]
+}

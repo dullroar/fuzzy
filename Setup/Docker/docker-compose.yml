@@ -1,0 +1,22 @@
+version: "3.1"
+services:
+  jupyter:
+    build: 
+      context: ./
+      dockerfile: Dockerfile
+    volumes:
+      - ../jupyter/:/home/reader
+    ports:
+      - 8888:8888
+    image: jupyter/scipy-notebook:33add21fab64
+  db:
+    image: postgres:latest
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: CHANGE_ME
+      POSTGRES_DB: postgres
+    ports:
+      - 5432:5432
+    volumes:
+      - ../sql/postgres-backup.sql:/docker-entrypoint-initdb.d/create_tables.sql

@@ -1,0 +1,5 @@
+paragraph	sha	class	reason
+:::{figure} ./ImportWizard.png :alt: Typical import wizard	5a2bf7ff3670	screenshot	Import wizard screenshot replaced by a runnable cell (NB08-C001-F1, NB08-C001-F2).
+Azure Data Studio import wizard screen :::	b665e38059df	screenshot	Import wizard screenshot replaced by a runnable cell (NB08-C001-F1, NB08-C001-F2).
+:::{figure} ./SSMSImportWizard.png :alt: SSMS import wizard	d56dda7129a7	screenshot	Import wizard screenshot replaced by a runnable cell (NB08-C001-F1, NB08-C001-F2).
+SSMS import wizard screen :::	be73dc36d3de	screenshot	Import wizard screenshot replaced by a runnable cell (NB08-C001-F1, NB08-C001-F2).

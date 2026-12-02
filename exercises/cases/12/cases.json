@@ -1,0 +1,2319 @@
+{
+ "chapter": "12",
+ "notebook": "12-Tying-It-All-Together.ipynb",
+ "setup": [],
+ "cases": [
+  {
+   "id": "NB12-C004",
+   "inventory": "NB12-C004",
+   "sql": [
+    "SELECT",
+    "    incoming_id,",
+    "    first_name,",
+    "    last_name,",
+    "    company_name",
+    "FROM dbo.PotentialMatches",
+    "WHERE",
+    "    last_name LIKE '%Snedley%'",
+    "    OR company_name LIKE '%Snedley%'",
+    "ORDER BY last_name, first_name, company_name, incoming_id",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "incoming_id",
+     "first_name",
+     "last_name",
+     "company_name"
+    ],
+    "rows": [
+     [
+      6,
+      "Blanche",
+      "Snedley",
+      null
+     ],
+     [
+      34,
+      "Clive",
+      "Snedley",
+      "Pining Fjordlands Homeward, L.L.C."
+     ],
+     [
+      8,
+      "Mortimer",
+      "Snedley",
+      "Mortimer Snedley Estate"
+     ],
+     [
+      9,
+      "Mortimer",
+      "Snedley",
+      "Mortimer Snedley Trust"
+     ],
+     [
+      7,
+      "Mortimer",
+      "Snedley",
+      null
+     ],
+     [
+      33,
+      "Mortimer",
+      "Snedley, Jr.",
+      "Snedley and Sons LLC"
+     ],
+     [
+      10,
+      "Mortimer",
+      "Snedley, Jr.",
+      null
+     ],
+     [
+      32,
+      "Mortimer",
+      "Snedley, Jr.",
+      null
+     ],
+     [
+      3,
+      null,
+      null,
+      "Snedley & Sons, L.L.C."
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C008",
+   "inventory": "NB12-C008",
+   "sql": [
+    "SELECT",
+    "    COUNT(*) AS \"Total Rows\",",
+    "    COUNT(web_address) AS \"Non-NULL Values\",",
+    "    COUNT(DISTINCT web_address) AS \"Unique Web Domains\"",
+    "FROM crm.Customer;"
+   ],
+   "expect": {
+    "columns": [
+     "Total Rows",
+     "Non-NULL Values",
+     "Unique Web Domains"
+    ],
+    "rows": [
+     [
+      508,
+      144,
+      144
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C011",
+   "inventory": "NB12-C011",
+   "sql": [
+    "SELECT",
+    "    COUNT(*) AS \"Total Rows\",",
+    "    COUNT(phone1) AS \"Non-Null Values\",",
+    "    COUNT(DISTINCT phone1) AS \"Unique Mobile #s\"",
+    "FROM crm.Customer;"
+   ],
+   "expect": {
+    "columns": [
+     "Total Rows",
+     "Non-Null Values",
+     "Unique Mobile #s"
+    ],
+    "rows": [
+     [
+      508,
+      505,
+      502
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C014",
+   "inventory": "NB12-C014",
+   "sql": [
+    "/*",
+    "   Only matching on our scoring columns.",
+    "*/",
+    "SELECT",
+    "    COUNT(*) AS \"Total Matches\"",
+    "FROM crm.Customer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "        C.first_name = P.first_name",
+    "    AND C.last_name = P.last_name",
+    "    AND C.company_name = P.company_name",
+    "    AND C.address = P.address",
+    "    AND C.zip = P.zip",
+    "    AND C.phone1 = P.phone1",
+    "    AND C.phone2 = P.phone2",
+    "    AND C.email = P.email;"
+   ],
+   "expect": {
+    "columns": [
+     "Total Matches"
+    ],
+    "rows": [
+     [
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C018",
+   "inventory": "NB12-C018",
+   "sql": [
+    "/*",
+    "   COALESCE out the NULLs.",
+    "*/",
+    "SELECT",
+    "    COUNT(*) AS \"Total Matches\"",
+    "FROM crm.Customer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "        COALESCE(C.first_name, '')   = COALESCE(P.first_name, '')",
+    "    AND COALESCE(C.last_name, '')    = COALESCE(P.last_name, '')",
+    "    AND COALESCE(C.company_name, '') = COALESCE(P.company_name, '')",
+    "    AND COALESCE(C.address, '')      = COALESCE(P.address, '')",
+    "    AND COALESCE(C.zip, '')          = COALESCE(P.zip, '')",
+    "    AND COALESCE(C.phone1, '')       = COALESCE(P.phone1, '')",
+    "    AND COALESCE(C.phone2, '')       = COALESCE(P.phone2, '')",
+    "    AND COALESCE(C.email, '')        = COALESCE(P.email, '');"
+   ],
+   "expect": {
+    "columns": [
+     "Total Matches"
+    ],
+    "rows": [
+     [
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C021",
+   "inventory": "NB12-C021",
+   "sql": [
+    "/*",
+    "   COALESCE out the NULLs, and change every AND to OR.",
+    "*/",
+    "SELECT",
+    "    COUNT(*) AS \"Total Matches\"",
+    "FROM crm.Customer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "        COALESCE(C.first_name, '')   = COALESCE(P.first_name, '')",
+    "    OR COALESCE(C.last_name, '')    = COALESCE(P.last_name, '')",
+    "    OR COALESCE(C.company_name, '') = COALESCE(P.company_name, '')",
+    "    OR COALESCE(C.address, '')      = COALESCE(P.address, '')",
+    "    OR COALESCE(C.zip, '')          = COALESCE(P.zip, '')",
+    "    OR COALESCE(C.phone1, '')       = COALESCE(P.phone1, '')",
+    "    OR COALESCE(C.phone2, '')       = COALESCE(P.phone2, '')",
+    "    OR COALESCE(C.email, '')        = COALESCE(P.email, '');"
+   ],
+   "expect": {
+    "columns": [
+     "Total Matches"
+    ],
+    "rows": [
+     [
+      13131
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C024",
+   "inventory": "NB12-C024",
+   "sql": [
+    "/*",
+    "   Try and sprinkle some normalization on it.",
+    "*/",
+    "SELECT",
+    "    COUNT(*) AS \"Total Matches\"",
+    "FROM crm.Customer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "        LEFT(C.first_name, 1) = LEFT(P.first_name, 1)",
+    "    AND TRANSLATE(C.last_name, '.,', '  ') =",
+    "        TRANSLATE(P.last_name, '.,', '  ')",
+    "    AND REPLACE(C.company_name, 'L.L.C.', 'LLC') =",
+    "        REPLACE(P.company_name, 'L.L.C.', 'LLC')",
+    "    AND LEFT(C.address, 10) = LEFT(P.address, 10)",
+    "    AND LEFT(C.zip, 5) = LEFT(P.zip, 5)",
+    "    AND REPLACE(C.phone1, '-', '') =",
+    "        REPLACE(P.phone1, '-', '')",
+    "    AND REPLACE(C.phone2, '-', '') =",
+    "        REPLACE(P.phone2, '-', '')",
+    "    AND C.email = P.email;"
+   ],
+   "expect": {
+    "columns": [
+     "Total Matches"
+    ],
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C027",
+   "inventory": "NB12-C027",
+   "sql": [
+    "/*",
+    "   Who is our mystery match?",
+    "*/",
+    "SELECT",
+    "    'CRM Data' AS Source,",
+    "    C.id,",
+    "    C.first_name,",
+    "    C.last_name,",
+    "    C.company_name,",
+    "    C.address,",
+    "    C.zip,",
+    "    C.phone1,",
+    "    C.phone2,",
+    "    C.email",
+    "FROM crm.Customer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "        LEFT(C.first_name, 1) = LEFT(P.first_name, 1)",
+    "    AND TRANSLATE(C.last_name, '.,', '  ') =",
+    "        TRANSLATE(P.last_name, '.,', '  ')",
+    "    AND REPLACE(C.company_name, 'L.L.C.', 'LLC') =",
+    "        REPLACE(P.company_name, 'L.L.C.', 'LLC')",
+    "    AND LEFT(C.address, 10) = LEFT(P.address, 10)",
+    "    AND LEFT(C.zip, 5) = LEFT(P.zip, 5)",
+    "    AND REPLACE(C.phone1, '-', '') =",
+    "        REPLACE(P.phone1, '-', '')",
+    "    AND REPLACE(C.phone2, '-', '') =",
+    "        REPLACE(P.phone2, '-', '')",
+    "    AND C.email = P.email",
+    "UNION",
+    "/*",
+    "   And how did they look in the import data?",
+    "*/",
+    "SELECT",
+    "    'Import Data',",
+    "    P.incoming_id,",
+    "    P.first_name,",
+    "    P.last_name,",
+    "    P.company_name,",
+    "    P.address,",
+    "    P.zip,",
+    "    P.phone1,",
+    "    P.phone2,",
+    "    P.email",
+    "FROM crm.Customer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "        LEFT(C.first_name, 1) = LEFT(P.first_name, 1)",
+    "    AND TRANSLATE(C.last_name, '.,', '  ') =",
+    "        TRANSLATE(P.last_name, '.,', '  ')",
+    "    AND REPLACE(C.company_name, 'L.L.C.', 'LLC') =",
+    "        REPLACE(P.company_name, 'L.L.C.', 'LLC')",
+    "    AND LEFT(C.address, 10) = LEFT(P.address, 10)",
+    "    AND LEFT(C.zip, 5) = LEFT(P.zip, 5)",
+    "    AND REPLACE(C.phone1, '-', '') =",
+    "        REPLACE(P.phone1, '-', '')",
+    "    AND REPLACE(C.phone2, '-', '') =",
+    "        REPLACE(P.phone2, '-', '')",
+    "    AND C.email = P.email",
+    "ORDER BY 1;"
+   ],
+   "expect": {
+    "columns": [
+     "Source",
+     "id",
+     "first_name",
+     "last_name",
+     "company_name",
+     "address",
+     "zip",
+     "phone1",
+     "phone2",
+     "email"
+    ],
+    "rows": [
+     [
+      "CRM Data",
+      428,
+      "Mortimer",
+      "Snedley",
+      "Mortimer Snedley Estate",
+      "443 Arroyo Rd",
+      "87740",
+      "575-555-0956",
+      "575-555-0956",
+      "mortimer.snedley@example.com"
+     ],
+     [
+      "Import Data",
+      8,
+      "Mortimer",
+      "Snedley",
+      "Mortimer Snedley Estate",
+      "443 Arroyo Road",
+      "87740-0956",
+      "575-555-0956",
+      "575-555-0956",
+      "mortimer.snedley@example.com"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C030",
+   "inventory": "NB12-C030",
+   "sql": [
+    "/*",
+    "   Let's do a \"diff\".",
+    "*/",
+    "SELECT",
+    "    C.address AS \"Customer Address\",",
+    "    P.address AS \"Import Address\",",
+    "    C.zip AS \"Customer ZIP\",",
+    "    P.zip AS \"Import ZIP\"",
+    "FROM crm.Customer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "        LEFT(C.first_name, 1) = LEFT(P.first_name, 1)",
+    "    AND TRANSLATE(C.last_name, '.,', '  ') =",
+    "        TRANSLATE(P.last_name, '.,', '  ')",
+    "    AND REPLACE(C.company_name, 'L.L.C.', 'LLC') =",
+    "        REPLACE(P.company_name, 'L.L.C.', 'LLC')",
+    "    AND LEFT(C.address, 10) = LEFT(P.address, 10)",
+    "    AND LEFT(C.zip, 5) = LEFT(P.zip, 5)",
+    "    AND REPLACE(C.phone1, '-', '') =",
+    "        REPLACE(P.phone1, '-', '')",
+    "    AND REPLACE(C.phone2, '-', '') =",
+    "        REPLACE(P.phone2, '-', '')",
+    "    AND C.email = P.email;"
+   ],
+   "expect": {
+    "columns": [
+     "Customer Address",
+     "Import Address",
+     "Customer ZIP",
+     "Import ZIP"
+    ],
+    "rows": [
+     [
+      "443 Arroyo Rd",
+      "443 Arroyo Road",
+      "87740",
+      "87740-0956"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C033",
+   "inventory": "NB12-C033",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.ImpossibleData;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB12-C034",
+   "inventory": "NB12-C034",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.PossibleData;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB12-C036",
+   "inventory": "NB12-C036",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.ImpossibleData AS",
+    "SELECT",
+    "    *",
+    "FROM dbo.PotentialMatches",
+    "WHERE state NOT IN (SELECT Abbreviation FROM ref.PostalAbbreviations)",
+    "    OR 0 IN (strpos(email, '@'), strpos(email, '.'));"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C037",
+   "inventory": "NB12-C037",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.PossibleData AS",
+    "SELECT",
+    "    *",
+    "FROM dbo.PotentialMatches",
+    "/*",
+    "   Yay for De Morgan's theorem! Negate the conditions and swap the OR with AND.",
+    "*/",
+    "WHERE state IN (SELECT Abbreviation FROM ref.PostalAbbreviations)",
+    "    AND 0 NOT IN (strpos(email, '@'), strpos(email, '.'));"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      27
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C039",
+   "inventory": "NB12-C039",
+   "sql": [
+    "SELECT",
+    "    incoming_id,",
+    "    last_name,",
+    "    first_name,",
+    "    company_name,",
+    "    state,",
+    "    email",
+    "FROM staging.ImpossibleData",
+    "ORDER BY last_name, first_name, company_name;"
+   ],
+   "expect": {
+    "columns": [
+     "incoming_id",
+     "last_name",
+     "first_name",
+     "company_name",
+     "state",
+     "email"
+    ],
+    "rows": [
+     [
+      19,
+      "Kines",
+      "Donte",
+      null,
+      "MA",
+      "dkines@examplecom"
+     ],
+     [
+      34,
+      "Snedley",
+      "Clive",
+      "Pining Fjordlands Homeward, L.L.C.",
+      "NB",
+      "clive.snedley@example.com"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C042",
+   "inventory": "NB12-C042",
+   "sql": [
+    "SELECT",
+    "    COUNT(*) AS Total",
+    "FROM staging.PossibleData;"
+   ],
+   "expect": {
+    "columns": [
+     "Total"
+    ],
+    "rows": [
+     [
+      27
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C042-lost",
+   "inventory": "NB12-C042",
+   "sql": [
+    "/*",
+    "   Rows in neither table. Compare NULL with IN and NOT IN: the answer is",
+    "   NULL, not true or false, so the row passes neither filter.",
+    "*/",
+    "SELECT",
+    "    incoming_id,",
+    "    first_name,",
+    "    last_name,",
+    "    company_name,",
+    "    state,",
+    "    email",
+    "FROM dbo.PotentialMatches",
+    "WHERE incoming_id NOT IN (SELECT incoming_id FROM staging.PossibleData)",
+    "    AND incoming_id NOT IN (SELECT incoming_id FROM staging.ImpossibleData)",
+    "ORDER BY incoming_id;"
+   ],
+   "expect": {
+    "columns": [
+     "incoming_id",
+     "first_name",
+     "last_name",
+     "company_name",
+     "state",
+     "email"
+    ],
+    "rows": [
+     [
+      1,
+      null,
+      null,
+      "Acme Corp",
+      "MO",
+      null
+     ],
+     [
+      2,
+      null,
+      null,
+      "Foo, Inc.",
+      "CO",
+      null
+     ],
+     [
+      3,
+      null,
+      null,
+      "Snedley & Sons, L.L.C.",
+      "NM",
+      null
+     ],
+     [
+      9,
+      "Mortimer",
+      "Snedley",
+      "Mortimer Snedley Trust",
+      "NM",
+      null
+     ],
+     [
+      11,
+      "Merilyn",
+      "Bayless",
+      null,
+      null,
+      "merilyn_bayless@example.com"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C042-total",
+   "inventory": "NB12-C042",
+   "sql": [
+    "SELECT",
+    "    (SELECT COUNT(*) FROM dbo.PotentialMatches) AS \"Imported\",",
+    "    (SELECT COUNT(*) FROM staging.PossibleData) AS \"Possible\",",
+    "    (SELECT COUNT(*) FROM staging.ImpossibleData) AS \"Impossible\",",
+    "    (SELECT COUNT(*) FROM dbo.PotentialMatches) -",
+    "    (SELECT COUNT(*) FROM staging.PossibleData) -",
+    "    (SELECT COUNT(*) FROM staging.ImpossibleData) AS \"In Neither\";"
+   ],
+   "expect": {
+    "columns": [
+     "Imported",
+     "Possible",
+     "Impossible",
+     "In Neither"
+    ],
+    "rows": [
+     [
+      34,
+      27,
+      2,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C045",
+   "inventory": "NB12-C045",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.NormalizedCustomer;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB12-C046",
+   "inventory": "NB12-C046",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.NormalizedImport;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB12-C048",
+   "inventory": "NB12-C048",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.NormalizedCustomer AS",
+    "SELECT",
+    "    id CustomerId,",
+    "    REPLACE",
+    "    (",
+    "        TRANSLATE",
+    "        (",
+    "            last_name,",
+    "            '.,-''()[]`',  /* From these                        */",
+    "            '         '    /* to spaces                         */",
+    "        ),",
+    "        ' ', ''            /* Replace spaces with empty strings */",
+    "    ) LastName,",
+    "    LEFT(first_name, 1) FirstName, /* Initial only              */",
+    "    REPLACE",
+    "    (",
+    "        TRANSLATE",
+    "        (",
+    "            company_name,",
+    "            '.,-''()[]`',  /* From these                        */",
+    "            '         '    /* to spaces                         */",
+    "        ),",
+    "        ' ', ''            /* Replace spaces with empty strings */",
+    "    ) Company,",
+    "    LEFT",
+    "    (",
+    "        REPLACE",
+    "        (",
+    "            TRANSLATE",
+    "            (",
+    "                address,",
+    "                '.,-''()[]`',",
+    "                '         '",
+    "            ),",
+    "            ' ', ''",
+    "        ),",
+    "        10                 /* Don't want too much!              */",
+    "    ) Address1,",
+    "    LEFT(zip, 5) PostalCode,",
+    "    REPLACE(TRANSLATE(phone1, '-()', '   '), ' ', '') MobilePhone,",
+    "    REPLACE(TRANSLATE(phone2, '-()', '   '), ' ', '') HomePhone,",
+    "    email Email",
+    "FROM crm.Customer;"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      508
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C050",
+   "inventory": "NB12-C050",
+   "sql": [
+    "SELECT * FROM staging.NormalizedCustomer ORDER BY LastName, FirstName, CustomerId LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "CustomerId",
+     "LastName",
+     "FirstName",
+     "Company",
+     "Address1",
+     "PostalCode",
+     "MobilePhone",
+     "HomePhone",
+     "Email"
+    ],
+    "rows": [
+     [
+      4,
+      "Abdallah",
+      "J",
+      null,
+      "1088Pinehu",
+      "27514",
+      "9195559345",
+      "9195553791",
+      "johnetta_abdallah@example.com"
+     ],
+     [
+      5,
+      "Acey",
+      "G",
+      null,
+      "7WestAve#1",
+      "60067",
+      "8475551734",
+      "8475552909",
+      "geoffrey@example.com"
+     ],
+     [
+      6,
+      "Acuff",
+      "W",
+      null,
+      "73WBarstow",
+      "60004",
+      "8475552156",
+      "8475555866",
+      "wacuff@example.com"
+     ],
+     [
+      7,
+      "Adkin",
+      "B",
+      null,
+      "4KohlerMem",
+      "11230",
+      "7185553751",
+      "7185559475",
+      "badkin@example.com"
+     ],
+     [
+      8,
+      "Agramonte",
+      "F",
+      null,
+      "5HarrisonR",
+      "10038",
+      "2125551783",
+      "2125553063",
+      "fausto_agramonte@example.com"
+     ],
+     [
+      9,
+      "Ahle",
+      "D",
+      null,
+      "65895S16th",
+      "02909",
+      "4015552547",
+      "4015558961",
+      "delmy.ahle@example.com"
+     ],
+     [
+      10,
+      "Albares",
+      "C",
+      null,
+      "56EMorehea",
+      "78045",
+      "9565556195",
+      "9565557216",
+      "calbares@example.com"
+     ],
+     [
+      11,
+      "Amigon",
+      "M",
+      null,
+      "2371Jerrol",
+      "19443",
+      "2155551229",
+      "2155558694",
+      "minna_amigon@example.com"
+     ],
+     [
+      12,
+      "Amyot",
+      "J",
+      null,
+      "49NMaysSt",
+      "70518",
+      "3375551438",
+      "3375558070",
+      "jamyot@example.com"
+     ],
+     [
+      13,
+      "Andreason",
+      "T",
+      null,
+      "4CowesettA",
+      "07032",
+      "2015559002",
+      "2015557063",
+      "tasia_andreason@example.com"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C053",
+   "inventory": "NB12-C053",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.NormalizedImport AS",
+    "SELECT",
+    "    incoming_id ImportId,",
+    "    REPLACE",
+    "    (",
+    "        TRANSLATE",
+    "        (",
+    "            last_name,",
+    "            '.,-''()[]`',  /* From these                        */",
+    "            '         '    /* to spaces                         */",
+    "        ),",
+    "        ' ', ''            /* Replace spaces with empty strings */",
+    "    ) LastName,",
+    "    LEFT(first_name, 1) FirstName, /* Initial only              */",
+    "    REPLACE",
+    "    (",
+    "        TRANSLATE",
+    "        (",
+    "            company_name,",
+    "            '.,-''()[]`',  /* From these                        */",
+    "            '         '    /* to spaces                         */",
+    "        ),",
+    "        ' ', ''            /* Replace spaces with empty strings */",
+    "    ) Company,",
+    "    LEFT",
+    "    (",
+    "        REPLACE",
+    "        (",
+    "            TRANSLATE",
+    "            (",
+    "                address,",
+    "                '.,-''()[]`',",
+    "                '         '",
+    "            ),",
+    "            ' ', ''",
+    "        ),",
+    "        10                 /* Don't want too much!              */",
+    "    ) Address1,",
+    "    LEFT(zip, 5) PostalCode,",
+    "    REPLACE(TRANSLATE(phone1, '-()', '   '), ' ', '') MobilePhone,",
+    "    REPLACE(TRANSLATE(phone2, '-()', '   '), ' ', '') HomePhone,",
+    "    email Email",
+    "FROM staging.PossibleData;"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      27
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C055",
+   "inventory": "NB12-C055",
+   "sql": [
+    "SELECT * FROM staging.NormalizedImport ORDER BY LastName, FirstName, ImportId LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "ImportId",
+     "LastName",
+     "FirstName",
+     "Company",
+     "Address1",
+     "PostalCode",
+     "MobilePhone",
+     "HomePhone",
+     "Email"
+    ],
+    "rows": [
+     [
+      12,
+      "Brideau",
+      "J",
+      null,
+      "6SBroadway",
+      "07009",
+      "9735553423",
+      "9735555469",
+      "jbrideau@example.com"
+     ],
+     [
+      13,
+      "Chavous",
+      "R",
+      null,
+      "63517Dupon",
+      "39211",
+      "6015559632",
+      "6015555754",
+      "roslyn.chavous@chavous.test"
+     ],
+     [
+      14,
+      "DegrootSmith",
+      "N",
+      null,
+      "303NRadcli",
+      "96720",
+      "8085554775",
+      "8085551865",
+      "novella_degroot@degroot.test"
+     ],
+     [
+      15,
+      "Eroman",
+      "I",
+      null,
+      "2853SCentr",
+      null,
+      "4105559018",
+      "5554543",
+      "ilene.eroman@example.com"
+     ],
+     [
+      16,
+      "Galam",
+      "B",
+      null,
+      "2500Pringl",
+      "19440",
+      "2155553304",
+      "2155558523",
+      "britt@galam.test"
+     ],
+     [
+      4,
+      "GarciaLopez",
+      "J",
+      null,
+      "40Cambridg",
+      "53715",
+      "6085557194",
+      "6085556912",
+      "jgabisi@example.com"
+     ],
+     [
+      17,
+      "Hamilton",
+      "C",
+      null,
+      "985E6thAve",
+      "95407",
+      "5551771",
+      "5558037",
+      "charlene.hamilton@example.com"
+     ],
+     [
+      18,
+      "Husser",
+      "S",
+      "HusserAssociates",
+      "9StateHigh",
+      null,
+      "2015558369",
+      "2015557699",
+      "selma.husser@example.com"
+     ],
+     [
+      20,
+      "Layous",
+      "M",
+      null,
+      "78112Morri",
+      "06473",
+      "2035553388",
+      "2035551543",
+      "mlayous@example.com"
+     ],
+     [
+      21,
+      "Maisto",
+      "R",
+      null,
+      "9648SMain",
+      "21801",
+      "4105551863",
+      "5552667",
+      "reena@example.com"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C059",
+   "inventory": "NB12-C059",
+   "sql": [
+    "/*",
+    "   Let's try it again!",
+    "*/",
+    "SELECT",
+    "    C.*",
+    "FROM staging.NormalizedCustomer C",
+    "INNER JOIN staging.NormalizedImport I ON",
+    "        C.FirstName = I.FirstName",
+    "    AND C.LastName = I.LastName",
+    "    AND C.Company = I.Company",
+    "    AND C.Address1 = I.Address1",
+    "    AND C.PostalCode = I.PostalCode",
+    "    AND (C.MobilePhone IN (I.MobilePhone, I.HomePhone)",
+    "        OR C.HomePhone IN (I.MobilePhone, I.HomePhone))",
+    "    AND C.Email = I.Email",
+    "ORDER BY C.LastName, C.FirstName, C.Company;"
+   ],
+   "expect": {
+    "columns": [
+     "CustomerId",
+     "LastName",
+     "FirstName",
+     "Company",
+     "Address1",
+     "PostalCode",
+     "MobilePhone",
+     "HomePhone",
+     "Email"
+    ],
+    "rows": [
+     [
+      428,
+      "Snedley",
+      "M",
+      "MortimerSnedleyEstate",
+      "443ArroyoR",
+      "87740",
+      "5755550956",
+      "5755550956",
+      "mortimer.snedley@example.com"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C064",
+   "inventory": "NB12-C064",
+   "sql": [
+    "SELECT CASE WHEN NULL = NULL THEN 'Equal!' ELSE 'Not Equal!' END AS \"NULL Comparison\";"
+   ],
+   "expect": {
+    "columns": [
+     "NULL Comparison"
+    ],
+    "rows": [
+     [
+      "Not Equal!"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-C067",
+   "inventory": "NB12-C067",
+   "sql": [
+    "/*",
+    "   Now with no NULL comparisons.",
+    "*/",
+    "SELECT",
+    "    C.*",
+    "FROM staging.NormalizedCustomer C",
+    "INNER JOIN staging.NormalizedImport I ON",
+    "        COALESCE(C.FirstName, '') = COALESCE(I.FirstName, '')",
+    "    AND COALESCE(C.LastName, '') = COALESCE(I.LastName, '')",
+    "    AND COALESCE(C.Company, '') = COALESCE(I.Company, '')",
+    "    AND COALESCE(C.Address1, '') = COALESCE(I.Address1, '')",
+    "    AND COALESCE(C.PostalCode, '') = COALESCE(I.PostalCode, '')",
+    "    AND (COALESCE(C.MobilePhone, '') IN",
+    "         (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, ''))",
+    "        OR COALESCE(C.HomePhone, '') IN",
+    "         (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, '')))",
+    "    AND COALESCE(C.Email, '') = COALESCE(I.Email, '')",
+    "ORDER BY C.LastName, C.FirstName, C.Company;"
+   ],
+   "expect": {
+    "columns": [
+     "CustomerId",
+     "LastName",
+     "FirstName",
+     "Company",
+     "Address1",
+     "PostalCode",
+     "MobilePhone",
+     "HomePhone",
+     "Email"
+    ],
+    "rows": [
+     [
+      53,
+      "Brideau",
+      "J",
+      null,
+      "6SBroadway",
+      "07009",
+      "9735553423",
+      "9735555469",
+      "jbrideau@example.com"
+     ],
+     [
+      78,
+      "Chavous",
+      "R",
+      null,
+      "63517Dupon",
+      "39211",
+      "6015559632",
+      "6015555754",
+      "roslyn.chavous@chavous.test"
+     ],
+     [
+      153,
+      "Galam",
+      "B",
+      null,
+      "2500Pringl",
+      "19440",
+      "2155553304",
+      "2155558523",
+      "britt@galam.test"
+     ],
+     [
+      154,
+      "GarciaLopez",
+      "J",
+      null,
+      "40Cambridg",
+      "53715",
+      "6085557194",
+      "6085556912",
+      "jgabisi@example.com"
+     ],
+     [
+      253,
+      "Layous",
+      "M",
+      null,
+      "78112Morri",
+      "06473",
+      "2035553388",
+      "2035551543",
+      "mlayous@example.com"
+     ],
+     [
+      278,
+      "Maisto",
+      "R",
+      null,
+      "9648SMain",
+      "21801",
+      "4105551863",
+      "4105552667",
+      "reena@example.com"
+     ],
+     [
+      303,
+      "Mirafuentes",
+      "B",
+      null,
+      "30553Washi",
+      "07062",
+      "9085558409",
+      "9085558272",
+      "becky.mirafuentes@mirafuentes.test"
+     ],
+     [
+      328,
+      "Nunlee",
+      "G",
+      null,
+      "2WMountRoy",
+      "46040",
+      "3175556023",
+      "3175558486",
+      "gary_nunlee@nunlee.test"
+     ],
+     [
+      329,
+      "OConnor",
+      "K",
+      null,
+      "2SBiscayne",
+      "21230",
+      "4105554903",
+      "4105553862",
+      "kaitlyn.ogg@example.com"
+     ],
+     [
+      329,
+      "OConnor",
+      "K",
+      null,
+      "2SBiscayne",
+      "21230",
+      "4105554903",
+      "4105553862",
+      "kaitlyn.ogg@example.com"
+     ],
+     [
+      353,
+      "Perin",
+      "L",
+      null,
+      "6783rdAve",
+      "33196",
+      "3055557291",
+      "3055552078",
+      "lperin@perin.test"
+     ],
+     [
+      378,
+      "Rochin",
+      "X",
+      null,
+      "2MonroeSt",
+      "94403",
+      "6505555072",
+      "6505552625",
+      "xuan@example.com"
+     ],
+     [
+      403,
+      "Schmierer",
+      "P",
+      null,
+      "5161Dorset",
+      "33030",
+      "3055558970",
+      "3055558481",
+      "pamella.schmierer@schmierer.test"
+     ],
+     [
+      426,
+      "Snedley",
+      "B",
+      null,
+      "443ArroyoR",
+      "87740",
+      "5755550956",
+      "5755550956",
+      "mortimer.snedley@example.com"
+     ],
+     [
+      428,
+      "Snedley",
+      "M",
+      "MortimerSnedleyEstate",
+      "443ArroyoR",
+      "87740",
+      "5755550956",
+      "5755550956",
+      "mortimer.snedley@example.com"
+     ],
+     [
+      427,
+      "Snedley",
+      "M",
+      null,
+      "443ArroyoR",
+      "87740",
+      "5755550956",
+      "5755550956",
+      "mortimer.snedley@example.com"
+     ],
+     [
+      430,
+      "SnedleyJr",
+      "M",
+      null,
+      "443ArroyoR",
+      "87740",
+      "5755550957",
+      "5755550956",
+      "mortimer.snedley@example.com"
+     ],
+     [
+      433,
+      "Staback",
+      "M",
+      null,
+      "7WWabansia",
+      "32822",
+      "4075556908",
+      "4075552145",
+      "martina_staback@staback.test"
+     ],
+     [
+      458,
+      "Timenez",
+      "L",
+      null,
+      "47857Coney",
+      "20735",
+      "3015556420",
+      "3015556698",
+      "loreta.timenez@example.com"
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "NB12-C070",
+   "inventory": "NB12-C070",
+   "sql": [
+    "WITH AttemptToMatch",
+    "AS",
+    "(",
+    "    SELECT",
+    "        C.LastName CustomerLastName,",
+    "        C.FirstName CustomerFirstName,",
+    "        C.Company CustomerCompany,",
+    "        C.Address1 CustomerAddress1,",
+    "        C.PostalCode CustomerPostalCode,",
+    "        C.MobilePhone CustomerMobilePhone,",
+    "        C.HomePhone CustomerHomePhone,",
+    "        C.Email CustomerEmail,",
+    "        I.LastName ImportLastName,",
+    "        I.FirstName ImportFirstName,",
+    "        I.Company ImportCompany,",
+    "        I.Address1 ImportAddress1,",
+    "        I.PostalCode ImportPostalCode,",
+    "        I.MobilePhone ImportMobilePhone,",
+    "        I.HomePhone ImportHomePhone,",
+    "        I.Email ImportEmail",
+    "    FROM  staging.NormalizedCustomer C",
+    "    LEFT OUTER JOIN staging.NormalizedImport I ON",
+    "    (",
+    "        (",
+    "            COALESCE(C.LastName, '') = COALESCE(I.LastName, '')",
+    "            AND COALESCE(C.FirstName, '') = COALESCE(I.FirstName, '')",
+    "        )",
+    "        OR COALESCE(C.Company, '') = COALESCE(I.Company, '')",
+    "    )",
+    "    AND",
+    "    (",
+    "        (",
+    "            COALESCE(C.Address1, '') = COALESCE(I.Address1, '')",
+    "            AND COALESCE(C.PostalCode, '') = COALESCE(I.PostalCode, '')",
+    "        )",
+    "        OR COALESCE(C.MobilePhone, '') IN",
+    "            (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, ''))",
+    "        OR COALESCE(C.HomePhone, '') IN",
+    "            (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, ''))",
+    "        OR COALESCE(C.Email, '') = COALESCE(I.Email, '')",
+    "    )",
+    "),",
+    "ScoreMatches",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerCompany,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        CustomerHomePhone,",
+    "        CustomerEmail,",
+    "        'LastName' Attribute,",
+    "        CASE WHEN ImportLastName IS NOT NULL THEN 1 ELSE 0 END Score",
+    "    FROM AttemptToMatch",
+    "    UNION ALL",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerCompany,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        CustomerHomePhone,",
+    "        CustomerEmail,",
+    "        'FirstName' Attribute,",
+    "        CASE WHEN ImportFirstName IS NOT NULL THEN 1 ELSE 0 END Score",
+    "    FROM AttemptToMatch",
+    "    UNION ALL",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerCompany,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        CustomerHomePhone,",
+    "        CustomerEmail,",
+    "        'Company' Attribute,",
+    "        CASE WHEN ImportCompany IS NOT NULL THEN 1 ELSE 0 END Score",
+    "    FROM AttemptToMatch",
+    "    UNION ALL",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerCompany,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        CustomerHomePhone,",
+    "        CustomerEmail,",
+    "        'Address1' Attribute,",
+    "        CASE WHEN ImportAddress1 IS NOT NULL THEN 1 ELSE 0 END Score",
+    "    FROM AttemptToMatch",
+    "    UNION ALL",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerCompany,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        CustomerHomePhone,",
+    "        CustomerEmail,",
+    "        'PostalCode' Attribute,",
+    "        CASE WHEN ImportPostalCode IS NOT NULL THEN 1 ELSE 0 END Score",
+    "    FROM AttemptToMatch",
+    "    UNION ALL",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerCompany,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        CustomerHomePhone,",
+    "        CustomerEmail,",
+    "        'MobilePhone' Attribute,",
+    "        CASE WHEN ImportMobilePhone IS NOT NULL THEN 1 ELSE 0 END Score",
+    "    FROM AttemptToMatch",
+    "    UNION ALL",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerCompany,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        CustomerHomePhone,",
+    "        CustomerEmail,",
+    "        'HomePhone' Attribute,",
+    "        CASE WHEN ImportHomePhone IS NOT NULL THEN 1 ELSE 0 END Score",
+    "    FROM AttemptToMatch",
+    "    UNION ALL",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerCompany,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        CustomerHomePhone,",
+    "        CustomerEmail,",
+    "        'Email' Attribute,",
+    "        CASE WHEN ImportEmail IS NOT NULL THEN 1 ELSE 0 END Score",
+    "    FROM AttemptToMatch",
+    "),",
+    "ScoredCustomers",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerCompany,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        CustomerHomePhone,",
+    "        CustomerEmail,",
+    "        SUM(Score) Score",
+    "    FROM ScoreMatches",
+    "    GROUP BY CustomerLastName, CustomerFirstName, CustomerCompany,",
+    "             CustomerAddress1, CustomerPostalCode, CustomerMobilePhone,",
+    "             CustomerHomePhone, CustomerEmail",
+    ")",
+    "SELECT",
+    "    C.CustomerLastName,",
+    "    C.CustomerFirstName,",
+    "    C.CustomerCompany,",
+    "    C.Score",
+    "FROM ScoredCustomers C",
+    "LEFT OUTER JOIN ScoreMatches S ON",
+    "    C.CustomerLastName = S.CustomerLastName",
+    "    AND C.CustomerFirstName = S.CustomerFirstName",
+    "    AND C.CustomerAddress1 = S.CustomerAddress1",
+    "    AND C.CustomerPostalCode = S.CustomerPostalCode",
+    "    AND C.CustomerMobilePhone = S.CustomerMobilePhone",
+    "WHERE",
+    "    C.Score > 0",
+    "GROUP BY C.CustomerLastName, C.CustomerFirstName, C.CustomerCompany,",
+    "         C.CustomerAddress1, C.CustomerPostalCode, C.CustomerMobilePhone,",
+    "         C.CustomerHomePhone, C.CustomerEmail, C.Score",
+    "ORDER BY C.Score DESC, C.CustomerLastName, C.CustomerFirstName, C.CustomerCompany;"
+   ],
+   "expect": {
+    "columns": [
+     "CustomerLastName",
+     "CustomerFirstName",
+     "CustomerCompany",
+     "Score"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "M",
+      null,
+      36
+     ],
+     [
+      "SnedleyJr",
+      "M",
+      null,
+      36
+     ],
+     [
+      "Snedley",
+      "B",
+      null,
+      28
+     ],
+     [
+      "Snedley",
+      "M",
+      "MortimerSnedleyEstate",
+      15
+     ],
+     [
+      "Snedley",
+      "M",
+      "MortimerSnedleyTrust",
+      15
+     ],
+     [
+      "OConnor",
+      "K",
+      null,
+      14
+     ],
+     [
+      "Brideau",
+      "J",
+      null,
+      7
+     ],
+     [
+      "Chavous",
+      "R",
+      null,
+      7
+     ],
+     [
+      "Degroot",
+      "N",
+      null,
+      7
+     ],
+     [
+      "Galam",
+      "B",
+      null,
+      7
+     ],
+     [
+      "GarciaLopez",
+      "J",
+      null,
+      7
+     ],
+     [
+      "Hamilton",
+      "C",
+      null,
+      7
+     ],
+     [
+      "Husser",
+      "S",
+      null,
+      7
+     ],
+     [
+      "Layous",
+      "M",
+      null,
+      7
+     ],
+     [
+      "Maisto",
+      "R",
+      null,
+      7
+     ],
+     [
+      "Mirafuentes",
+      "B",
+      null,
+      7
+     ],
+     [
+      "Nunlee",
+      "G",
+      null,
+      7
+     ],
+     [
+      "Perin",
+      "L",
+      null,
+      7
+     ],
+     [
+      "Rochin",
+      "X",
+      null,
+      7
+     ],
+     [
+      "Schmierer",
+      "P",
+      null,
+      7
+     ],
+     [
+      "Staback",
+      "M",
+      null,
+      7
+     ],
+     [
+      "Timenez",
+      "L",
+      null,
+      7
+     ],
+     [
+      "Zurcher",
+      "J",
+      null,
+      7
+     ],
+     [
+      "Eroman",
+      "I",
+      null,
+      6
+     ],
+     [
+      "Waycott",
+      "K",
+      null,
+      6
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "NB12-C067-imports",
+   "inventory": "NB12-C067",
+   "sql": [
+    "/*",
+    "   How many import rows (not customer rows) found a perfect match?",
+    "*/",
+    "SELECT",
+    "    COUNT(*) AS \"Matched Pairs\",",
+    "    COUNT(DISTINCT I.ImportId) AS \"Import Rows Matched\",",
+    "    (SELECT COUNT(*) FROM staging.NormalizedImport) AS \"Import Rows Scored\"",
+    "FROM staging.NormalizedCustomer C",
+    "INNER JOIN staging.NormalizedImport I ON",
+    "        COALESCE(C.FirstName, '') = COALESCE(I.FirstName, '')",
+    "    AND COALESCE(C.LastName, '') = COALESCE(I.LastName, '')",
+    "    AND COALESCE(C.Company, '') = COALESCE(I.Company, '')",
+    "    AND COALESCE(C.Address1, '') = COALESCE(I.Address1, '')",
+    "    AND COALESCE(C.PostalCode, '') = COALESCE(I.PostalCode, '')",
+    "    AND (COALESCE(C.MobilePhone, '') IN",
+    "         (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, ''))",
+    "        OR COALESCE(C.HomePhone, '') IN",
+    "         (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, '')))",
+    "    AND COALESCE(C.Email, '') = COALESCE(I.Email, '');"
+   ],
+   "expect": {
+    "columns": [
+     "Matched Pairs",
+     "Import Rows Matched",
+     "Import Rows Scored"
+    ],
+    "rows": [
+     [
+      19,
+      19,
+      27
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-V-pairs",
+   "inventory": "NB12-C070",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.ScoredPairs AS",
+    "SELECT",
+    "    I.ImportId,",
+    "    C.CustomerId,",
+    "    /* One point for each scoring attribute that is present and equal on both sides. */",
+    "    CASE WHEN C.LastName   = I.LastName   THEN 1 ELSE 0 END",
+    "  + CASE WHEN C.FirstName  = I.FirstName  THEN 1 ELSE 0 END",
+    "  + CASE WHEN C.Company    = I.Company    THEN 1 ELSE 0 END",
+    "  + CASE WHEN C.Address1   = I.Address1   THEN 1 ELSE 0 END",
+    "  + CASE WHEN C.PostalCode = I.PostalCode THEN 1 ELSE 0 END",
+    "  + CASE WHEN C.MobilePhone IN (I.MobilePhone, I.HomePhone) THEN 1 ELSE 0 END",
+    "  + CASE WHEN C.HomePhone   IN (I.MobilePhone, I.HomePhone) THEN 1 ELSE 0 END",
+    "  + CASE WHEN C.Email      = I.Email      THEN 1 ELSE 0 END AS Score",
+    "FROM staging.NormalizedCustomer C",
+    "INNER JOIN staging.NormalizedImport I ON",
+    "(",
+    "    (",
+    "        COALESCE(C.LastName, '') = COALESCE(I.LastName, '')",
+    "        AND COALESCE(C.FirstName, '') = COALESCE(I.FirstName, '')",
+    "    )",
+    "    OR COALESCE(C.Company, '') = COALESCE(I.Company, '')",
+    ")",
+    "AND",
+    "(",
+    "    (",
+    "        COALESCE(C.Address1, '') = COALESCE(I.Address1, '')",
+    "        AND COALESCE(C.PostalCode, '') = COALESCE(I.PostalCode, '')",
+    "    )",
+    "    OR COALESCE(C.MobilePhone, '') IN",
+    "        (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, ''))",
+    "    OR COALESCE(C.HomePhone, '') IN",
+    "        (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, ''))",
+    "    OR COALESCE(C.Email, '') = COALESCE(I.Email, '')",
+    ");"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      39
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "NB12-V-known",
+   "inventory": "NB12-C070",
+   "sql": [
+    "/*",
+    "   Known match: import row 8, by ID. Each line is one candidate customer.",
+    "*/",
+    "SELECT ImportId, CustomerId, Score",
+    "FROM staging.ScoredPairs",
+    "WHERE ImportId = 8",
+    "ORDER BY Score DESC, CustomerId;"
+   ],
+   "expect": {
+    "columns": [
+     "ImportId",
+     "CustomerId",
+     "Score"
+    ],
+    "rows": [
+     [
+      8,
+      428,
+      8
+     ],
+     [
+      8,
+      427,
+      7
+     ],
+     [
+      8,
+      429,
+      6
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-V-ambiguous",
+   "inventory": "NB12-C070",
+   "sql": [
+    "/*",
+    "   Ambiguous case: import row 7. Two customers tie at the top score.",
+    "*/",
+    "SELECT ImportId, CustomerId, Score",
+    "FROM staging.ScoredPairs",
+    "WHERE ImportId = 7",
+    "ORDER BY Score DESC, CustomerId;"
+   ],
+   "expect": {
+    "columns": [
+     "ImportId",
+     "CustomerId",
+     "Score"
+    ],
+    "rows": [
+     [
+      7,
+      427,
+      7
+     ],
+     [
+      7,
+      428,
+      7
+     ],
+     [
+      7,
+      426,
+      6
+     ],
+     [
+      7,
+      429,
+      6
+     ],
+     [
+      7,
+      430,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-V-unmatched",
+   "inventory": "NB12-C070",
+   "sql": [
+    "/*",
+    "   Unmatched row: import row 34 (Clive Snedley, New Brunswick). It never",
+    "   reached the scoring step, so it has no candidate at all.",
+    "*/",
+    "SELECT",
+    "    P.incoming_id,",
+    "    P.state,",
+    "    P.zip,",
+    "    (SELECT COUNT(*) FROM staging.NormalizedImport N WHERE N.ImportId = P.incoming_id) AS \"Scored Rows\",",
+    "    (SELECT COUNT(*) FROM staging.ScoredPairs S WHERE S.ImportId = P.incoming_id) AS \"Candidates\"",
+    "FROM dbo.PotentialMatches P",
+    "WHERE P.incoming_id = 34;"
+   ],
+   "expect": {
+    "columns": [
+     "incoming_id",
+     "state",
+     "zip",
+     "Scored Rows",
+     "Candidates"
+    ],
+    "rows": [
+     [
+      34,
+      "NB",
+      "E9E 0B6-6438",
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-V-verdict",
+   "inventory": "NB12-C070",
+   "sql": [
+    "WITH Best AS",
+    "(",
+    "    SELECT",
+    "        ImportId,",
+    "        MAX(Score) AS BestScore,",
+    "        COUNT(*) FILTER (WHERE Score = (SELECT MAX(S2.Score) FROM staging.ScoredPairs S2",
+    "                                        WHERE S2.ImportId = S.ImportId)) AS Tied,",
+    "        COUNT(*) AS Candidates",
+    "    FROM staging.ScoredPairs S",
+    "    GROUP BY ImportId",
+    ")",
+    "SELECT",
+    "    P.incoming_id,",
+    "    CASE",
+    "        WHEN N.ImportId IS NULL THEN 'filtered out before scoring'",
+    "        WHEN B.ImportId IS NULL THEN 'no candidate: new prospect'",
+    "        WHEN B.BestScore >= 7 AND B.Tied = 1 THEN 'match'",
+    "        WHEN B.Tied > 1 THEN 'ambiguous: tie'",
+    "        ELSE 'weak: review'",
+    "    END AS Verdict,",
+    "    B.BestScore,",
+    "    B.Tied,",
+    "    B.Candidates",
+    "FROM dbo.PotentialMatches P",
+    "LEFT JOIN staging.NormalizedImport N ON N.ImportId = P.incoming_id",
+    "LEFT JOIN Best B ON B.ImportId = P.incoming_id",
+    "ORDER BY P.incoming_id;"
+   ],
+   "expect": {
+    "columns": [
+     "incoming_id",
+     "Verdict",
+     "BestScore",
+     "Tied",
+     "Candidates"
+    ],
+    "rows": [
+     [
+      1,
+      "filtered out before scoring",
+      null,
+      null,
+      null
+     ],
+     [
+      2,
+      "filtered out before scoring",
+      null,
+      null,
+      null
+     ],
+     [
+      3,
+      "filtered out before scoring",
+      null,
+      null,
+      null
+     ],
+     [
+      4,
+      "match",
+      7,
+      1,
+      1
+     ],
+     [
+      5,
+      "weak: review",
+      6,
+      1,
+      1
+     ],
+     [
+      6,
+      "match",
+      7,
+      1,
+      3
+     ],
+     [
+      7,
+      "ambiguous: tie",
+      7,
+      2,
+      5
+     ],
+     [
+      8,
+      "match",
+      8,
+      1,
+      3
+     ],
+     [
+      9,
+      "filtered out before scoring",
+      null,
+      null,
+      null
+     ],
+     [
+      10,
+      "match",
+      7,
+      1,
+      3
+     ],
+     [
+      11,
+      "filtered out before scoring",
+      null,
+      null,
+      null
+     ],
+     [
+      12,
+      "match",
+      7,
+      1,
+      1
+     ],
+     [
+      13,
+      "match",
+      7,
+      1,
+      1
+     ],
+     [
+      14,
+      "weak: review",
+      6,
+      1,
+      1
+     ],
+     [
+      15,
+      "weak: review",
+      5,
+      1,
+      1
+     ],
+     [
+      16,
+      "match",
+      7,
+      1,
+      1
+     ],
+     [
+      17,
+      "weak: review",
+      5,
+      1,
+      1
+     ],
+     [
+      18,
+      "weak: review",
+      6,
+      1,
+      1
+     ],
+     [
+      19,
+      "filtered out before scoring",
+      null,
+      null,
+      null
+     ],
+     [
+      20,
+      "match",
+      7,
+      1,
+      1
+     ],
+     [
+      21,
+      "weak: review",
+      6,
+      1,
+      1
+     ],
+     [
+      22,
+      "match",
+      7,
+      1,
+      1
+     ],
+     [
+      23,
+      "match",
+      7,
+      1,
+      1
+     ],
+     [
+      24,
+      "match",
+      7,
+      1,
+      1
+     ],
+     [
+      25,
+      "match",
+      7,
+      1,
+      1
+     ],
+     [
+      26,
+      "match",
+      7,
+      1,
+      1
+     ],
+     [
+      27,
+      "match",
+      7,
+      1,
+      1
+     ],
+     [
+      28,
+      "match",
+      7,
+      1,
+      1
+     ],
+     [
+      29,
+      "weak: review",
+      4,
+      1,
+      1
+     ],
+     [
+      30,
+      "weak: review",
+      6,
+      1,
+      1
+     ],
+     [
+      31,
+      "weak: review",
+      6,
+      1,
+      1
+     ],
+     [
+      32,
+      "weak: review",
+      5,
+      1,
+      3
+     ],
+     [
+      33,
+      "weak: review",
+      6,
+      1,
+      1
+     ],
+     [
+      34,
+      "filtered out before scoring",
+      null,
+      null,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-V-summary",
+   "inventory": "NB12-C070",
+   "sql": [
+    "SELECT",
+    "    Verdict,",
+    "    COUNT(*) AS \"Import Rows\"",
+    "FROM",
+    "(",
+    "    SELECT",
+    "        P.incoming_id,",
+    "        CASE",
+    "            WHEN N.ImportId IS NULL THEN 'filtered out before scoring'",
+    "            WHEN B.BestScore >= 7 AND B.Tied = 1 THEN 'match'",
+    "            WHEN B.Tied > 1 THEN 'ambiguous: tie'",
+    "            ELSE 'weak: review'",
+    "        END AS Verdict",
+    "    FROM dbo.PotentialMatches P",
+    "    LEFT JOIN staging.NormalizedImport N ON N.ImportId = P.incoming_id",
+    "    LEFT JOIN",
+    "    (",
+    "        SELECT",
+    "            ImportId,",
+    "            MAX(Score) AS BestScore,",
+    "            COUNT(*) FILTER (WHERE Score = (SELECT MAX(S2.Score) FROM staging.ScoredPairs S2",
+    "                                            WHERE S2.ImportId = S.ImportId)) AS Tied",
+    "        FROM staging.ScoredPairs S",
+    "        GROUP BY ImportId",
+    "    ) B ON B.ImportId = P.incoming_id",
+    ") V",
+    "GROUP BY Verdict",
+    "ORDER BY Verdict;"
+   ],
+   "expect": {
+    "columns": [
+     "Verdict",
+     "Import Rows"
+    ],
+    "rows": [
+     [
+      "ambiguous: tie",
+      1
+     ],
+     [
+      "filtered out before scoring",
+      7
+     ],
+     [
+      "match",
+      15
+     ],
+     [
+      "weak: review",
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-V-edit",
+   "inventory": "NB12-C070",
+   "sql": [
+    "/*",
+    "   Break a copy, not the source: change the email of import row 8 in a copy.",
+    "*/",
+    "CREATE OR REPLACE TABLE staging.NormalizedImportEdit AS",
+    "SELECT * REPLACE (CASE WHEN ImportId = 8 THEN 'someone.else@example.com' ELSE Email END AS Email)",
+    "FROM staging.NormalizedImport;"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      27
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB12-V-edit-check",
+   "inventory": "NB12-C070",
+   "sql": [
+    "SELECT",
+    "    'original' AS Version,",
+    "    CASE WHEN C.Email = I.Email THEN 1 ELSE 0 END AS \"Email Point\"",
+    "FROM staging.NormalizedCustomer C, staging.NormalizedImport I",
+    "WHERE C.CustomerId = 428 AND I.ImportId = 8",
+    "UNION ALL",
+    "SELECT",
+    "    'edited',",
+    "    CASE WHEN C.Email = I.Email THEN 1 ELSE 0 END",
+    "FROM staging.NormalizedCustomer C, staging.NormalizedImportEdit I",
+    "WHERE C.CustomerId = 428 AND I.ImportId = 8",
+    "ORDER BY Version DESC;"
+   ],
+   "expect": {
+    "columns": [
+     "Version",
+     "Email Point"
+    ],
+    "rows": [
+     [
+      "original",
+      1
+     ],
+     [
+      "edited",
+      0
+     ]
+    ]
+   }
+  }
+ ]
+}

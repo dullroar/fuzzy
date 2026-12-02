@@ -1,0 +1,767 @@
+{
+ "chapter": "13",
+ "notebook": "13-Code-Is-Data-Too.ipynb",
+ "setup": [],
+ "cases": [
+  {
+   "id": "NB13-C002",
+   "inventory": "NB13-C002",
+   "sql": ["DROP TABLE IF EXISTS staging.XMLDemo;"],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C004",
+   "inventory": "NB13-C004",
+   "sql": [
+    "-- DuckDB has no XML type. The XML text goes in a VARCHAR column.",
+    "CREATE TABLE staging.XMLDemo",
+    "(",
+    "    ImportLine VARCHAR NULL",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C006",
+   "inventory": "NB13-C006",
+   "sql": [
+    "INSERT INTO staging.XMLDemo",
+    "VALUES",
+    "(",
+    "    '<Customer>",
+    "         <LastName>Snedley</LastName>",
+    "         <FirstName>Mortimer</FirstName>",
+    "     </Customer>'",
+    ");"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB13-C008",
+   "inventory": "NB13-C008",
+   "sql": ["SELECT * FROM staging.XMLDemo;"],
+   "expect": {
+    "columns": ["ImportLine"],
+    "rows": [["<Customer>\n         <LastName>Snedley</LastName>\n         <FirstName>Mortimer</FirstName>\n     </Customer>"]]
+   }
+  },
+  {
+   "id": "NB13-C011",
+   "inventory": "NB13-C011",
+   "sql": ["DROP TABLE IF EXISTS staging.XMLDemoImported;"],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C013",
+   "inventory": "NB13-C013",
+   "sql": [
+    "-- regexp_extract takes the FIRST match only, like [1] in the XPath of the original.",
+    "CREATE TABLE staging.XMLDemoImported AS",
+    "SELECT",
+    "    regexp_extract(ImportLine, '<LastName>(.*?)</LastName>', 1)   AS LastName,",
+    "    regexp_extract(ImportLine, '<FirstName>(.*?)</FirstName>', 1) AS FirstName",
+    "FROM staging.XMLDemo;"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB13-C016",
+   "inventory": "NB13-C016",
+   "sql": ["SELECT * FROM staging.XMLDemoImported;"],
+   "expect": {"columns": ["LastName", "FirstName"], "rows": [["Snedley", "Mortimer"]]}
+  },
+  {
+   "id": "NB13-C013-first",
+   "inventory": "NB13-C013",
+   "sql": [
+    "-- Two LastName nodes: only the first is returned.",
+    "-- An entity such as &amp; is NOT decoded. Decode it yourself if you need it.",
+    "WITH x AS (",
+    "    SELECT '<Customer><LastName>Snedley &amp; Sons</LastName><LastName>Other</LastName></Customer>' AS ImportLine",
+    ")",
+    "SELECT",
+    "    regexp_extract(ImportLine, '<LastName>(.*?)</LastName>', 1) AS FirstOnly,",
+    "    replace(regexp_extract(ImportLine, '<LastName>(.*?)</LastName>', 1), '&amp;', '&') AS Decoded,",
+    "    len(regexp_extract_all(ImportLine, '<LastName>(.*?)</LastName>', 1)) AS NodeCount",
+    "FROM x;"
+   ],
+   "expect": {"columns": ["FirstOnly", "Decoded", "NodeCount"], "rows": [["Snedley &amp; Sons", "Snedley & Sons", 2]]}
+  },
+  {
+   "id": "NB13-C013-missing",
+   "inventory": "NB13-C013",
+   "sql": [
+    "-- No MiddleName node: the extract gives the empty text, not NULL.",
+    "-- Use NULLIF to turn the empty text into NULL.",
+    "SELECT",
+    "    regexp_extract(ImportLine, '<MiddleName>(.*?)</MiddleName>', 1)            AS Raw,",
+    "    nullif(regexp_extract(ImportLine, '<MiddleName>(.*?)</MiddleName>', 1), '') AS AsNull",
+    "FROM staging.XMLDemo;"
+   ],
+   "expect": {"columns": ["Raw", "AsNull"], "rows": [["", null]]}
+  },
+  {
+   "id": "NB13-C020",
+   "inventory": "NB13-C020",
+   "sql": ["DROP TABLE IF EXISTS staging.JSONDemo;"],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C022",
+   "inventory": "NB13-C022",
+   "sql": [
+    "CREATE TABLE staging.JSONDemo",
+    "(",
+    "    ImportLine VARCHAR",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C024",
+   "inventory": "NB13-C024",
+   "sql": [
+    "INSERT INTO staging.JSONDemo",
+    "VALUES",
+    "(",
+    "    '{",
+    "          \"customer\":",
+    "          {",
+    "            \"lastName\": \"Snedley\",",
+    "            \"firstName\": \"Clive\"",
+    "          }",
+    "      }'",
+    ");"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB13-C026",
+   "inventory": "NB13-C026",
+   "sql": [
+    "SELECT length(ImportLine) AS Characters, json_valid(ImportLine) AS IsJson",
+    "FROM staging.JSONDemo;"
+   ],
+   "expect": {"columns": ["Characters", "IsJson"], "rows": [[123, true]]}
+  },
+  {
+   "id": "NB13-C028",
+   "inventory": "NB13-C028",
+   "sql": ["DROP TABLE IF EXISTS staging.JSONDemoImported;"],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C031",
+   "inventory": "NB13-C031",
+   "sql": [
+    "CREATE TABLE staging.JSONDemoImported AS",
+    "SELECT",
+    "    json_extract_string(ImportLine, '$.customer.lastName')  AS LastName,",
+    "    json_extract_string(ImportLine, '$.customer.firstName') AS FirstName",
+    "FROM staging.JSONDemo;"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB13-C034",
+   "inventory": "NB13-C034",
+   "sql": ["SELECT * FROM staging.JSONDemoImported;"],
+   "expect": {"columns": ["LastName", "FirstName"], "rows": [["Snedley", "Clive"]]}
+  },
+  {
+   "id": "NB13-C031-missing",
+   "inventory": "NB13-C031",
+   "sql": [
+    "-- A path that does not exist gives NULL. Text that is not JSON gives an error.",
+    "SELECT",
+    "    json_extract_string(ImportLine, '$.customer.middleName') AS MiddleName,",
+    "    json_valid('{\"customer\": ') AS BrokenIsJson",
+    "FROM staging.JSONDemo;"
+   ],
+   "expect": {"columns": ["MiddleName", "BrokenIsJson"], "rows": [[null, false]]}
+  },
+  {
+   "id": "NB13-C031-error",
+   "inventory": "NB13-C031",
+   "sql": ["SELECT json_extract_string('{\"customer\": ', '$.customer.lastName') AS LastName;"],
+   "expect": {"error": "json"}
+  },
+  {
+   "id": "NB13-C037-B3",
+   "inventory": "NB13-C037-B3",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.ParseExample",
+    "(",
+    "    HTMLText VARCHAR NULL",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C037-B4",
+   "inventory": "NB13-C037-B4",
+   "sql": [
+    "INSERT INTO staging.ParseExample VALUES('This is a test",
+    "<b>Test</b>",
+    "How is it going",
+    "<b>Get this Text Also</b>');"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB13-C037-B6",
+   "inventory": "NB13-C037-B6",
+   "sql": [
+    "-- Every <b>...</b> element, still with its tags, in one list in one row.",
+    "SELECT regexp_extract_all(HTMLText, '<b>.*?</b>') AS BoldElements",
+    "FROM staging.ParseExample;"
+   ],
+   "expect": {"columns": ["BoldElements"], "rows": [[["<b>Test</b>", "<b>Get this Text Also</b>"]]]}
+  },
+  {
+   "id": "NB13-C037-B7",
+   "inventory": "NB13-C037-B7",
+   "sql": [
+    "-- Group 1 keeps only the text. unnest gives one row for each element.",
+    "SELECT unnest(regexp_extract_all(HTMLText, '<b>(.*?)</b>', 1)) AS BoldText",
+    "FROM staging.ParseExample;"
+   ],
+   "expect": {"columns": ["BoldText"], "rows": [["Test"], ["Get this Text Also"]]}
+  },
+  {
+   "id": "NB13-C037-B7-case",
+   "inventory": "NB13-C037-B7",
+   "sql": [
+    "-- XML names are case sensitive. So is this pattern, unless you ask: (?i).",
+    "WITH h AS (SELECT '<b>One</b> <B>Two</B>' AS HTMLText)",
+    "SELECT",
+    "    len(regexp_extract_all(HTMLText, '<b>(.*?)</b>', 1))      AS Exact,",
+    "    len(regexp_extract_all(HTMLText, '(?i)<b>(.*?)</b>', 1)) AS IgnoreCase",
+    "FROM h;"
+   ],
+   "expect": {"columns": ["Exact", "IgnoreCase"], "rows": [[1, 2]]}
+  },
+  {
+   "id": "NB13-C037-B9",
+   "inventory": "NB13-C037-B9",
+   "sql": [
+    "-- No XML parser, so &nbsp; does not stop the query. The reader's two choices still work.",
+    "WITH h AS (SELECT '<b>Mr.&nbsp;Snedley</b>' AS HTMLText)",
+    "SELECT",
+    "    regexp_extract(HTMLText, '<b>(.*?)</b>', 1)                                    AS AsIs,",
+    "    regexp_extract(replace(HTMLText, '&nbsp;', ' '), '<b>(.*?)</b>', 1)             AS SpaceReplaced,",
+    "    regexp_extract(replace(HTMLText, '&nbsp;', '&amp;nbsp;'), '<b>(.*?)</b>', 1)    AS EntityKept",
+    "FROM h;"
+   ],
+   "expect": {"columns": ["AsIs", "SpaceReplaced", "EntityKept"], "rows": [["Mr.&nbsp;Snedley", "Mr. Snedley", "Mr.&amp;nbsp;Snedley"]]}
+  },
+  {
+   "id": "NB13-C039",
+   "inventory": "NB13-C039",
+   "sql": [
+    "SELECT",
+    "    'INSERT INTO staging.CodeGeneratingDemo ' ||",
+    "    '(LastName, FirstName, Company) VALUES(''' ||",
+    "    coalesce(last_name, '') || ''', ''' ||",
+    "    coalesce(first_name, '') || ''', ''' ||",
+    "    coalesce(company_name, '') || ''')' AS SQL",
+    "FROM crm.Customer",
+    "ORDER BY last_name, first_name, company_name",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": ["SQL"],
+    "rows": [
+     ["INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('Abdallah', 'Johnetta', '')"],
+     ["INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('Acey', 'Geoffrey', '')"],
+     ["INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('Acuff', 'Weldon', '')"],
+     ["INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('Adkin', 'Barbra', '')"],
+     ["INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('Agramonte', 'Fausto', '')"],
+     ["INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('Ahle', 'Delmy', '')"],
+     ["INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('Albares', 'Cammy', '')"],
+     ["INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('Amigon', 'Minna', '')"],
+     ["INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('Amyot', 'Jutta', '')"],
+     ["INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('Andreason', 'Tasia', '')"]
+    ]
+   }
+  },
+  {
+   "id": "NB13-C039-bug",
+   "inventory": "NB13-C039",
+   "sql": [
+    "-- The bug: a name with a single quote breaks the generated text.",
+    "-- A statement with a balanced set of quotes has an even count of them.",
+    "WITH g AS (",
+    "    SELECT",
+    "        last_name,",
+    "        'VALUES(''' || last_name || ''')'                         AS Unescaped,",
+    "        'VALUES(''' || replace(last_name, '''', '''''') || ''')'  AS Escaped",
+    "    FROM crm.Customer",
+    "    WHERE last_name LIKE '%''%'",
+    ")",
+    "SELECT",
+    "    last_name,",
+    "    Unescaped,",
+    "    Escaped,",
+    "    (length(Unescaped) - length(replace(Unescaped, '''', ''))) % 2 = 0 AS UnescapedBalanced,",
+    "    (length(Escaped)   - length(replace(Escaped, '''', '')))   % 2 = 0 AS EscapedBalanced",
+    "FROM g;"
+   ],
+   "expect": {
+    "columns": ["last_name", "Unescaped", "Escaped", "UnescapedBalanced", "EscapedBalanced"],
+    "rows": [["O'Connor", "VALUES('O'Connor')", "VALUES('O''Connor')", false, true]]
+   }
+  },
+  {
+   "id": "NB13-C039-table",
+   "inventory": "NB13-C039",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.CodeGeneratingDemo",
+    "(",
+    "    LastName  VARCHAR,",
+    "    FirstName VARCHAR,",
+    "    Company   VARCHAR",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C039-fixed",
+   "inventory": "NB13-C039",
+   "sql": [
+    "-- The fix: double each single quote. Generate the statements for every customer",
+    "-- whose last name starts with O, so the O'Connor row is included.",
+    "SELECT",
+    "    'INSERT INTO staging.CodeGeneratingDemo ' ||",
+    "    '(LastName, FirstName, Company) VALUES(''' ||",
+    "    replace(coalesce(last_name, ''), '''', '''''') || ''', ''' ||",
+    "    replace(coalesce(first_name, ''), '''', '''''') || ''', ''' ||",
+    "    replace(coalesce(company_name, ''), '''', '''''') || ''')' AS SQL",
+    "FROM crm.Customer",
+    "WHERE last_name = 'O''Connor'",
+    "ORDER BY last_name, first_name, company_name;"
+   ],
+   "expect": {
+    "columns": ["SQL"],
+    "rows": [["INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('O''Connor', 'Kaitlyn', '')"]]
+   }
+  },
+  {
+   "id": "NB13-C042",
+   "inventory": "NB13-C042",
+   "sql": ["DROP TABLE IF EXISTS impact.CodeArtifacts;"],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C044",
+   "inventory": "NB13-C044",
+   "sql": ["CREATE SCHEMA IF NOT EXISTS impact;"],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C046",
+   "inventory": "NB13-C046",
+   "sql": [
+    "CREATE TABLE impact.CodeArtifacts",
+    "(",
+    "    FileName     VARCHAR NULL,   -- VARCHAR has no length limit in DuckDB",
+    "    FilePath     VARCHAR NULL,",
+    "    FileContents VARCHAR NULL",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C049",
+   "inventory": "NB13-C049",
+   "sql": [
+    "INSERT INTO impact.CodeArtifacts VALUES",
+    "('SalesDataLayer.cs', '/Apps/Sales/DataLayer.Gateway.cs', 'SELECT * FROM crm.Customer'),",
+    "('SalesLogicLayer.cs', '/Apps/Sales/LogicLayer.Controller.cs', 'Nothing to see here, folks!'),",
+    "('SalesPresentationLayer.cs', '/Apps/Sales/PresentationLayer.ViewModel.cs', 'Nothing to see here, folks!'),",
+    "('SalesReport.rdl', '/Reports/Sales/SalesReport.rdl', 'SELECT * FROM Customer'),",
+    "('CustomerIntegration,dtsx', '/Integrations/SSIS/CustomerIntegration.dtsx', 'SELECT * FROM crm.[Customer]; SELECT * FROM [crm].[NormalizedCustomer]'),",
+    "('InventoryIntegration,dtsx', '/Integrations/SSIS/InventoryIntegration.dtsx', 'SELECT * FROM [prod].[Inventory]'),",
+    "('MarketingIntegration,dtsx', '/Integrations/SSIS/MarketingIntegration.dtsx', 'SELECT * FROM crm.Customer; SELECT * FROM crm.NormalizedCustomer'),",
+    "('InventoryDataLayer.cs', '/Apps/Inventory/DataLayer.Gateway.cs', 'Nothing to see here, folks!'),",
+    "('InventoryLogicLayer.cs', '/Apps/Inventory/LogicLayer.Controller.cs', 'Nothing to see here, folks!'),",
+    "('InventoryPresentationLayer.cs', '/Apps/Inventory/PresentationLayer.ViewModel.cs', 'Nothing to see here, folks!'),",
+    "('InventoryReport.rdl', '/Reports/Inventory/InventoryReport.rdl', 'Nothing to see here, folks!'),",
+    "('MarketingDataLayer.cs', '/Apps/Marketing/DataLayer.Gateway.cs', 'SELECT * FROM crm.Customer'),",
+    "('MarketingLogicLayer.cs', '/Apps/Marketing/LogicLayerController.cs', 'Nothing to see here, folks!'),",
+    "('MarketingPresentationLayer.cs', '/Apps/Marketing/PresentationLayer.ViewModel.cs', 'Nothing to see here, folks!'),",
+    "('web.config', '/Apps/Marketing/web.config', 'SELECT * FROM Customer -- It''s always Marketing!'),",
+    "('MarketingReport.rdl', '/Reports/Marketing/MarketingReport.rdl', 'SELECT * FROM Customer; SELECT * FROM ref.PostalAbbreviations; SELECT * FROM crm.CustomerCountByState'),",
+    "('crm.NormalizedCustomer.View.sql', '/DDL/CRMDatabase/crm.NormalizedCustomer.View.sql', 'SELECT * FROM crm.Customer');"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[17]]}
+  },
+  {
+   "id": "NB13-C050",
+   "inventory": "NB13-C050",
+   "sql": [
+    "SELECT",
+    "    FileName,",
+    "    FilePath,",
+    "    left(FileContents, 50) AS FileContents",
+    "FROM impact.CodeArtifacts",
+    "ORDER BY FilePath, FileName;"
+   ],
+   "expect": {
+    "columns": ["FileName", "FilePath", "FileContents"],
+    "rows": [
+     ["InventoryDataLayer.cs","/Apps/Inventory/DataLayer.Gateway.cs", "Nothing to see here, folks!"],
+     ["InventoryLogicLayer.cs", "/Apps/Inventory/LogicLayer.Controller.cs", "Nothing to see here, folks!"],
+     ["InventoryPresentationLayer.cs", "/Apps/Inventory/PresentationLayer.ViewModel.cs", "Nothing to see here, folks!"],
+     ["MarketingDataLayer.cs", "/Apps/Marketing/DataLayer.Gateway.cs", "SELECT * FROM crm.Customer"],
+     ["MarketingLogicLayer.cs", "/Apps/Marketing/LogicLayerController.cs", "Nothing to see here, folks!"],
+     ["MarketingPresentationLayer.cs", "/Apps/Marketing/PresentationLayer.ViewModel.cs", "Nothing to see here, folks!"],
+     ["web.config", "/Apps/Marketing/web.config", "SELECT * FROM Customer -- It's always Marketing!"],
+     ["SalesDataLayer.cs", "/Apps/Sales/DataLayer.Gateway.cs", "SELECT * FROM crm.Customer"],
+     ["SalesLogicLayer.cs", "/Apps/Sales/LogicLayer.Controller.cs", "Nothing to see here, folks!"],
+     ["SalesPresentationLayer.cs", "/Apps/Sales/PresentationLayer.ViewModel.cs", "Nothing to see here, folks!"],
+     ["crm.NormalizedCustomer.View.sql", "/DDL/CRMDatabase/crm.NormalizedCustomer.View.sql", "SELECT * FROM crm.Customer"],
+     ["CustomerIntegration,dtsx", "/Integrations/SSIS/CustomerIntegration.dtsx", "SELECT * FROM crm.[Customer]; SELECT * FROM [crm]."],
+     ["InventoryIntegration,dtsx", "/Integrations/SSIS/InventoryIntegration.dtsx", "SELECT * FROM [prod].[Inventory]"],
+     ["MarketingIntegration,dtsx", "/Integrations/SSIS/MarketingIntegration.dtsx", "SELECT * FROM crm.Customer; SELECT * FROM crm.Norm"],
+     ["InventoryReport.rdl", "/Reports/Inventory/InventoryReport.rdl", "Nothing to see here, folks!"],
+     ["MarketingReport.rdl", "/Reports/Marketing/MarketingReport.rdl", "SELECT * FROM Customer; SELECT * FROM ref.PostalAb"],
+     ["SalesReport.rdl", "/Reports/Sales/SalesReport.rdl", "SELECT * FROM Customer"]
+    ]
+   }
+  },
+  {
+   "id": "NB13-C053",
+   "inventory": "NB13-C053",
+   "sql": [
+    "WITH StripLeadingSlash",
+    "AS",
+    "(",
+    "    SELECT DISTINCT",
+    "        right(FilePath, length(FilePath) - 1) AS Remainder",
+    "    FROM impact.CodeArtifacts",
+    "),",
+    "RemoveProjectType",
+    "AS",
+    "(",
+    "    SELECT",
+    "        right(Remainder, length(Remainder) - strpos(Remainder, '/')) AS Remainder",
+    "    FROM StripLeadingSlash",
+    "),",
+    "GrabProjectName",
+    "AS",
+    "(",
+    "    SELECT",
+    "        left(Remainder, strpos(Remainder, '/') - 1) AS Project",
+    "    FROM RemoveProjectType",
+    ")",
+    "SELECT DISTINCT",
+    "    Project",
+    "FROM GrabProjectName",
+    "ORDER BY Project;"
+   ],
+   "expect": {"columns": ["Project"], "rows": [["CRMDatabase"], ["Inventory"], ["Marketing"], ["SSIS"], ["Sales"]]}
+  },
+  {
+   "id": "NB13-C056",
+   "inventory": "NB13-C056",
+   "sql": [
+    "WITH GrabFileType",
+    "AS",
+    "(",
+    "    SELECT",
+    "        right(FilePath, strpos(reverse(FilePath), '.')) AS FileExtension",
+    "    FROM impact.CodeArtifacts",
+    ")",
+    "SELECT",
+    "    FileExtension,",
+    "    count(*) AS Total",
+    "FROM GrabFileType",
+    "GROUP BY FileExtension",
+    "ORDER BY 2 DESC, 1;"
+   ],
+   "expect": {
+    "columns": ["FileExtension", "Total"],
+    "rows": [[".cs", 9], [".dtsx", 3], [".rdl", 3], [".config", 1], [".sql", 1]]
+   }
+  },
+  {
+   "id": "NB13-C059",
+   "inventory": "NB13-C059",
+   "sql": [
+    "SELECT * FROM impact.CodeArtifacts",
+    "WHERE",
+    "    right(FileName, length('.config')) = '.config';"
+   ],
+   "expect": {
+    "columns": ["FileName", "FilePath", "FileContents"],
+    "rows": [["web.config", "/Apps/Marketing/web.config", "SELECT * FROM Customer -- It's always Marketing!"]]
+   }
+  },
+  {
+   "id": "NB13-C059-comma",
+   "inventory": "NB13-C059",
+   "sql": [
+    "-- The sample file names of the three SSIS packages have a comma where the dot should be.",
+    "-- A test on FileName misses them. A test on FilePath finds them.",
+    "SELECT",
+    "    count(*) FILTER (WHERE right(FileName, length('.dtsx')) = '.dtsx') AS ByFileName,",
+    "    count(*) FILTER (WHERE right(FilePath, length('.dtsx')) = '.dtsx') AS ByFilePath",
+    "FROM impact.CodeArtifacts;"
+   ],
+   "expect": {"columns": ["ByFileName", "ByFilePath"], "rows": [[0, 3]]}
+  },
+  {
+   "id": "NB13-C062",
+   "inventory": "NB13-C062",
+   "sql": [
+    "-- The catalog of this database. DuckDB has information_schema in place of sys.objects.",
+    "-- The staging and course schemas are left out. So is impact: it holds the artifacts, not the legacy system.",
+    "SELECT",
+    "    table_schema AS \"Schema\",",
+    "    table_name   AS ObjectName,",
+    "    table_type   AS ObjectType",
+    "FROM information_schema.tables",
+    "WHERE",
+    "    table_schema NOT IN ('staging', 'course', 'impact')",
+    "    AND table_type IN ('BASE TABLE', 'VIEW')",
+    "ORDER BY 1, 2;"
+   ],
+   "expect": {
+    "columns": ["Schema", "ObjectName", "ObjectType"],
+    "rows": [
+     ["crm", "Customer", "BASE TABLE"],
+     ["crm", "CustomerCountByState", "VIEW"],
+     ["crm", "NormalizedCustomer", "VIEW"],
+     ["dbo", "PotentialMatches", "BASE TABLE"],
+     ["ref", "PostalAbbreviations", "BASE TABLE"]
+    ]
+   }
+  },
+  {
+   "id": "NB13-C065",
+   "inventory": "NB13-C065",
+   "sql": ["DROP TABLE IF EXISTS impact.CodeArtifactHits;"],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C066",
+   "inventory": "NB13-C066",
+   "sql": [
+    "CREATE TABLE impact.CodeArtifactHits",
+    "(",
+    "    SearchTerm VARCHAR NOT NULL,",
+    "    FileName   VARCHAR NULL,",
+    "    FilePath   VARCHAR NULL",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C068",
+   "inventory": "NB13-C068",
+   "sql": [
+    "WITH SqlObjectInfo",
+    "AS",
+    "(",
+    "    SELECT",
+    "        table_schema AS \"Schema\",",
+    "        table_name   AS ObjectName,",
+    "        table_type   AS ObjectType",
+    "    FROM information_schema.tables",
+    "    WHERE",
+    "        table_schema NOT IN ('staging', 'course', 'impact')",
+    "        AND table_type IN ('BASE TABLE', 'VIEW')",
+    ")",
+    "SELECT",
+    "    'INSERT INTO impact.CodeArtifactHits ' ||",
+    "    'SELECT ''' || ObjectName || ''' AS SearchTerm, ' ||",
+    "    'FileName, FilePath FROM impact.CodeArtifacts ' ||",
+    "    'WHERE ' ||",
+    "    'FileContents LIKE ''%' ||",
+    "    replace(ObjectName, '_', '\\_') ||",
+    "    '%'' ESCAPE ''\\''' AS SQL",
+    "FROM SqlObjectInfo",
+    "ORDER BY ObjectName;"
+   ],
+   "expect": {
+    "columns": ["SQL"],
+    "rows": [
+     ["INSERT INTO impact.CodeArtifactHits SELECT 'Customer' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%Customer%' ESCAPE '\\'"],
+     ["INSERT INTO impact.CodeArtifactHits SELECT 'CustomerCountByState' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%CustomerCountByState%' ESCAPE '\\'"],
+     ["INSERT INTO impact.CodeArtifactHits SELECT 'NormalizedCustomer' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%NormalizedCustomer%' ESCAPE '\\'"],
+     ["INSERT INTO impact.CodeArtifactHits SELECT 'PostalAbbreviations' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%PostalAbbreviations%' ESCAPE '\\'"],
+     ["INSERT INTO impact.CodeArtifactHits SELECT 'PotentialMatches' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%PotentialMatches%' ESCAPE '\\'"]
+    ]
+   }
+  },
+  {
+   "id": "NB13-C068-escape",
+   "inventory": "NB13-C068",
+   "sql": [
+    "-- Why the generator escapes the underscore: in LIKE, _ matches any one character.",
+    "SELECT",
+    "    'SELECT * FROM OrderXItems' LIKE '%Order_Items%'                AS WildcardHit,",
+    "    'SELECT * FROM OrderXItems' LIKE '%Order\\_Items%' ESCAPE '\\'  AS EscapedHit,",
+    "    'SELECT * FROM Order_Items' LIKE '%Order\\_Items%' ESCAPE '\\'  AS RealHit,",
+    "    replace('Order_Items', '_', '\\_')                              AS GeneratedPattern;"
+   ],
+   "expect": {
+    "columns": ["WildcardHit", "EscapedHit", "RealHit", "GeneratedPattern"],
+    "rows": [[true, false, true, "Order\\_Items"]]
+   }
+  },
+  {
+   "id": "NB13-C071",
+   "inventory": "NB13-C071",
+   "sql": [
+    "-- The generated statements, pasted and run. The notebook also runs the generated text itself.",
+    "INSERT INTO impact.CodeArtifactHits SELECT 'Customer' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%Customer%' ESCAPE '\\';",
+    "INSERT INTO impact.CodeArtifactHits SELECT 'CustomerCountByState' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%CustomerCountByState%' ESCAPE '\\';",
+    "INSERT INTO impact.CodeArtifactHits SELECT 'NormalizedCustomer' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%NormalizedCustomer%' ESCAPE '\\';",
+    "INSERT INTO impact.CodeArtifactHits SELECT 'PostalAbbreviations' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%PostalAbbreviations%' ESCAPE '\\';",
+    "INSERT INTO impact.CodeArtifactHits SELECT 'PotentialMatches' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%PotentialMatches%' ESCAPE '\\';"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[0]]}
+  },
+  {
+   "id": "NB13-C073",
+   "inventory": "NB13-C073",
+   "sql": ["SELECT * FROM impact.CodeArtifactHits ORDER BY SearchTerm, FilePath;"],
+   "expect": {
+    "columns": ["SearchTerm", "FileName", "FilePath"],
+    "rows": [
+     ["Customer", "MarketingDataLayer.cs", "/Apps/Marketing/DataLayer.Gateway.cs"],
+     ["Customer", "web.config", "/Apps/Marketing/web.config"],
+     ["Customer", "SalesDataLayer.cs", "/Apps/Sales/DataLayer.Gateway.cs"],
+     ["Customer", "crm.NormalizedCustomer.View.sql", "/DDL/CRMDatabase/crm.NormalizedCustomer.View.sql"],
+     ["Customer", "CustomerIntegration,dtsx", "/Integrations/SSIS/CustomerIntegration.dtsx"],
+     ["Customer", "MarketingIntegration,dtsx", "/Integrations/SSIS/MarketingIntegration.dtsx"],
+     ["Customer", "MarketingReport.rdl", "/Reports/Marketing/MarketingReport.rdl"],
+     ["Customer", "SalesReport.rdl", "/Reports/Sales/SalesReport.rdl"],
+     ["CustomerCountByState", "MarketingReport.rdl", "/Reports/Marketing/MarketingReport.rdl"],
+     ["NormalizedCustomer", "CustomerIntegration,dtsx", "/Integrations/SSIS/CustomerIntegration.dtsx"],
+     ["NormalizedCustomer", "MarketingIntegration,dtsx", "/Integrations/SSIS/MarketingIntegration.dtsx"],
+     ["PostalAbbreviations", "MarketingReport.rdl", "/Reports/Marketing/MarketingReport.rdl"]
+    ]
+   }
+  },
+  {
+   "id": "NB13-C076",
+   "inventory": "NB13-C076",
+   "sql": [
+    "SELECT",
+    "    SearchTerm,",
+    "    count(*) AS Hits",
+    "FROM impact.CodeArtifactHits",
+    "GROUP BY SearchTerm",
+    "ORDER BY 2 DESC, 1;"
+   ],
+   "expect": {
+    "columns": ["SearchTerm", "Hits"],
+    "rows": [["Customer", 8], ["NormalizedCustomer", 2], ["CustomerCountByState", 1], ["PostalAbbreviations", 1]]
+   }
+  },
+  {
+   "id": "NB13-C076-zero",
+   "inventory": "NB13-C076",
+   "sql": [
+    "-- PotentialMatches has no hit, so the query above leaves it out.",
+    "-- Start from the object list and use a LEFT JOIN to keep the unused objects, with 0.",
+    "SELECT",
+    "    o.table_name AS SearchTerm,",
+    "    count(h.SearchTerm) AS Hits",
+    "FROM information_schema.tables o",
+    "LEFT JOIN impact.CodeArtifactHits h ON h.SearchTerm = o.table_name",
+    "WHERE",
+    "    o.table_schema NOT IN ('staging', 'course', 'impact')",
+    "    AND o.table_type IN ('BASE TABLE', 'VIEW')",
+    "GROUP BY o.table_name",
+    "ORDER BY 2 DESC, 1;"
+   ],
+   "expect": {
+    "columns": ["SearchTerm", "Hits"],
+    "rows": [["Customer", 8], ["NormalizedCustomer", 2], ["CustomerCountByState", 1], ["PostalAbbreviations", 1], ["PotentialMatches", 0]]
+   }
+  },
+  {
+   "id": "NB13-C079",
+   "inventory": "NB13-C079",
+   "sql": [
+    "WITH StripLeadingSlash",
+    "AS",
+    "(",
+    "    SELECT DISTINCT",
+    "        FilePath,",
+    "        right(FilePath, length(FilePath) - 1) AS Remainder",
+    "    FROM impact.CodeArtifacts",
+    "),",
+    "RemoveProjectType",
+    "AS",
+    "(",
+    "    SELECT",
+    "        FilePath,",
+    "        right(Remainder, length(Remainder) - strpos(Remainder, '/')) AS Remainder",
+    "    FROM StripLeadingSlash",
+    "),",
+    "GrabProjectName",
+    "AS",
+    "(",
+    "    SELECT",
+    "        FilePath,",
+    "        left(Remainder, strpos(Remainder, '/') - 1) AS Project",
+    "    FROM RemoveProjectType",
+    ")",
+    "SELECT",
+    "    G.Project,",
+    "    count(*) AS Total",
+    "FROM impact.CodeArtifactHits C",
+    "INNER JOIN GrabProjectName G ON",
+    "    C.FilePath = G.FilePath",
+    "GROUP BY Project",
+    "ORDER BY 2 DESC, 1;"
+   ],
+   "expect": {
+    "columns": ["Project", "Total"],
+    "rows": [["Marketing", 5], ["SSIS", 4], ["Sales", 2], ["CRMDatabase", 1]]
+   }
+  },
+  {
+   "id": "NB13-C079-artifacts",
+   "inventory": "NB13-C079",
+   "sql": [
+    "-- The query above counts hits. One artifact with two search terms counts twice.",
+    "-- Count distinct artifacts to answer 'how many artifacts are affected?'.",
+    "SELECT",
+    "    split_part(FilePath, '/', 3) AS Project,",
+    "    count(*)                      AS Hits,",
+    "    count(DISTINCT FilePath)      AS Artifacts",
+    "FROM impact.CodeArtifactHits",
+    "GROUP BY 1",
+    "ORDER BY 3 DESC, 1;"
+   ],
+   "expect": {
+    "columns": ["Project", "Hits", "Artifacts"],
+    "rows": [["Marketing", 5, 3], ["SSIS", 4, 2], ["Sales", 2, 2], ["CRMDatabase", 1, 1]]
+   }
+  },
+  {
+   "id": "NB13-C082",
+   "inventory": "NB13-C082",
+   "sql": ["DROP TABLE IF EXISTS impact.CodeArtifacts;"],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C083",
+   "inventory": "NB13-C083",
+   "sql": ["DROP TABLE IF EXISTS impact.CodeArtifactHits;"],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB13-C084",
+   "inventory": "NB13-C084",
+   "sql": ["DROP SCHEMA impact;"],
+   "expect": {"row_count": 0}
+  }
+ ]
+}

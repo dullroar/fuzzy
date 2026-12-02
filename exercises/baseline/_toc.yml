@@ -1,0 +1,28 @@
+format: jb-book
+root: index
+parts:
+  - caption: "Pre-ramble"
+    chapters:
+    - file: 00-Preface
+  - caption: "Review"
+    chapters:
+    - file: 01-A-SELECT-Review
+    - file: 02-Function-Junction
+  - caption: "Various Data Problems"
+    chapters:
+    - file: 03-Names-Names-Names
+    - file: 04-Location-Location-Location
+    - file: 07-Dates-Dates-Dates
+    - file: 05-Email
+    - file: 06-Phone-Numbers
+    - file: 08-Bad-Characters
+    - file: 09-Orthogonal-Data
+  - caption: "Bringing It Together"
+    chapters:
+    - file: 10-The-Big-Score
+    - file: 11-Data-Quality-Or-GIGO
+    - file: 12-Tying-It-All-Together
+    - file: 13-Code-Is-Data-Too
+  - caption: "Appendixes"
+    chapters:
+    - file: 14-Data-Model

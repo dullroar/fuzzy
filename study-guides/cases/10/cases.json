@@ -1,0 +1,721 @@
+{
+ "chapter": "10",
+ "setup": [
+  "CREATE MACRO digits(x) AS replace(translate(x, '-()', '   '), ' ', '')",
+  "CREATE TABLE weights(Attribute VARCHAR, Weight INTEGER)",
+  "INSERT INTO weights VALUES ('LastName', 1), ('FirstName', 1), ('Address1', 1), ('PostalCode', 1), ('MobilePhone', 1)",
+  "CREATE TABLE Incoming AS SELECT * FROM dbo.PotentialMatches",
+  "CREATE VIEW PairHits AS\nSELECT C.id AS customer_id, I.incoming_id AS incoming_id, H.Attribute\nFROM crm.Customer C CROSS JOIN Incoming I\nCROSS JOIN LATERAL (VALUES\n    ('LastName',    COALESCE(C.last_name = I.last_name, false)),\n    ('FirstName',   COALESCE(LEFT(C.first_name, 1) = LEFT(I.first_name, 1), false)),\n    ('Address1',    COALESCE(LEFT(C.address, 10) = LEFT(I.address, 10), false)),\n    ('PostalCode',  COALESCE(LEFT(C.zip, 5) = LEFT(I.zip, 5), false)),\n    ('MobilePhone', COALESCE(digits(C.phone1) = digits(I.phone1), false))\n) AS H(Attribute, Hit)\nWHERE H.Hit",
+  "CREATE VIEW PairScore AS\nSELECT H.customer_id, H.incoming_id, SUM(W.Weight) AS Score,\n       STRING_AGG(H.Attribute, ', ' ORDER BY H.Attribute) AS Reasons\nFROM PairHits H INNER JOIN weights W ON W.Attribute = H.Attribute\nGROUP BY H.customer_id, H.incoming_id",
+  "CREATE TABLE Judged AS\nSELECT customer_id, unnest(incoming_ids) AS incoming_id, 'wrong' AS verdict\nFROM (VALUES (426, [7, 8, 9]), (427, [6, 10, 32, 33]), (428, [6, 10, 32, 33]),\n             (429, [6, 10, 32, 33]), (430, [7, 8, 9])) AS V(customer_id, incoming_ids)",
+  "INSERT INTO Judged VALUES (1, 1, 'right'), (2, 2, 'right'), (3, 3, 'right')",
+  "CREATE VIEW TruePairs AS\nSELECT customer_id, incoming_id\nFROM (SELECT customer_id, incoming_id FROM PairHits\n      GROUP BY customer_id, incoming_id HAVING COUNT(*) >= 3) AS H\nWHERE NOT EXISTS (SELECT 1 FROM Judged J WHERE J.verdict = 'wrong'\n                  AND J.customer_id = H.customer_id AND J.incoming_id = H.incoming_id)\nUNION\nSELECT customer_id, incoming_id FROM Judged WHERE verdict = 'right'"
+ ],
+ "cases": [
+  {
+   "id": "SG10-TRACE-LAST",
+   "inventory": "NB10-C030",
+   "sql": [
+    "SELECT C.last_name AS customer, I.last_name AS incoming, C.last_name = I.last_name AS hit",
+    "FROM crm.Customer C, Incoming I",
+    "WHERE C.id = 103 AND I.incoming_id = 14;"
+   ],
+   "expect": {
+    "columns": [
+     "customer",
+     "incoming",
+     "hit"
+    ],
+    "rows": [
+     [
+      "Degroot",
+      "Degroot-Smith",
+      false
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-TRACE-FIRST",
+   "inventory": "NB10-C030",
+   "sql": [
+    "SELECT LEFT(C.first_name, 1) AS customer, LEFT(I.first_name, 1) AS incoming,",
+    "       LEFT(C.first_name, 1) = LEFT(I.first_name, 1) AS hit",
+    "FROM crm.Customer C, Incoming I",
+    "WHERE C.id = 103 AND I.incoming_id = 14;"
+   ],
+   "expect": {
+    "columns": [
+     "customer",
+     "incoming",
+     "hit"
+    ],
+    "rows": [
+     [
+      "N",
+      "N",
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-TRACE-ADDR",
+   "inventory": "NB10-C030",
+   "sql": [
+    "SELECT LEFT(C.address, 10) AS customer, LEFT(I.address, 10) AS incoming,",
+    "       LEFT(C.address, 10) = LEFT(I.address, 10) AS hit",
+    "FROM crm.Customer C, Incoming I",
+    "WHERE C.id = 103 AND I.incoming_id = 14;"
+   ],
+   "expect": {
+    "columns": [
+     "customer",
+     "incoming",
+     "hit"
+    ],
+    "rows": [
+     [
+      "303 N Radc",
+      "303 N Radc",
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-TRACE-ZIP",
+   "inventory": "NB10-C030",
+   "sql": [
+    "SELECT C.zip AS customer, I.zip AS incoming_full, LEFT(I.zip, 5) AS incoming,",
+    "       LEFT(C.zip, 5) = LEFT(I.zip, 5) AS hit",
+    "FROM crm.Customer C, Incoming I",
+    "WHERE C.id = 103 AND I.incoming_id = 14;"
+   ],
+   "expect": {
+    "columns": [
+     "customer",
+     "incoming_full",
+     "incoming",
+     "hit"
+    ],
+    "rows": [
+     [
+      "96720",
+      "96720-4775",
+      "96720",
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-TRACE-PHONE",
+   "inventory": "NB10-C030",
+   "sql": [
+    "SELECT C.phone1 AS customer_raw, I.phone1 AS incoming_raw, digits(C.phone1) AS customer, digits(I.phone1) AS incoming,",
+    "       digits(C.phone1) = digits(I.phone1) AS hit",
+    "FROM crm.Customer C, Incoming I",
+    "WHERE C.id = 103 AND I.incoming_id = 14;"
+   ],
+   "expect": {
+    "columns": [
+     "customer_raw",
+     "incoming_raw",
+     "customer",
+     "incoming",
+     "hit"
+    ],
+    "rows": [
+     [
+      "808-555-4775",
+      "808-555-4775",
+      "8085554775",
+      "8085554775",
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-TRACE-SUM",
+   "inventory": "NB10-C014",
+   "sql": [
+    "SELECT customer_id, incoming_id, Score, Reasons FROM PairScore",
+    "WHERE customer_id = 103 AND incoming_id = 14;"
+   ],
+   "expect": {
+    "columns": [
+     "customer_id",
+     "incoming_id",
+     "Score",
+     "Reasons"
+    ],
+    "rows": [
+     [
+      103,
+      14,
+      4,
+      "Address1, FirstName, MobilePhone, PostalCode"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-TRACE-DECISION",
+   "inventory": "NB10-C035",
+   "sql": [
+    "SELECT Score, Score >= 5 AS at_threshold_5, Score >= 4 AS at_threshold_4, Score >= 3 AS at_threshold_3",
+    "FROM PairScore WHERE customer_id = 103 AND incoming_id = 14;"
+   ],
+   "expect": {
+    "columns": [
+     "Score",
+     "at_threshold_5",
+     "at_threshold_4",
+     "at_threshold_3"
+    ],
+    "rows": [
+     [
+      4,
+      false,
+      true,
+      true
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-CMP-TRUTH",
+   "inventory": "NB10-C035",
+   "sql": [
+    "SELECT COUNT(*) AS true_pairs FROM TruePairs;"
+   ],
+   "expect": {
+    "columns": [
+     "true_pairs"
+    ],
+    "rows": [
+     [
+      39
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-CMP-DIST",
+   "inventory": "NB10-C035-ties",
+   "sql": [
+    "SELECT Score, COUNT(*) AS pairs FROM PairScore GROUP BY Score ORDER BY Score DESC;"
+   ],
+   "expect": {
+    "columns": [
+     "Score",
+     "pairs"
+    ],
+    "rows": [
+     [
+      5,
+      30
+     ],
+     [
+      4,
+      11
+     ],
+     [
+      3,
+      13
+     ],
+     [
+      2,
+      19
+     ],
+     [
+      1,
+      923
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-CMP-STRICT",
+   "inventory": "NB10-C014-exact",
+   "sql": [
+    "WITH found AS (SELECT customer_id, incoming_id FROM PairScore WHERE Score >= 5)",
+    "SELECT COUNT(*) AS found, COUNT(T.customer_id) AS right_pairs,",
+    "       COUNT(*) - COUNT(T.customer_id) AS wrong_pairs,",
+    "       (SELECT COUNT(*) FROM TruePairs) - COUNT(T.customer_id) AS missed_pairs",
+    "FROM found F LEFT JOIN TruePairs T ON T.customer_id = F.customer_id AND T.incoming_id = F.incoming_id;"
+   ],
+   "expect": {
+    "columns": [
+     "found",
+     "right_pairs",
+     "wrong_pairs",
+     "missed_pairs"
+    ],
+    "rows": [
+     [
+      30,
+      30,
+      0,
+      9
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-CMP-T4",
+   "inventory": "NB10-C035-nearmiss",
+   "sql": [
+    "WITH found AS (SELECT customer_id, incoming_id FROM PairScore WHERE Score >= 4)",
+    "SELECT COUNT(*) AS found, COUNT(T.customer_id) AS right_pairs,",
+    "       COUNT(*) - COUNT(T.customer_id) AS wrong_pairs,",
+    "       (SELECT COUNT(*) FROM TruePairs) - COUNT(T.customer_id) AS missed_pairs",
+    "FROM found F LEFT JOIN TruePairs T ON T.customer_id = F.customer_id AND T.incoming_id = F.incoming_id;"
+   ],
+   "expect": {
+    "columns": [
+     "found",
+     "right_pairs",
+     "wrong_pairs",
+     "missed_pairs"
+    ],
+    "rows": [
+     [
+      41,
+      35,
+      6,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-EX1-T3",
+   "inventory": "NB10-C035-ties",
+   "sql": [
+    "WITH found AS (SELECT customer_id, incoming_id FROM PairScore WHERE Score >= 3)",
+    "SELECT COUNT(*) AS found, COUNT(T.customer_id) AS right_pairs,",
+    "       COUNT(*) - COUNT(T.customer_id) AS wrong_pairs,",
+    "       (SELECT COUNT(*) FROM TruePairs) - COUNT(T.customer_id) AS missed_pairs",
+    "FROM found F LEFT JOIN TruePairs T ON T.customer_id = F.customer_id AND T.incoming_id = F.incoming_id;"
+   ],
+   "expect": {
+    "columns": [
+     "found",
+     "right_pairs",
+     "wrong_pairs",
+     "missed_pairs"
+    ],
+    "rows": [
+     [
+      54,
+      36,
+      18,
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-EX1-T2",
+   "inventory": "NB10-C035-ties",
+   "sql": [
+    "WITH found AS (SELECT customer_id, incoming_id FROM PairScore WHERE Score >= 2)",
+    "SELECT COUNT(*) AS found, COUNT(T.customer_id) AS right_pairs,",
+    "       COUNT(*) - COUNT(T.customer_id) AS wrong_pairs,",
+    "       (SELECT COUNT(*) FROM TruePairs) - COUNT(T.customer_id) AS missed_pairs",
+    "FROM found F LEFT JOIN TruePairs T ON T.customer_id = F.customer_id AND T.incoming_id = F.incoming_id;"
+   ],
+   "expect": {
+    "columns": [
+     "found",
+     "right_pairs",
+     "wrong_pairs",
+     "missed_pairs"
+    ],
+    "rows": [
+     [
+      73,
+      39,
+      34,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-EX2-W5",
+   "inventory": "NB10-C047-w5",
+   "sql": [
+    "UPDATE weights SET Weight = 5 WHERE Attribute = 'MobilePhone';",
+    "WITH found AS (SELECT customer_id, incoming_id FROM PairScore WHERE Score >= 8)",
+    "SELECT COUNT(*) AS found, COUNT(T.customer_id) AS right_pairs,",
+    "       COUNT(*) - COUNT(T.customer_id) AS wrong_pairs,",
+    "       (SELECT COUNT(*) FROM TruePairs) - COUNT(T.customer_id) AS missed_pairs",
+    "FROM found F LEFT JOIN TruePairs T ON T.customer_id = F.customer_id AND T.incoming_id = F.incoming_id;"
+   ],
+   "expect": {
+    "columns": [
+     "found",
+     "right_pairs",
+     "wrong_pairs",
+     "missed_pairs"
+    ],
+    "rows": [
+     [
+      40,
+      34,
+      6,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-EX2-HOUSE",
+   "inventory": "NB10-C047-w5",
+   "sql": [
+    "UPDATE weights SET Weight = 5 WHERE Attribute = 'MobilePhone';",
+    "SELECT customer_id, incoming_id, Score, Reasons FROM PairScore",
+    "WHERE (customer_id, incoming_id) IN ((426, 7), (103, 14))",
+    "ORDER BY customer_id;"
+   ],
+   "expect": {
+    "columns": [
+     "customer_id",
+     "incoming_id",
+     "Score",
+     "Reasons"
+    ],
+    "rows": [
+     [
+      103,
+      14,
+      8,
+      "Address1, FirstName, MobilePhone, PostalCode"
+     ],
+     [
+      426,
+      7,
+      8,
+      "Address1, LastName, MobilePhone, PostalCode"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-EX2-W1",
+   "inventory": "NB10-C047-w1",
+   "sql": [
+    "SELECT customer_id, incoming_id, Score, Reasons FROM PairScore",
+    "WHERE (customer_id, incoming_id) IN ((426, 7), (103, 14))",
+    "ORDER BY customer_id;"
+   ],
+   "expect": {
+    "columns": [
+     "customer_id",
+     "incoming_id",
+     "Score",
+     "Reasons"
+    ],
+    "rows": [
+     [
+      103,
+      14,
+      4,
+      "Address1, FirstName, MobilePhone, PostalCode"
+     ],
+     [
+      426,
+      7,
+      4,
+      "Address1, LastName, MobilePhone, PostalCode"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-EX3-BEFORE",
+   "inventory": "NB10-C035-nearmiss",
+   "sql": [
+    "SELECT V.customer_id, V.incoming_id, COALESCE(S.Score, 0) AS Score",
+    "FROM (VALUES (28, 11), (458, 28), (483, 29)) AS V(customer_id, incoming_id)",
+    "LEFT JOIN PairScore S ON S.customer_id = V.customer_id AND S.incoming_id = V.incoming_id",
+    "ORDER BY V.incoming_id;"
+   ],
+   "expect": {
+    "columns": [
+     "customer_id",
+     "incoming_id",
+     "Score"
+    ],
+    "rows": [
+     [
+      28,
+      11,
+      5
+     ],
+     [
+      458,
+      28,
+      5
+     ],
+     [
+      483,
+      29,
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-EX3-AFTER",
+   "inventory": "NB10-C035-nearmiss",
+   "sql": [
+    "DELETE FROM Incoming WHERE incoming_id IN (11, 28, 29);",
+    "INSERT INTO Incoming SELECT * REPLACE (CAST(incoming_id AS BIGINT) AS incoming_id)",
+    "FROM read_csv('study-guides/cases/10/incoming_edit.csv', all_varchar = true);",
+    "SELECT V.customer_id, V.incoming_id, COALESCE(S.Score, 0) AS Score",
+    "FROM (VALUES (28, 11), (458, 28), (483, 29)) AS V(customer_id, incoming_id)",
+    "LEFT JOIN PairScore S ON S.customer_id = V.customer_id AND S.incoming_id = V.incoming_id",
+    "ORDER BY V.incoming_id;"
+   ],
+   "expect": {
+    "columns": [
+     "customer_id",
+     "incoming_id",
+     "Score"
+    ],
+    "rows": [
+     [
+      28,
+      11,
+      4
+     ],
+     [
+      458,
+      28,
+      5
+     ],
+     [
+      483,
+      29,
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-EX3-REASONS",
+   "inventory": "NB10-C035-nearmiss",
+   "sql": [
+    "DELETE FROM Incoming WHERE incoming_id IN (11, 28, 29);",
+    "INSERT INTO Incoming SELECT * REPLACE (CAST(incoming_id AS BIGINT) AS incoming_id)",
+    "FROM read_csv('study-guides/cases/10/incoming_edit.csv', all_varchar = true);",
+    "SELECT customer_id, incoming_id, Score, Reasons FROM PairScore",
+    "WHERE (customer_id, incoming_id) IN ((28, 11), (458, 28), (483, 29))",
+    "ORDER BY incoming_id;"
+   ],
+   "expect": {
+    "columns": [
+     "customer_id",
+     "incoming_id",
+     "Score",
+     "Reasons"
+    ],
+    "rows": [
+     [
+      28,
+      11,
+      4,
+      "FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      458,
+      28,
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      483,
+      29,
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-EX4-MIX",
+   "inventory": "NB10-C035",
+   "sql": [
+    "SELECT (SELECT COUNT(DISTINCT Attribute) FROM PairHits WHERE customer_id = 508) AS attributes_hit_by_any_row,",
+    "       (SELECT MAX(Score) FROM PairScore WHERE customer_id = 508) AS best_single_pair;"
+   ],
+   "expect": {
+    "columns": [
+     "attributes_hit_by_any_row",
+     "best_single_pair"
+    ],
+    "rows": [
+     [
+      5,
+      4
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-EX4-SOURCES",
+   "inventory": "NB10-C035",
+   "sql": [
+    "SELECT H.Attribute, H.incoming_id, I.first_name, I.last_name",
+    "FROM PairHits H INNER JOIN Incoming I ON I.incoming_id = H.incoming_id",
+    "WHERE H.customer_id = 508 AND H.Attribute = 'FirstName';"
+   ],
+   "expect": {
+    "columns": [
+     "Attribute",
+     "incoming_id",
+     "first_name",
+     "last_name"
+    ],
+    "rows": [
+     [
+      "FirstName",
+      4,
+      "Janey",
+      "Garcia Lopez"
+     ],
+     [
+      "FirstName",
+      12,
+      "Junita",
+      "Brideau"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-FM-NULL",
+   "inventory": "NB10-C014-exact",
+   "sql": [
+    "SELECT C.id, C.last_name IS NULL AS no_name, C.last_name = I.last_name AS name_compare,",
+    "       COALESCE(C.last_name = I.last_name, false) AS name_hit, S.Score, S.Reasons",
+    "FROM crm.Customer C, Incoming I",
+    "LEFT JOIN PairScore S ON S.customer_id = 1 AND S.incoming_id = 1",
+    "WHERE C.id = 1 AND I.incoming_id = 1;"
+   ],
+   "expect": {
+    "columns": [
+     "id",
+     "no_name",
+     "name_compare",
+     "name_hit",
+     "Score",
+     "Reasons"
+    ],
+    "rows": [
+     [
+      1,
+      true,
+      null,
+      false,
+      2,
+      "Address1, PostalCode"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-FM-COMPANY",
+   "inventory": "NB10-C035-ties",
+   "sql": [
+    "SELECT COUNT(*) AS company_pairs_at_2 FROM PairScore S",
+    "INNER JOIN Judged J ON J.customer_id = S.customer_id AND J.incoming_id = S.incoming_id",
+    "WHERE J.verdict = 'right' AND S.Score = 2;"
+   ],
+   "expect": {
+    "columns": [
+     "company_pairs_at_2"
+    ],
+    "rows": [
+     [
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-FM-ZIPCUT",
+   "inventory": "NB10-C090-zipbug",
+   "sql": [
+    "SELECT zip, LEFT(RIGHT('00000' || CAST(zip AS VARCHAR), 5), 5) AS direct_copy, LPAD(LEFT(zip, 5), 5, '0') AS cut_first",
+    "FROM Incoming WHERE incoming_id = 7;"
+   ],
+   "expect": {
+    "columns": [
+     "zip",
+     "direct_copy",
+     "cut_first"
+    ],
+    "rows": [
+     [
+      "87740-0956",
+      "-0956",
+      "87740"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-FM-GAP",
+   "inventory": "NB10-C035-ties",
+   "sql": [
+    "SELECT (SELECT COUNT(*) FROM crm.Customer) * (SELECT COUNT(*) FROM Incoming) AS all_pairs,",
+    "       (SELECT COUNT(*) FROM (SELECT DISTINCT customer_id, incoming_id FROM PairHits)) AS pairs_with_a_hit,",
+    "       (SELECT COUNT(*) FROM PairScore WHERE Score >= 3) AS pairs_at_3_or_more;"
+   ],
+   "expect": {
+    "columns": [
+     "all_pairs",
+     "pairs_with_a_hit",
+     "pairs_at_3_or_more"
+    ],
+    "rows": [
+     [
+      17272,
+      996,
+      54
+     ]
+    ]
+   }
+  },
+  {
+   "id": "SG10-SC1-ZURCHER",
+   "inventory": "NB10-C035",
+   "sql": [
+    "SELECT customer_id, incoming_id, Score, Reasons FROM PairScore",
+    "WHERE customer_id = 508 AND incoming_id = 30;"
+   ],
+   "expect": {
+    "columns": [
+     "customer_id",
+     "incoming_id",
+     "Score",
+     "Reasons"
+    ],
+    "rows": [
+     [
+      508,
+      30,
+      4,
+      "Address1, LastName, MobilePhone, PostalCode"
+     ]
+    ]
+   }
+  }
+ ]
+}

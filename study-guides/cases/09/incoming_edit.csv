@@ -1,0 +1,4 @@
+incoming_id,first_name,last_name,zip,phone1,email
+6,Blanche,Snedley,87740-0956,575-555-0956,mortimer.snedley@example.com
+7,Mortimer,Snedley,87740-0956,575-555-0956,mortimer.snedley@example.com
+10,Mortimer,"Snedley, Jr.",87740-0957,575-555-0956,mortimer.snedley@example.com

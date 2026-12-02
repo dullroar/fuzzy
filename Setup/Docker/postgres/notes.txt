@@ -1,0 +1,37 @@
+--- prerequisite
+
+install docker
+
+--- clone and start up
+
+git clone https://github.com/dullroar/fuzzy.git
+
+cd fuzzy/Setup/Docker/postgres
+
+docker-compose up
+
+--- connect to notebook (change token)
+
+http://127.0.0.1:8889/?token=<token>
+
+--- run jupyter notebooks
+
+1. connect to postgres
+2. setup
+
+====== below are just some tips =====
+
+--- backup postgres DB
+docker exec -i <id> pg_dump -U postgres postgres > postgres-backup.sql
+
+--- run the SQL scripts in this order
+a. create fake demo data
+b. insert fake demo data
+c. recreate environment
+d. populate potential matches
+
+--- cleanup docker
+docker-compose down
+docker system prune -f --volumes
+
+

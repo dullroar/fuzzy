@@ -1,0 +1,637 @@
+{
+ "chapter": "06",
+ "notebook": "06-Phone-Numbers.ipynb",
+ "setup": [],
+ "cases": [
+  {
+   "id": "NB06-C002",
+   "inventory": "NB06-C002",
+   "sql": [
+    "-- Lots of non-numeric junk in this one.",
+    "WITH V AS (SELECT '(800) 555-1234 Ext. 67' AS PhoneNumber)",
+    "SELECT",
+    "    -- Take the leftmost 10 characters",
+    "    left(",
+    "        -- after replacing all spaces with empty strings,",
+    "        replace(",
+    "            -- after translating \"impossible\" characters to spaces.",
+    "            -- upper() first: DuckDB translate() is case sensitive.",
+    "            translate(",
+    "                upper(PhoneNumber),",
+    "                '() -.,+#ABCDEFGHIJKLMNOPQRSTUVWXYZ',   -- from these",
+    "                '                                  '    -- to spaces",
+    "            ),",
+    "            ' ', ''",
+    "        ),",
+    "        10",
+    "    ) AS \"Normalized Phone #\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": [
+     "Normalized Phone #"
+    ],
+    "rows": [
+     [
+      "8005551234"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C002-case",
+   "inventory": "NB06-C002",
+   "sql": [
+    "-- The trap: no upper(). translate() ignores the lowercase letters of 'Ext.',",
+    "-- so they stay in the text. LEFT 10 hides this; the full text shows it.",
+    "WITH V AS (SELECT '(800) 555-1234 Ext. 67' AS PhoneNumber)",
+    "SELECT",
+    "    replace(translate(PhoneNumber, '() -.,+#ABCDEFGHIJKLMNOPQRSTUVWXYZ',",
+    "                                   '                                  '), ' ', '') AS \"Without upper()\",",
+    "    replace(translate(upper(PhoneNumber), '() -.,+#ABCDEFGHIJKLMNOPQRSTUVWXYZ',",
+    "                                   '                                  '), ' ', '') AS \"With upper()\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": [
+     "Without upper()",
+     "With upper()"
+    ],
+    "rows": [
+     [
+      "8005551234xt67",
+      "800555123467"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C002-formats",
+   "inventory": "NB06-C002",
+   "sql": [
+    "-- The formats of the list above, as text. Normalize each one with LEFT 10.",
+    "WITH V(PhoneNumber) AS (",
+    "    VALUES",
+    "        ('(800) 555-1234'),",
+    "        ('+1 (800) 555-1234'),",
+    "        ('800-555-1234'),",
+    "        ('1-800-555-1234'),",
+    "        ('8005551234'),",
+    "        ('18005551234'),",
+    "        ('(800) 555-1234 Ext. 67'),",
+    "        ('8005551234,,67'),",
+    "        ('555-555-1234 Aunt Judy''s #')",
+    "),",
+    "N AS (",
+    "    SELECT PhoneNumber,",
+    "           replace(translate(upper(PhoneNumber), '() -.,+#ABCDEFGHIJKLMNOPQRSTUVWXYZ',",
+    "                                                 '                                  '), ' ', '') AS Digits",
+    "    FROM V",
+    ")",
+    "SELECT PhoneNumber, Digits, left(Digits, 10) AS \"Left 10\"",
+    "FROM N;"
+   ],
+   "expect": {
+    "columns": [
+     "PhoneNumber",
+     "Digits",
+     "Left 10"
+    ],
+    "rows": [
+     [
+      "(800) 555-1234",
+      "8005551234",
+      "8005551234"
+     ],
+     [
+      "+1 (800) 555-1234",
+      "18005551234",
+      "1800555123"
+     ],
+     [
+      "800-555-1234",
+      "8005551234",
+      "8005551234"
+     ],
+     [
+      "1-800-555-1234",
+      "18005551234",
+      "1800555123"
+     ],
+     [
+      "8005551234",
+      "8005551234",
+      "8005551234"
+     ],
+     [
+      "18005551234",
+      "18005551234",
+      "1800555123"
+     ],
+     [
+      "(800) 555-1234 Ext. 67",
+      "800555123467",
+      "8005551234"
+     ],
+     [
+      "8005551234,,67",
+      "800555123467",
+      "8005551234"
+     ],
+     [
+      "555-555-1234 Aunt Judy's #",
+      "5555551234'",
+      "5555551234"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C002-zero",
+   "inventory": "NB06-C002",
+   "sql": [
+    "-- Keep a raw identifier as text. A number drops the leading zero.",
+    "WITH V AS (SELECT '020 7946 0958' AS PhoneNumber)",
+    "SELECT",
+    "    replace(PhoneNumber, ' ', '')                   AS \"As text\",",
+    "    CAST(replace(PhoneNumber, ' ', '') AS BIGINT)  AS \"As a number\",",
+    "    length(replace(PhoneNumber, ' ', ''))            AS \"Text length\",",
+    "    length(CAST(CAST(replace(PhoneNumber, ' ', '') AS BIGINT) AS VARCHAR)) AS \"Number length\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": [
+     "As text",
+     "As a number",
+     "Text length",
+     "Number length"
+    ],
+    "rows": [
+     [
+      "02079460958",
+      2079460958,
+      11,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C002-ext",
+   "inventory": "NB06-C002",
+   "sql": [
+    "-- Pull an extension out of the text before you truncate it away.",
+    "WITH V(PhoneNumber) AS (",
+    "    VALUES ('(800) 555-1234 Ext. 67'), ('8005551234,,67'), ('800-555-1234')",
+    ")",
+    "SELECT PhoneNumber,",
+    "       regexp_extract(PhoneNumber, '(?i)(?:ext\\.?\\s*|,+)(\\d+)$', 1) AS Extension",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": [
+     "PhoneNumber",
+     "Extension"
+    ],
+    "rows": [
+     [
+      "(800) 555-1234 Ext. 67",
+      "67"
+     ],
+     [
+      "8005551234,,67",
+      "67"
+     ],
+     [
+      "800-555-1234",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C005",
+   "inventory": "NB06-C005",
+   "sql": [
+    "WITH V AS (SELECT '(800) 555-1234 Ext. 67' AS PhoneNumber)",
+    "SELECT",
+    "    left(",
+    "        replace(",
+    "            translate(",
+    "                upper(PhoneNumber),",
+    "                '() -.,+#ABCDEFGHIJKLMNOPQRSTUVWXYZ',   -- from these",
+    "                '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^'    -- to carets",
+    "            ),",
+    "            '^', ''                                      -- use ^ here",
+    "        ),",
+    "        10",
+    "    ) AS \"Normalized Phone #\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": [
+     "Normalized Phone #"
+    ],
+    "rows": [
+     [
+      "8005551234"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C008",
+   "inventory": "NB06-C008",
+   "sql": [
+    "WITH V AS (SELECT '18005551234' AS NormalizedPhone)",
+    "SELECT",
+    "    CASE",
+    "        WHEN left(NormalizedPhone, 1) = '1' AND length(NormalizedPhone) > 9",
+    "            -- Take just 10 digits, which will drop off extensions, too.",
+    "            THEN substr(NormalizedPhone, 2, 10)",
+    "        ELSE NormalizedPhone",
+    "    END AS \"Leading 1 Removed\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": [
+     "Leading 1 Removed"
+    ],
+    "rows": [
+     [
+      "8005551234"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C008-ten",
+   "inventory": "NB06-C008",
+   "sql": [
+    "-- The trap: a 10-digit number that starts with 1 is not a country code.",
+    "-- The same CASE cuts it to 9 digits.",
+    "WITH V(NormalizedPhone) AS (VALUES ('18005551234'), ('1235551234'))",
+    "SELECT NormalizedPhone,",
+    "       CASE",
+    "           WHEN left(NormalizedPhone, 1) = '1' AND length(NormalizedPhone) > 9",
+    "               THEN substr(NormalizedPhone, 2, 10)",
+    "           ELSE NormalizedPhone",
+    "       END AS \"Leading 1 Removed\",",
+    "       length(CASE",
+    "           WHEN left(NormalizedPhone, 1) = '1' AND length(NormalizedPhone) > 9",
+    "               THEN substr(NormalizedPhone, 2, 10)",
+    "           ELSE NormalizedPhone",
+    "       END) AS Length",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": [
+     "NormalizedPhone",
+     "Leading 1 Removed",
+     "Length"
+    ],
+    "rows": [
+     [
+      "18005551234",
+      "8005551234",
+      10
+     ],
+     [
+      "1235551234",
+      "235551234",
+      9
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C011",
+   "inventory": "NB06-C011",
+   "sql": [
+    "WITH V AS (SELECT '(442) 555-1234 Ext. 67' AS PhoneNumber)",
+    "SELECT",
+    "    -- after replacing all carets with empty strings",
+    "    replace(",
+    "        translate(",
+    "            upper(PhoneNumber),",
+    "            '() -.,+#ABCDEFGHIJKLMNOPQRSTUVWXYZ',",
+    "            '^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^'",
+    "        ), '^', ''",
+    "    ) AS \"Normalized Phone #\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": [
+     "Normalized Phone #"
+    ],
+    "rows": [
+     [
+      "442555123467"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C011-readings",
+   "inventory": "NB06-C011",
+   "sql": [
+    "-- Two readings of the same digits. Nothing in the text says which one is right.",
+    "WITH V AS (SELECT '442555123467' AS Digits)",
+    "SELECT",
+    "    left(Digits, 10)   AS \"US area code 442 + Ext.\",",
+    "    substr(Digits, 3)  AS \"Country code 44 + the rest\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": [
+     "US area code 442 + Ext.",
+     "Country code 44 + the rest"
+    ],
+    "rows": [
+     [
+      "4425551234",
+      "2555123467"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C014",
+   "inventory": "NB06-C014",
+   "sql": [
+    "SELECT",
+    "    (SELECT count(*)",
+    "     FROM crm.NormalizedCustomer C",
+    "     INNER JOIN dbo.PotentialMatches P ON",
+    "        replace(translate(C.HomePhone, '() -.,+#', '^^^^^^^^'), '^', '') =",
+    "        replace(translate(P.phone1, '() -.,+#', '^^^^^^^^'), '^', '')",
+    "    ) AS \"Home Phone = phone1\",",
+    "    (SELECT count(*)",
+    "     FROM crm.NormalizedCustomer C",
+    "     INNER JOIN dbo.PotentialMatches P ON",
+    "        replace(translate(C.HomePhone, '() -.,+#', '^^^^^^^^'), '^', '') =",
+    "        replace(translate(P.phone2, '() -.,+#', '^^^^^^^^'), '^', '')",
+    "    ) AS \"Home Phone = phone2\",",
+    "    (SELECT count(*)",
+    "     FROM crm.NormalizedCustomer C",
+    "     INNER JOIN dbo.PotentialMatches P ON",
+    "        replace(translate(C.MobilePhone, '() -.,+#', '^^^^^^^^'), '^', '') =",
+    "        replace(translate(P.phone1, '() -.,+#', '^^^^^^^^'), '^', '')",
+    "    ) AS \"Mobile Phone = phone1\",",
+    "    (SELECT count(*)",
+    "     FROM crm.NormalizedCustomer C",
+    "     INNER JOIN dbo.PotentialMatches P ON",
+    "        replace(translate(C.MobilePhone, '() -.,+#', '^^^^^^^^'), '^', '') =",
+    "        replace(translate(P.phone2, '() -.,+#', '^^^^^^^^'), '^', '')",
+    "    ) AS \"Mobile Phone = phone2\";"
+   ],
+   "expect": {
+    "columns": [
+     "Home Phone = phone1",
+     "Home Phone = phone2",
+     "Mobile Phone = phone1",
+     "Mobile Phone = phone2"
+    ],
+    "rows": [
+     [
+      24,
+      67,
+      40,
+      32
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C017",
+   "inventory": "NB06-C017",
+   "sql": [
+    "SELECT count(*) AS \"# Customers Matched By Phone\"",
+    "FROM",
+    "(",
+    "    SELECT C.LastName AS \"Last Name\", C.FirstName AS \"First Name\", C.HomePhone AS \"Matched Phone #\"",
+    "    FROM crm.NormalizedCustomer C",
+    "    INNER JOIN dbo.PotentialMatches P ON",
+    "        replace(translate(C.HomePhone, '() -.,+#', '^^^^^^^^'), '^', '') =",
+    "        replace(translate(P.phone1, '() -.,+#', '^^^^^^^^'), '^', '')",
+    "    UNION      -- UNION drops duplicates; UNION ALL does not",
+    "    SELECT C.LastName AS \"Last Name\", C.FirstName AS \"First Name\", C.HomePhone AS \"Matched Phone #\"",
+    "    FROM crm.NormalizedCustomer C",
+    "    INNER JOIN dbo.PotentialMatches P ON",
+    "        replace(translate(C.HomePhone, '() -.,+#', '^^^^^^^^'), '^', '') =",
+    "        replace(translate(P.phone2, '() -.,+#', '^^^^^^^^'), '^', '')",
+    "    UNION",
+    "    SELECT C.LastName AS \"Last Name\", C.FirstName AS \"First Name\", C.HomePhone AS \"Matched Phone #\"",
+    "    FROM crm.NormalizedCustomer C",
+    "    INNER JOIN dbo.PotentialMatches P ON",
+    "        replace(translate(C.MobilePhone, '() -.,+#', '^^^^^^^^'), '^', '') =",
+    "        replace(translate(P.phone1, '() -.,+#', '^^^^^^^^'), '^', '')",
+    "    UNION",
+    "    SELECT C.LastName AS \"Last Name\", C.FirstName AS \"First Name\", C.HomePhone AS \"Matched Phone #\"",
+    "    FROM crm.NormalizedCustomer C",
+    "    INNER JOIN dbo.PotentialMatches P ON",
+    "        replace(translate(C.MobilePhone, '() -.,+#', '^^^^^^^^'), '^', '') =",
+    "        replace(translate(P.phone2, '() -.,+#', '^^^^^^^^'), '^', '')",
+    ") AS A;"
+   ],
+   "expect": {
+    "columns": [
+     "# Customers Matched By Phone"
+    ],
+    "rows": [
+     [
+      26
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C017-ids",
+   "inventory": "NB06-C017",
+   "sql": [
+    "SELECT count(DISTINCT id) AS \"# Customer ids\"",
+    "FROM",
+    "(",
+    "    SELECT C.id",
+    "    FROM crm.Customer C",
+    "    INNER JOIN dbo.PotentialMatches P ON",
+    "        replace(translate(C.phone2, '() -.,+#', '^^^^^^^^'), '^', '') =",
+    "        replace(translate(P.phone1, '() -.,+#', '^^^^^^^^'), '^', '')",
+    "    UNION",
+    "    SELECT C.id",
+    "    FROM crm.Customer C",
+    "    INNER JOIN dbo.PotentialMatches P ON",
+    "        replace(translate(C.phone2, '() -.,+#', '^^^^^^^^'), '^', '') =",
+    "        replace(translate(P.phone2, '() -.,+#', '^^^^^^^^'), '^', '')",
+    "    UNION",
+    "    SELECT C.id",
+    "    FROM crm.Customer C",
+    "    INNER JOIN dbo.PotentialMatches P ON",
+    "        replace(translate(C.phone1, '() -.,+#', '^^^^^^^^'), '^', '') =",
+    "        replace(translate(P.phone1, '() -.,+#', '^^^^^^^^'), '^', '')",
+    "    UNION",
+    "    SELECT C.id",
+    "    FROM crm.Customer C",
+    "    INNER JOIN dbo.PotentialMatches P ON",
+    "        replace(translate(C.phone1, '() -.,+#', '^^^^^^^^'), '^', '') =",
+    "        replace(translate(P.phone2, '() -.,+#', '^^^^^^^^'), '^', '')",
+    ") AS A;"
+   ],
+   "expect": {
+    "columns": [
+     "# Customer ids"
+    ],
+    "rows": [
+     [
+      28
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C017-shared",
+   "inventory": "NB06-C017",
+   "sql": [
+    "-- Why the two counts differ: customer records that share a name and a home phone",
+    "-- are one row in the UNION. Incoming record 6 matches several master records at once.",
+    "SELECT P.incoming_id, P.phone1, count(*) AS \"Master records\"",
+    "FROM dbo.PotentialMatches P",
+    "INNER JOIN crm.Customer C ON",
+    "    replace(translate(C.phone1, '() -.,+#', '^^^^^^^^'), '^', '') = replace(translate(P.phone1, '() -.,+#', '^^^^^^^^'), '^', '') OR replace(translate(C.phone2, '() -.,+#', '^^^^^^^^'), '^', '') = replace(translate(P.phone1, '() -.,+#', '^^^^^^^^'), '^', '')",
+    "WHERE P.incoming_id = 6",
+    "GROUP BY P.incoming_id, P.phone1;"
+   ],
+   "expect": {
+    "columns": [
+     "incoming_id",
+     "phone1",
+     "Master records"
+    ],
+    "rows": [
+     [
+      6,
+      "575-555-0956",
+      6
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C014-suffix",
+   "inventory": "NB06-C014",
+   "sql": [
+    "-- A possible false match: if you ignore the area code, the same 7 digits fit",
+    "-- more than one master record. Count the 7-digit endings used with 2 or more area codes.",
+    "SELECT count(*) AS \"Endings with 2+ area codes\"",
+    "FROM",
+    "(",
+    "    SELECT right(phone2, 8) AS Ending",
+    "    FROM crm.Customer",
+    "    WHERE phone2 IS NOT NULL",
+    "    GROUP BY right(phone2, 8)",
+    "    HAVING count(DISTINCT left(phone2, 3)) > 1",
+    ") AS A;"
+   ],
+   "expect": {
+    "columns": [
+     "Endings with 2+ area codes"
+    ],
+    "rows": [
+     [
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C022",
+   "inventory": "NB06-C022",
+   "sql": [
+    "WITH V AS (SELECT '555-55-5555' AS CustomerSSN, '***-**-5555' AS InputSSN)",
+    "SELECT",
+    "    CASE",
+    "        WHEN right(CustomerSSN, 4) = right(InputSSN, 4) THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do They Match?\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": [
+     "Do They Match?"
+    ],
+    "rows": [
+     [
+      "Match!"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C022-false",
+   "inventory": "NB06-C022",
+   "sql": [
+    "-- The false positive: a different tax id with the same last four digits also matches.",
+    "WITH V(CustomerSSN, InputSSN) AS (",
+    "    VALUES ('555-55-5555', '***-**-5555'),",
+    "           ('123-45-5555', '***-**-5555'),",
+    "           ('555-55-5556', '***-**-5555')",
+    ")",
+    "SELECT CustomerSSN,",
+    "       CASE WHEN right(CustomerSSN, 4) = right(InputSSN, 4) THEN 'Match!' ELSE 'No Match!' END AS \"Do They Match?\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": [
+     "CustomerSSN",
+     "Do They Match?"
+    ],
+    "rows": [
+     [
+      "555-55-5555",
+      "Match!"
+     ],
+     [
+      "123-45-5555",
+      "Match!"
+     ],
+     [
+      "555-55-5556",
+      "No Match!"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB06-C024-B1",
+   "inventory": "NB06-C024-B1",
+   "sql": [
+    "-- Unlikely tax ids. The customer table of this book has no tax id column,",
+    "-- so a small table of text values stands in for it.",
+    "WITH Customer(ssn) AS (",
+    "    VALUES ('555-55-5555'), ('999999999'), ('123456789'), ('078051120'), ('111223333')",
+    ")",
+    "SELECT * FROM Customer",
+    "WHERE ssn IN ('000000000', '111111111', '222222222',",
+    "              '333333333', '444444444', '555555555',",
+    "              '666666666', '777777777', '888888888',",
+    "              '999999999', '123456789', '111223333');"
+   ],
+   "expect": {
+    "columns": [
+     "ssn"
+    ],
+    "rows": [
+     [
+      "999999999"
+     ],
+     [
+      "123456789"
+     ],
+     [
+      "111223333"
+     ]
+    ]
+   }
+  }
+ ]
+}

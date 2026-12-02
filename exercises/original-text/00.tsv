@@ -1,0 +1,11 @@
+paragraph	sha	class	reason
+**Note:** In all following SQL code examples, comments are meant to be	67c5a2dd22f5	dialect	SQL Server to DuckDB: the comment examples use TOP 10, so they use LIMIT 10 now (NB00-C008-B1).
+```sql /* Comments can be between C-style delimiters and span multiple lines.	1c702c8a986d	dialect	SQL Server to DuckDB: the comment examples use TOP 10, so they use LIMIT 10 now (NB00-C008-B1).
+-- The other style of comments simply comment everything -- out until	2d37f9e4ea77	dialect	SQL Server to DuckDB: the comment examples use TOP 10, so they use LIMIT 10 now (NB00-C008-B1).
+:::{warning} One other thing about the examples in this book - "SQL"	d1e168f2509a	dialect	SQL Server to DuckDB change in the preface (NB00-C008-B1).
+In some other SQL dialects, the same limitation of output rows in	8545fd98988b	dialect	SQL Server to DuckDB: the passage on TOP and DATEPART now describes the DuckDB form (NB00-C008-B1, NB00-C010).
+```sql SELECT * FROM crm.NormalizedCustomer LIMIT 10 ```	5a962b543202	dialect	SQL Server to DuckDB: the passage on TOP and DATEPART now describes the DuckDB form (NB00-C008-B1, NB00-C010).
+Similarly, the T-SQL function for extracting parts of a date is understandably	1f32e6fdbaa2	dialect	SQL Server to DuckDB: the passage on TOP and DATEPART now describes the DuckDB form (NB00-C008-B1, NB00-C010).
+Whereas DB2 has these:	6a04bb31ac40	dialect	SQL Server to DuckDB change in the preface (NB00-C008-B1).
+```sql SELECT DATE_PART(DOW, '2023-04-01') [Day of Week (diff name)], DATE_PART(EPOCH, '2023-04-01') [UNIX	5841e41f951b	dialect	SQL Server to DuckDB: the passage on TOP and DATEPART now describes the DuckDB form (NB00-C008-B1, NB00-C010).
+Rather than have awkward and space-wasting examples of both everywhere I use	d8a6ad0aa6af	dialect	SQL Server to DuckDB: the passage on TOP and DATEPART now describes the DuckDB form (NB00-C008-B1, NB00-C010).

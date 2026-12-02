@@ -1,0 +1,17 @@
+version: "3.1"
+services:
+  jupyter:
+    image: kastl/fuzzy-jupyter-sqlserver
+
+    ports:
+      - 8890:8888
+  db:
+    image: kastl/fuzzy-sqlserver
+    command: /bin/bash ./entrypoint.sh
+    ports:
+      - "1434:1433"
+    environment:
+      MSSQL_SA_PASSWORD: "CHANGE_ME"
+      ACCEPT_EULA: "Y"
+
+

@@ -1,0 +1,662 @@
+{
+ "chapter": "08",
+ "notebook": "08-Bad-Characters.ipynb",
+ "setup": [
+  "CREATE OR REPLACE MACRO space_like() AS array_to_string(list_transform([9, 10, 11, 12, 13, 32, 133, 160, 5760, 6158, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279], lambda x: chr(x)), '')"
+ ],
+ "cases": [
+  {
+   "id": "NB08-C001-B1",
+   "inventory": "NB08-C001-B1",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.ImportText",
+    "(",
+    "    LastName    VARCHAR,",
+    "    FirstName   VARCHAR,",
+    "    Address1    VARCHAR,",
+    "    PostalCode  VARCHAR,",
+    "    MobilePhone VARCHAR",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB08-C001-B1-load",
+   "inventory": "NB08-C001-B1",
+   "sql": [
+    "INSERT INTO staging.ImportText",
+    "SELECT *",
+    "FROM read_csv(",
+    "    coalesce(getvariable('data_dir'), 'data') || '/import_customers.csv',",
+    "    all_varchar = true",
+    ");"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[34]]}
+  },
+  {
+   "id": "NB08-C001-B1-null",
+   "inventory": "NB08-C001-B1",
+   "sql": [
+    "SELECT",
+    "    count(*) FILTER (WHERE LastName IS NULL)  AS \"Real NULLs\",",
+    "    count(*) FILTER (WHERE LastName = 'NULL') AS \"Text 'NULL'\",",
+    "    count(*) FILTER (WHERE LastName IS NULL OR LastName = 'NULL') AS \"Both\"",
+    "FROM staging.ImportText;"
+   ],
+   "expect": {"columns": ["Real NULLs", "Text 'NULL'", "Both"], "rows": [[0, 3, 3]]}
+  },
+  {
+   "id": "NB08-C001-B1-bytes",
+   "inventory": "NB08-C001-B1",
+   "sql": [
+    "SELECT",
+    "    octet_length(content)                  AS \"Bytes\",",
+    "    length(decode(content))                AS \"Characters\",",
+    "    octet_length(content) = 1925           AS \"Same As The Host File?\"",
+    "FROM read_blob(coalesce(getvariable('data_dir'), 'data') || '/import_customers.csv');"
+   ],
+   "expect": {"columns": ["Bytes", "Characters", "Same As The Host File?"], "rows": [[1925, 1925, true]]}
+  },
+  {
+   "id": "NB08-C001-F1",
+   "inventory": "NB08-C001-F1",
+   "sql": [
+    "SELECT column_name, column_type",
+    "FROM (DESCRIBE SELECT * FROM read_csv('exercises/cases/08/wizard_sample.csv'));"
+   ],
+   "expect": {
+    "columns": ["column_name", "column_type"],
+    "rows": [["id", "BIGINT"], ["zip_leading", "VARCHAR"], ["zip_plain", "BIGINT"], ["taxid", "BIGINT"], ["name", "VARCHAR"]]
+   }
+  },
+  {
+   "id": "NB08-C001-F2",
+   "inventory": "NB08-C001-F2",
+   "sql": [
+    "SELECT column_name, column_type",
+    "FROM (DESCRIBE SELECT * FROM read_csv('exercises/cases/08/wizard_sample.csv', all_varchar = true));"
+   ],
+   "expect": {
+    "columns": ["column_name", "column_type"],
+    "rows": [["id", "VARCHAR"], ["zip_leading", "VARCHAR"], ["zip_plain", "VARCHAR"], ["taxid", "VARCHAR"], ["name", "VARCHAR"]]
+   }
+  },
+  {
+   "id": "NB08-C001-F1-zero",
+   "inventory": "NB08-C001-F1",
+   "sql": [
+    "SELECT",
+    "    '02134'                                AS \"Original\",",
+    "    CAST(CAST('02134' AS BIGINT) AS VARCHAR) AS \"After A Numeric Type\",",
+    "    '02134' = CAST(CAST('02134' AS BIGINT) AS VARCHAR) AS \"Still Equal?\";"
+   ],
+   "expect": {"columns": ["Original", "After A Numeric Type", "Still Equal?"], "rows": [["02134", "2134", false]]}
+  },
+  {
+   "id": "NB08-C003",
+   "inventory": "NB08-C003",
+   "sql": [
+    "/*",
+    "   chr(9) is the TAB character (code point 9)",
+    "*/",
+    "WITH v AS (SELECT chr(9) || chr(9) || 'Mortimer' AS FirstName)",
+    "SELECT",
+    "    '''' || FirstName || ''''       AS \"Before TRIM\",",
+    "    '''' || trim(FirstName) || '''' AS \"After TRIM (Wha?)\",",
+    "    length(FirstName)               AS \"Length Before\",",
+    "    length(trim(FirstName))         AS \"Length After\",",
+    "    list_transform(string_split(trim(FirstName), ''), lambda c: unicode(c))[1:3] AS \"First 3 Code Points\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Before TRIM", "After TRIM (Wha?)", "Length Before", "Length After", "First 3 Code Points"],
+    "rows": [["'\t\tMortimer'", "'\t\tMortimer'", 10, 10, [9, 9, 77]]]
+   }
+  },
+  {
+   "id": "NB08-C003-chars",
+   "inventory": "NB08-C003",
+   "sql": [
+    "WITH v AS (SELECT chr(9) || chr(9) || 'Mortimer' AS FirstName)",
+    "SELECT",
+    "    '''' || FirstName || ''''                AS \"Before TRIM\",",
+    "    '''' || trim(FirstName, chr(9)) || '''' AS \"After TRIM With Characters\",",
+    "    length(trim(FirstName, chr(9)))          AS \"Length After\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Before TRIM", "After TRIM With Characters", "Length After"],
+    "rows": [["'\t\tMortimer'", "'Mortimer'", 8]]
+   }
+  },
+  {
+   "id": "NB08-C003-kinds",
+   "inventory": "NB08-C003",
+   "sql": [
+    "SELECT",
+    "    Input,",
+    "    length(s)                      AS \"Length\",",
+    "    length(trim(s))                AS \"Length After TRIM\",",
+    "    length(trim(s)) < length(s)    AS \"TRIM Removed Something?\"",
+    "FROM (VALUES",
+    "    ('NULL',       CAST(NULL AS VARCHAR)),",
+    "    ('empty',      ''),",
+    "    ('plain',      'Mortimer'),",
+    "    ('tab',        chr(9)    || 'Mortimer'),",
+    "    ('nbsp',       chr(160)  || 'Mortimer'),",
+    "    ('em space',   chr(8195) || 'Mortimer'),",
+    "    ('zero-width', chr(8203) || 'Mortimer')",
+    ") AS t(Input, s);"
+   ],
+   "expect": {
+    "columns": ["Input", "Length", "Length After TRIM", "TRIM Removed Something?"],
+    "rows": [
+     ["NULL", null, null, null],
+     ["empty", 0, 0, false],
+     ["plain", 8, 8, false],
+     ["tab", 9, 9, false],
+     ["nbsp", 9, 8, true],
+     ["em space", 9, 8, true],
+     ["zero-width", 9, 9, false]
+    ]
+   }
+  },
+  {
+   "id": "NB08-C006",
+   "inventory": "NB08-C006",
+   "sql": [
+    "WITH v AS (SELECT chr(9) || chr(9) || 'Mortimer' AS FirstName)",
+    "SELECT",
+    "    '''' || FirstName || '''' AS \"Before TRIM\",",
+    "    /*",
+    "       Translate any TAB (chr(9)) characters to spaces, then TRIM.",
+    "    */",
+    "    '''' || trim(translate(FirstName, chr(9), ' ')) || '''' AS \"After TRIM (Better)\",",
+    "    length(FirstName)                                       AS \"Length Before\",",
+    "    length(trim(translate(FirstName, chr(9), ' ')))         AS \"Length After\",",
+    "    list_transform(string_split(trim(translate(FirstName, chr(9), ' ')), ''), lambda c: unicode(c))[1:3] AS \"First 3 Code Points\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Before TRIM", "After TRIM (Better)", "Length Before", "Length After", "First 3 Code Points"],
+    "rows": [["'\t\tMortimer'", "'Mortimer'", 10, 8, [77, 111, 114]]]
+   }
+  },
+  {
+   "id": "NB08-C009",
+   "inventory": "NB08-C009",
+   "sql": [
+    "/*",
+    "   Now with a leading em space to show we are outside of ASCII range",
+    "*/",
+    "WITH v AS (SELECT chr(8195) || 'Mortimer' AS FirstName)",
+    "SELECT",
+    "    '''' || FirstName || ''''                                  AS \"Before TRIM\",",
+    "    '''' || trim(translate(FirstName, chr(8195), ' ')) || '''' AS \"After TRIM (Unicode!)\",",
+    "    unicode(FirstName)                                         AS \"First Code Point Before\",",
+    "    unicode(trim(translate(FirstName, chr(8195), ' ')))        AS \"First Code Point After\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Before TRIM", "After TRIM (Unicode!)", "First Code Point Before", "First Code Point After"],
+    "rows": [["' Mortimer'", "'Mortimer'", 8195, 77]]
+   }
+  },
+  {
+   "id": "NB08-C009-trim",
+   "inventory": "NB08-C009",
+   "sql": [
+    "WITH v AS (SELECT chr(8195) || 'Mortimer' AS FirstName)",
+    "SELECT",
+    "    length(FirstName)       AS \"Length Before\",",
+    "    length(trim(FirstName)) AS \"Length After Plain TRIM\",",
+    "    unicode(trim(FirstName)) AS \"First Code Point After\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Length Before", "Length After Plain TRIM", "First Code Point After"],
+    "rows": [[9, 8, 77]]
+   }
+  },
+  {
+   "id": "NB08-C012",
+   "inventory": "NB08-C012",
+   "sql": [
+    "WITH v AS (SELECT chr(8195) || 'Mortimer' AS FirstName)",
+    "SELECT",
+    "    '''' || FirstName || '''' AS \"Before TRIM\",",
+    "    '''' || trim(translate(FirstName,",
+    "                /*",
+    "                   31 \"space-like\" code points",
+    "                */",
+    "                array_to_string(list_transform([",
+    "                    9, 10, 11, 12, 13, 32, 133,",
+    "                    160, 5760, 6158,",
+    "                    8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199,",
+    "                    8200, 8201, 8202, 8203, 8204, 8205,",
+    "                    8232, 8233, 8239, 8287, 8288,",
+    "                    12288, 65279",
+    "                ], lambda x: chr(x)), ''),",
+    "                /*",
+    "                   31 spaces to translate to",
+    "                */",
+    "                repeat(' ', 31))) || '''' AS \"After TRIM (Unicode!)\",",
+    "    length(FirstName) AS \"Length Before\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Before TRIM", "After TRIM (Unicode!)", "Length Before"],
+    "rows": [["' Mortimer'", "'Mortimer'", 9]]
+   }
+  },
+  {
+   "id": "NB08-C012-count",
+   "inventory": "NB08-C012",
+   "sql": [
+    "SELECT length(space_like()) AS \"How Many Space-Like Characters?\";"
+   ],
+   "expect": {"columns": ["How Many Space-Like Characters?"], "rows": [[31]]}
+  },
+  {
+   "id": "NB08-C012-embedded",
+   "inventory": "NB08-C012",
+   "sql": [
+    "/*",
+    "   A zero-width space inside the name. space_like() is the same list of 31",
+    "   characters as the case above.",
+    "*/",
+    "WITH v AS (SELECT 'Mor' || chr(8203) || 'timer' AS FirstName)",
+    "SELECT",
+    "    length(FirstName) AS \"Length Before\",",
+    "    translate(FirstName, space_like(), repeat(' ', 31)) AS \"After TRANSLATE\",",
+    "    length(translate(FirstName, space_like(), repeat(' ', 31))) AS \"Length After TRANSLATE\",",
+    "    replace(translate(FirstName, space_like(), repeat(' ', 31)), ' ', '') AS \"After REPLACE\",",
+    "    length(replace(translate(FirstName, space_like(), repeat(' ', 31)), ' ', '')) AS \"Length After REPLACE\",",
+    "    replace(translate(FirstName, space_like(), repeat(' ', 31)), ' ', '') = 'Mortimer' AS \"Matches?\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Length Before", "After TRANSLATE", "Length After TRANSLATE", "After REPLACE", "Length After REPLACE", "Matches?"],
+    "rows": [[9, "Mor timer", 9, "Mortimer", 8, true]]
+   }
+  },
+  {
+   "id": "NB08-C012-kinds",
+   "inventory": "NB08-C012",
+   "sql": [
+    "SELECT",
+    "    Input,",
+    "    length(s)                                                           AS \"Length\",",
+    "    length(trim(translate(s, space_like(), repeat(' ', 31))))          AS \"Length After\",",
+    "    trim(translate(s, space_like(), repeat(' ', 31))) = 'Mortimer'     AS \"Matches?\"",
+    "FROM (VALUES",
+    "    ('NULL',       CAST(NULL AS VARCHAR)),",
+    "    ('empty',      ''),",
+    "    ('plain',      'Mortimer'),",
+    "    ('tab',        chr(9)    || 'Mortimer'),",
+    "    ('nbsp',       chr(160)  || 'Mortimer'),",
+    "    ('em space',   chr(8195) || 'Mortimer'),",
+    "    ('zero-width', chr(8203) || 'Mortimer')",
+    ") AS t(Input, s);"
+   ],
+   "expect": {
+    "columns": ["Input", "Length", "Length After", "Matches?"],
+    "rows": [
+     ["NULL", null, null, null],
+     ["empty", 0, 0, false],
+     ["plain", 8, 8, true],
+     ["tab", 9, 8, true],
+     ["nbsp", 9, 8, true],
+     ["em space", 9, 8, true],
+     ["zero-width", 9, 8, true]
+    ]
+   }
+  },
+  {
+   "id": "NB08-C016",
+   "inventory": "NB08-C016",
+   "sql": [
+    "SELECT count(*) AS \"How Many Collations?\" FROM pragma_collations();"
+   ],
+   "expect": {"columns": ["How Many Collations?"], "row_count": 1}
+  },
+  {
+   "id": "NB08-C016-lot",
+   "inventory": "NB08-C016",
+   "sql": [
+    "SELECT count(*) > 100 AS \"More Than 100?\" FROM pragma_collations();"
+   ],
+   "expect": {"columns": ["More Than 100?"], "rows": [[true]]}
+  },
+  {
+   "id": "NB08-C019",
+   "inventory": "NB08-C019",
+   "sql": [
+    "SELECT collname AS \"Collation Name\"",
+    "FROM pragma_collations()",
+    "WHERE collname IN ('nocase', 'noaccent', 'nfc', 'de', 'fr')",
+    "ORDER BY collname;"
+   ],
+   "expect": {"columns": ["Collation Name"], "rows": [["de"], ["fr"], ["nfc"], ["noaccent"], ["nocase"]]}
+  },
+  {
+   "id": "NB08-C022",
+   "inventory": "NB08-C022",
+   "sql": [
+    "SELECT",
+    "    CASE current_setting('default_collation') WHEN '' THEN 'binary' ELSE current_setting('default_collation') END AS \"Default DuckDB Collation\",",
+    "    'Snedley' = 'SNEDLEY'                     AS \"Equal By Default?\",",
+    "    'Snedley' COLLATE NOCASE = 'SNEDLEY'      AS \"Equal With NOCASE?\",",
+    "    'Garcia' = 'García'                     AS \"Accent Equal By Default?\",",
+    "    'Garcia' = 'García' COLLATE NOACCENT    AS \"Accent Equal With NOACCENT?\";"
+   ],
+   "expect": {
+    "columns": ["Default DuckDB Collation", "Equal By Default?", "Equal With NOCASE?", "Accent Equal By Default?", "Accent Equal With NOACCENT?"],
+    "rows": [["binary", false, true, false, true]]
+   }
+  },
+  {
+   "id": "NB08-C025",
+   "inventory": "NB08-C025",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.CustomerTable;"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB08-C026",
+   "inventory": "NB08-C026",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.ImportTable;"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB08-C028",
+   "inventory": "NB08-C028",
+   "sql": [
+    "/*",
+    "   Create our \"customer\" table. Note the collation.",
+    "*/",
+    "CREATE TABLE staging.CustomerTable",
+    "(",
+    "    LastName  VARCHAR COLLATE NOACCENT,",
+    "    FirstName VARCHAR COLLATE NOACCENT",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB08-C028-insert",
+   "inventory": "NB08-C028",
+   "sql": [
+    "INSERT INTO staging.CustomerTable VALUES ('Snedley', 'Mortimer');"
+   ],
+   "expect": {"rows": [[1]]}
+  },
+  {
+   "id": "NB08-C029",
+   "inventory": "NB08-C029",
+   "sql": [
+    "/*",
+    "   Create our \"import\" table - values are the same, yes?",
+    "   But note the different collation!",
+    "*/",
+    "CREATE TABLE staging.ImportTable",
+    "(",
+    "    LastName  VARCHAR COLLATE NOCASE,",
+    "    FirstName VARCHAR COLLATE NOCASE",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB08-C029-insert",
+   "inventory": "NB08-C029",
+   "sql": [
+    "INSERT INTO staging.ImportTable VALUES ('Snedley', 'Mortimer');"
+   ],
+   "expect": {"rows": [[1]]}
+  },
+  {
+   "id": "NB08-C032",
+   "inventory": "NB08-C032",
+   "sql": [
+    "SELECT * FROM staging.CustomerTable;"
+   ],
+   "expect": {"columns": ["LastName", "FirstName"], "rows": [["Snedley", "Mortimer"]]}
+  },
+  {
+   "id": "NB08-C035",
+   "inventory": "NB08-C035",
+   "sql": [
+    "SELECT * FROM staging.ImportTable;"
+   ],
+   "expect": {"columns": ["LastName", "FirstName"], "rows": [["Snedley", "Mortimer"]]}
+  },
+  {
+   "id": "NB08-C038",
+   "inventory": "NB08-C038",
+   "sql": [
+    "SELECT",
+    "    count(*) AS \"Number of Matches\"",
+    "FROM staging.CustomerTable C",
+    "INNER JOIN staging.ImportTable I ON",
+    "    C.LastName = I.LastName",
+    "    AND C.FirstName = I.FirstName;"
+   ],
+   "expect": {"error": "different collation"}
+  },
+  {
+   "id": "NB08-C040",
+   "inventory": "NB08-C040",
+   "sql": [
+    "SELECT",
+    "    count(*) AS \"Number of Matches\"",
+    "FROM staging.CustomerTable C",
+    "INNER JOIN staging.ImportTable I ON",
+    "        /*",
+    "           Specifying the import table's collation on the customer table",
+    "           columns.",
+    "        */",
+    "        C.LastName  COLLATE NOCASE = I.LastName",
+    "    AND C.FirstName COLLATE NOCASE = I.FirstName;"
+   ],
+   "expect": {"columns": ["Number of Matches"], "rows": [[1]]}
+  },
+  {
+   "id": "NB08-C043",
+   "inventory": "NB08-C043",
+   "sql": [
+    "SELECT",
+    "    count(*) AS \"Number of Matches\"",
+    "FROM staging.CustomerTable C",
+    "INNER JOIN staging.ImportTable I ON",
+    "        /*",
+    "           Specifying the customer table's collation on the import table",
+    "           columns.",
+    "        */",
+    "        C.LastName  = I.LastName  COLLATE NOACCENT",
+    "    AND C.FirstName = I.FirstName COLLATE NOACCENT;"
+   ],
+   "expect": {"columns": ["Number of Matches"], "rows": [[1]]}
+  },
+  {
+   "id": "NB08-C046",
+   "inventory": "NB08-C046",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.CustomerTable;"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB08-C047",
+   "inventory": "NB08-C047",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.ImportTable;"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB08-C050",
+   "inventory": "NB08-C050",
+   "sql": [
+    "WITH v AS",
+    "(",
+    "    SELECT",
+    "        /*",
+    "           Maybe the incoming date is not WRONG - it just is not in your locale!",
+    "        */",
+    "        '1 de abril de 1990'          AS SpanishDOB,",
+    "        /*",
+    "           The incoming data turns out to be in hex, but you think it is numeric.",
+    "           Common with keys.",
+    "        */",
+    "        '0x123ABC'                    AS CustomerId,",
+    "        /*",
+    "           Middle name is often missing.",
+    "        */",
+    "        CAST(NULL AS VARCHAR)         AS MiddleName",
+    ")",
+    "SELECT",
+    "    try_strptime(SpanishDOB, '%B %d, %Y') IS NOT NULL AS \"Valid Date?\",",
+    "    try_cast(CustomerId AS INTEGER) IS NOT NULL        AS \"Castable To INT?\",",
+    "    regexp_matches(CustomerId, '^[0-9]+$')             AS \"Digits Only?\",",
+    "    /*",
+    "       Users do not like seeing NULLs, so typically coalesce them out.",
+    "    */",
+    "    coalesce(MiddleName, '')                           AS \"Middle Name\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Valid Date?", "Castable To INT?", "Digits Only?", "Middle Name"],
+    "rows": [[false, true, false, ""]]
+   }
+  },
+  {
+   "id": "NB08-C053",
+   "inventory": "NB08-C053",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.ImportTable;"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB08-C055",
+   "inventory": "NB08-C055",
+   "sql": [
+    "/*",
+    "   Our \"import\" table.",
+    "*/",
+    "CREATE TABLE staging.ImportTable",
+    "(",
+    "    CustomerId VARCHAR,",
+    "    LastName   VARCHAR,",
+    "    FirstName  VARCHAR,",
+    "    MiddleName VARCHAR,",
+    "    DOB        VARCHAR",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB08-C056",
+   "inventory": "NB08-C056",
+   "sql": [
+    "/*",
+    "   Populate a problem record. Note leaving out MiddleName, so it will get NULL.",
+    "*/",
+    "INSERT INTO staging.ImportTable (CustomerId, LastName, FirstName, DOB)",
+    "    VALUES ('0x123ABG', 'Snedley', 'Mortimer', '1 de abril de 1990');"
+   ],
+   "expect": {"rows": [[1]]}
+  },
+  {
+   "id": "NB08-C056-good",
+   "inventory": "NB08-C056",
+   "sql": [
+    "/*",
+    "   Now populate a good record.",
+    "*/",
+    "INSERT INTO staging.ImportTable (CustomerId, LastName, FirstName, MiddleName, DOB)",
+    "    VALUES ('0x123ABC', 'Snedley', 'Mortimer', 'J', 'April 1, 1990');"
+   ],
+   "expect": {"rows": [[1]]}
+  },
+  {
+   "id": "NB08-C058",
+   "inventory": "NB08-C058",
+   "sql": [
+    "SELECT * FROM staging.ImportTable;"
+   ],
+   "expect": {
+    "columns": ["CustomerId", "LastName", "FirstName", "MiddleName", "DOB"],
+    "rows": [
+     ["0x123ABG", "Snedley", "Mortimer", null, "1 de abril de 1990"],
+     ["0x123ABC", "Snedley", "Mortimer", "J", "April 1, 1990"]
+    ]
+   }
+  },
+  {
+   "id": "NB08-C061",
+   "inventory": "NB08-C061",
+   "sql": [
+    "/*",
+    "   NormalizedCustomer represents an approach we could use to",
+    "   make a view with the same logic as this CTE to guard against",
+    "   bad incoming data.",
+    "*/",
+    "WITH NormalizedCustomer",
+    "AS",
+    "(",
+    "    SELECT",
+    "        /*",
+    "           If the id does not come in as a valid number or a hex",
+    "           constant, force it to 0.",
+    "        */",
+    "        coalesce(try_cast(CustomerId AS INTEGER), 0)         AS \"Customer Id\",",
+    "        LastName                                             AS \"Last Name\",",
+    "        left(FirstName, 1)                                   AS \"First Initial\",",
+    "        /*",
+    "           Users hate NULLs.",
+    "        */",
+    "        left(coalesce(MiddleName, ''), 1)                    AS \"Middle Name\",",
+    "        CAST(try_strptime(DOB, '%B %d, %Y') AS DATE)         AS \"DOB\",",
+    "        try_strptime(DOB, '%B %d, %Y') IS NOT NULL           AS \"Valid DOB?\"",
+    "    FROM staging.ImportTable",
+    ")",
+    "SELECT",
+    "    *",
+    "FROM NormalizedCustomer;"
+   ],
+   "expect": {
+    "columns": ["Customer Id", "Last Name", "First Initial", "Middle Name", "DOB", "Valid DOB?"],
+    "rows": [
+     [0, "Snedley", "M", "", null, false],
+     [1194684, "Snedley", "M", "J", "1990-04-01", true]
+    ]
+   }
+  },
+  {
+   "id": "NB08-C061-empty",
+   "inventory": "NB08-C061",
+   "sql": [
+    "SELECT",
+    "    CASE",
+    "        WHEN try_strptime(DOB, '%B %d, %Y') IS NOT NULL THEN CAST(try_strptime(DOB, '%B %d, %Y') AS DATE)",
+    "        ELSE ''",
+    "    END AS \"DOB\"",
+    "FROM staging.ImportTable;"
+   ],
+   "expect": {"error": "Conversion Error"}
+  },
+  {
+   "id": "NB08-C064",
+   "inventory": "NB08-C064",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.ImportTable;"
+   ],
+   "expect": {"row_count": 0}
+  }
+ ]
+}

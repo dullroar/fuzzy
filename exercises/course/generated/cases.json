@@ -1,0 +1,980 @@
+{
+ "section": "generated",
+ "setup": [
+  "CREATE OR REPLACE VIEW course.EnhancedCustomer\nAS\nWITH NormalizeCustomer\nAS\n(\n    SELECT\n        replace(translate(LastName, '''-.,', '    '), ' ', '')      AS \"LastName\",\n        left(FirstName, 1)                                          AS \"FirstInitial\",\n        left(replace(translate(Street, '.,-', '   '), ' ', ''), 10) AS \"Street\",\n        replace(translate(City, '''-.,', '    '), ' ', '')          AS \"City\",\n        coalesce(State, '')                                         AS \"State\",     -- Users hate NULLs\n        coalesce(ZIP, '')                                           AS \"ZIP\",\n        CASE\n            WHEN Phone IS NULL THEN ''\n            WHEN length(Phone) < 10 THEN ''\n            ELSE left(replace(translate(Phone, '()-', '   '), ' ', ''), 10)\n        END                                                         AS \"Phone\",\n        coalesce(TotalPurchases, 0)                                 AS \"TotalPurchases\",\n        coalesce(TotalSpent, 0.0)                                   AS \"TotalSpent\" -- Just a different way\n    FROM course.Customer\n),\n-- ETL Step 2 - Enhance the data by pulling out elements for separate consideration.\nEnhanceCustomer\nAS\n(\n    SELECT\n        CASE\n            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')\n                THEN left(LastName, length(LastName) - 2)\n            WHEN upper(right(LastName, 3)) IN ('III')\n                THEN left(LastName, length(LastName) - 3)\n            ELSE LastName\n        END                                               AS \"LastName\",\n        CASE\n            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')\n                THEN right(LastName, 2)\n            WHEN upper(right(LastName, 3)) IN ('III')\n                THEN right(LastName, 3)\n            ELSE ''\n        END                                               AS \"Suffix\",\n        FirstInitial,\n        Street,\n        City,\n        State,\n        ZIP,\n        left(Phone, 3)                                    AS \"Area Code\",\n        Phone,\n        TotalPurchases,\n        TotalSpent\n    FROM NormalizeCustomer\n)\n-- ETL Step 3 - Work with the cleaned data.\nSELECT * FROM EnhanceCustomer",
+  "CREATE OR REPLACE TABLE course.XMLDemo AS\nSELECT\n    '<Customer>\n         <LastName>Snedley</LastName>\n         <FirstName>Mortimer</FirstName>\n     </Customer>' AS \"ImportLine\"",
+  "CREATE OR REPLACE TABLE course.JSONDemo AS\nSELECT\n    '{\n        \"customer\":\n        {\n            \"lastName\": \"Snedley\",\n            \"firstName\": \"Clive\"\n        }\n     }' AS \"ImportLine\""
+ ],
+ "cases": [
+  {
+   "id": "X16-00",
+   "inventory": "FILE:Course/16-Code-XML.sql",
+   "file": "Course/16-Code-XML.sql",
+   "sql": [
+    "SELECT * FROM course.XMLDemo"
+   ],
+   "expect": {
+    "columns": [
+     "ImportLine"
+    ],
+    "rows": [
+     [
+      "<Customer>\n         <LastName>Snedley</LastName>\n         <FirstName>Mortimer</FirstName>\n     </Customer>"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "X16-01",
+   "inventory": "FILE:Course/16-Code-XML.sql",
+   "file": "Course/16-Code-XML.sql",
+   "sql": [
+    "SELECT",
+    "    table_name                AS \"Table name\",",
+    "    column_name               AS \"Column name\",",
+    "    data_type                 AS \"Type name\",",
+    "    character_maximum_length  AS \"Max data length\"",
+    "FROM information_schema.columns",
+    "WHERE",
+    "    table_schema = 'course'",
+    "    AND column_name = 'ImportLine'",
+    "ORDER BY table_name"
+   ],
+   "expect": {
+    "columns": [
+     "Table name",
+     "Column name",
+     "Type name",
+     "Max data length"
+    ],
+    "rows": [
+     [
+      "JSONDemo",
+      "ImportLine",
+      "VARCHAR",
+      null
+     ],
+     [
+      "XMLDemo",
+      "ImportLine",
+      "VARCHAR",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "X16-02",
+   "inventory": "FILE:Course/16-Code-XML.sql",
+   "file": "Course/16-Code-XML.sql",
+   "sql": [
+    "SELECT",
+    "    regexp_extract(ImportLine, '<LastName>(.*?)</LastName>', 1)   AS \"LastName\",",
+    "    regexp_extract(ImportLine, '<FirstName>(.*?)</FirstName>', 1) AS \"FirstName\"",
+    "FROM course.XMLDemo;",
+    "",
+    "-- Hint: You can do similar with JSON data! Let's do that for the lab!"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "Mortimer"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17-00",
+   "inventory": "FILE:Course/17-Code-SQL-Generating-SQL.sql",
+   "file": "Course/17-Code-SQL-Generating-SQL.sql",
+   "sql": [
+    "WITH TablesAndViews",
+    "AS",
+    "(",
+    "    SELECT",
+    "        schema_name AS TableSchema,",
+    "        table_name  AS TableOrViewName",
+    "    FROM duckdb_tables()",
+    "    WHERE",
+    "        NOT internal",
+    "        AND schema_name = 'course'",
+    "    UNION ALL",
+    "    SELECT",
+    "        schema_name,",
+    "        view_name",
+    "    FROM duckdb_views()",
+    "    WHERE",
+    "        NOT internal",
+    "        AND schema_name = 'course'",
+    "),",
+    "ColumnNames",
+    "AS",
+    "(",
+    "    SELECT",
+    "        T.TableSchema,",
+    "        T.TableOrViewName,",
+    "        C.column_name  AS ColumnName,",
+    "        C.column_index AS ColumnId",
+    "    FROM duckdb_columns() AS C",
+    "    INNER JOIN TablesAndViews AS T ON",
+    "        C.schema_name = T.TableSchema",
+    "        AND C.table_name = T.TableOrViewName",
+    ")",
+    "SELECT",
+    "    'SELECT \"' ||",
+    "    string_agg(ColumnName, '\", \"' ORDER BY ColumnId) ||",
+    "    '\" FROM ' || TableSchema || '.' || TableOrViewName || ' LIMIT 10;'",
+    "    AS \"-- Generated SELECT Statements!\"",
+    "FROM ColumnNames",
+    "GROUP BY TableSchema, TableOrViewName",
+    "ORDER BY TableSchema, TableOrViewName"
+   ],
+   "expect": {
+    "columns": [
+     "-- Generated SELECT Statements!"
+    ],
+    "rows": [
+     [
+      "SELECT \"LastName\", \"FirstName\", \"Street\", \"City\", \"State\", \"ZIP\", \"Phone\", \"TotalPurchases\", \"TotalSpent\" FROM course.Customer LIMIT 10;"
+     ],
+     [
+      "SELECT \"LastName\", \"Suffix\", \"FirstInitial\", \"Street\", \"City\", \"State\", \"ZIP\", \"Area Code\", \"Phone\", \"TotalPurchases\", \"TotalSpent\" FROM course.EnhancedCustomer LIMIT 10;"
+     ],
+     [
+      "SELECT \"ImportLine\" FROM course.JSONDemo LIMIT 10;"
+     ],
+     [
+      "SELECT \"LastName\", \"FirstName\", \"Street\", \"City\", \"State\", \"ZIP\", \"Phone\" FROM course.MarketingList LIMIT 10;"
+     ],
+     [
+      "SELECT \"ImportLine\" FROM course.XMLDemo LIMIT 10;"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17-01",
+   "inventory": "FILE:Course/17-Code-SQL-Generating-SQL.sql",
+   "file": "Course/17-Code-SQL-Generating-SQL.sql",
+   "sql": [
+    "WITH Tables",
+    "AS",
+    "(",
+    "    SELECT",
+    "        schema_name AS SchemaName,",
+    "        table_name  AS TableName",
+    "    FROM duckdb_tables()",
+    "    WHERE",
+    "        NOT internal",
+    "        AND schema_name = 'course'",
+    "),",
+    "ColumnNames",
+    "AS",
+    "(",
+    "    SELECT",
+    "        T.SchemaName,",
+    "        T.TableName,",
+    "        C.column_name  AS ColumnName,",
+    "        C.column_index AS ColumnId,",
+    "        C.data_type    AS DataType,",
+    "        C.is_nullable  AS Nullable",
+    "    FROM duckdb_columns() AS C",
+    "    INNER JOIN Tables AS T ON",
+    "        C.schema_name = T.SchemaName",
+    "        AND C.table_name = T.TableName",
+    ")",
+    "SELECT",
+    "    'CREATE OR REPLACE TABLE backup.' || TableName || ' (' ||",
+    "    string_agg(",
+    "        '\"' || ColumnName || '\" ' || DataType ||",
+    "        CASE WHEN Nullable THEN '' ELSE ' NOT NULL' END,",
+    "        ', ' ORDER BY ColumnId) ||",
+    "    ');'                                  AS \"-- Generated CREATE statements!\"",
+    "FROM ColumnNames",
+    "GROUP BY SchemaName, TableName",
+    "ORDER BY SchemaName, TableName"
+   ],
+   "expect": {
+    "columns": [
+     "-- Generated CREATE statements!"
+    ],
+    "rows": [
+     [
+      "CREATE OR REPLACE TABLE backup.Customer (\"LastName\" VARCHAR, \"FirstName\" VARCHAR, \"Street\" VARCHAR, \"City\" VARCHAR, \"State\" VARCHAR, \"ZIP\" VARCHAR, \"Phone\" VARCHAR, \"TotalPurchases\" INTEGER, \"TotalSpent\" DECIMAL(12,2));"
+     ],
+     [
+      "CREATE OR REPLACE TABLE backup.JSONDemo (\"ImportLine\" VARCHAR);"
+     ],
+     [
+      "CREATE OR REPLACE TABLE backup.MarketingList (\"LastName\" VARCHAR, \"FirstName\" VARCHAR, \"Street\" VARCHAR, \"City\" VARCHAR, \"State\" VARCHAR, \"ZIP\" VARCHAR, \"Phone\" VARCHAR);"
+     ],
+     [
+      "CREATE OR REPLACE TABLE backup.XMLDemo (\"ImportLine\" VARCHAR);"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17-02",
+   "inventory": "FILE:Course/17-Code-SQL-Generating-SQL.sql",
+   "file": "Course/17-Code-SQL-Generating-SQL.sql",
+   "sql": [
+    "WITH Tables",
+    "AS",
+    "(",
+    "    SELECT",
+    "        schema_name AS SchemaName,",
+    "        table_name  AS TableName",
+    "    FROM duckdb_tables()",
+    "    WHERE",
+    "        NOT internal",
+    "        AND schema_name = 'course'",
+    "),",
+    "ColumnNames",
+    "AS",
+    "(",
+    "    SELECT",
+    "        T.SchemaName,",
+    "        T.TableName,",
+    "        C.column_name  AS ColumnName,",
+    "        C.column_index AS ColumnId",
+    "    FROM duckdb_columns() AS C",
+    "    INNER JOIN Tables AS T ON",
+    "        C.schema_name = T.SchemaName",
+    "        AND C.table_name = T.TableName",
+    ")",
+    "SELECT",
+    "    'SELECT ''INSERT INTO backup.' || TableName || ' VALUES('' || ' ||",
+    "    string_agg(",
+    "        'coalesce(chr(39) || replace(CAST(\"' || ColumnName || '\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), ''NULL'')',",
+    "        ' || '', '' || ' ORDER BY ColumnId) ||",
+    "    ' || '');'' AS \"-- Generated INSERTs!\" FROM ' || SchemaName || '.' || TableName || ' ORDER BY 1;'",
+    "                                          AS \"-- Generate INSERT Statements!\"",
+    "FROM ColumnNames",
+    "GROUP BY SchemaName, TableName",
+    "ORDER BY SchemaName, TableName"
+   ],
+   "expect": {
+    "columns": [
+     "-- Generate INSERT Statements!"
+    ],
+    "rows": [
+     [
+      "SELECT 'INSERT INTO backup.Customer VALUES(' || coalesce(chr(39) || replace(CAST(\"LastName\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"FirstName\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"Street\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"City\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"State\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"ZIP\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"Phone\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"TotalPurchases\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"TotalSpent\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ');' AS \"-- Generated INSERTs!\" FROM course.Customer ORDER BY 1;"
+     ],
+     [
+      "SELECT 'INSERT INTO backup.JSONDemo VALUES(' || coalesce(chr(39) || replace(CAST(\"ImportLine\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ');' AS \"-- Generated INSERTs!\" FROM course.JSONDemo ORDER BY 1;"
+     ],
+     [
+      "SELECT 'INSERT INTO backup.MarketingList VALUES(' || coalesce(chr(39) || replace(CAST(\"LastName\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"FirstName\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"Street\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"City\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"State\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"ZIP\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"Phone\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ');' AS \"-- Generated INSERTs!\" FROM course.MarketingList ORDER BY 1;"
+     ],
+     [
+      "SELECT 'INSERT INTO backup.XMLDemo VALUES(' || coalesce(chr(39) || replace(CAST(\"ImportLine\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ');' AS \"-- Generated INSERTs!\" FROM course.XMLDemo ORDER BY 1;"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17a-00",
+   "inventory": "FILE:Course/17a-Code-Generated-CREATEs.sql",
+   "file": "Course/17a-Code-Generated-CREATEs.sql",
+   "sql": [
+    "CREATE SCHEMA IF NOT EXISTS backup"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": []
+   }
+  },
+  {
+   "id": "G17a-01",
+   "inventory": "FILE:Course/17a-Code-Generated-CREATEs.sql",
+   "file": "Course/17a-Code-Generated-CREATEs.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE backup.Customer (\"LastName\" VARCHAR, \"FirstName\" VARCHAR, \"Street\" VARCHAR, \"City\" VARCHAR, \"State\" VARCHAR, \"ZIP\" VARCHAR, \"Phone\" VARCHAR, \"TotalPurchases\" INTEGER, \"TotalSpent\" DECIMAL(12,2))"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": []
+   }
+  },
+  {
+   "id": "G17a-02",
+   "inventory": "FILE:Course/17a-Code-Generated-CREATEs.sql",
+   "file": "Course/17a-Code-Generated-CREATEs.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE backup.JSONDemo (\"ImportLine\" VARCHAR)"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": []
+   }
+  },
+  {
+   "id": "G17a-03",
+   "inventory": "FILE:Course/17a-Code-Generated-CREATEs.sql",
+   "file": "Course/17a-Code-Generated-CREATEs.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE backup.MarketingList (\"LastName\" VARCHAR, \"FirstName\" VARCHAR, \"Street\" VARCHAR, \"City\" VARCHAR, \"State\" VARCHAR, \"ZIP\" VARCHAR, \"Phone\" VARCHAR)"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": []
+   }
+  },
+  {
+   "id": "G17a-04",
+   "inventory": "FILE:Course/17a-Code-Generated-CREATEs.sql",
+   "file": "Course/17a-Code-Generated-CREATEs.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE backup.XMLDemo (\"ImportLine\" VARCHAR)"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": []
+   }
+  },
+  {
+   "id": "G17b-00",
+   "inventory": "FILE:Course/17b-Code-Generated-SELECTs-For-Generating-INSERTs.sql",
+   "file": "Course/17b-Code-Generated-SELECTs-For-Generating-INSERTs.sql",
+   "sql": [
+    "SELECT 'INSERT INTO backup.Customer VALUES(' || coalesce(chr(39) || replace(CAST(\"LastName\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"FirstName\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"Street\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"City\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"State\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"ZIP\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"Phone\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"TotalPurchases\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"TotalSpent\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ');' AS \"-- Generated INSERTs!\" FROM course.Customer ORDER BY 1"
+   ],
+   "expect": {
+    "columns": [
+     "-- Generated INSERTs!"
+    ],
+    "rows": [
+     [
+      "INSERT INTO backup.Customer VALUES('Jim', 'Lehmer', '123 Main St', 'Raton', 'NM', NULL, '575-555-2345', '5', '2315.14');"
+     ],
+     [
+      "INSERT INTO backup.Customer VALUES('Jones', 'Steve', 'Box 11, Rural Route HH', 'Podunk', 'MI', '48624', '906 555 3840', '2', '983.45');"
+     ],
+     [
+      "INSERT INTO backup.Customer VALUES('McDunnough Sr', 'Herbert', '897 Sandy Ln', 'Tempe', 'AZ', '85281', '480-555-2057', '7', '16343.25');"
+     ],
+     [
+      "INSERT INTO backup.Customer VALUES('McDunnough', 'Edwina', '897 Sandy Ln', 'Tempe', 'AZ', '85281', '555-2057', NULL, NULL);"
+     ],
+     [
+      "INSERT INTO backup.Customer VALUES('McDunnough', 'Herb', '897 Sandy Lane', 'Tempe', 'AZ', '85281', '480-555-2094', '3', '765.87');"
+     ],
+     [
+      "INSERT INTO backup.Customer VALUES('McDunnough, Jr.', 'Herbert', '897 Sandy Ln', 'Tempe', 'AZ', '85281', '(480) 555-2094', '1', '1092.34');"
+     ],
+     [
+      "INSERT INTO backup.Customer VALUES('Smith Jones', 'Jane', '4356 Blue Street', 'OFallon', 'MO', '63366', NULL, '1', '25.99');"
+     ],
+     [
+      "INSERT INTO backup.Customer VALUES('Smith', 'John', 'One Apple Park Way', 'Cupertino', 'CA', '95014', '(408) 555-9812', '0', '0.00');"
+     ],
+     [
+      "INSERT INTO backup.Customer VALUES('Smith', 'Jon', '2345 Broadway Ave', 'New York', 'NY', '10024', '212-555-5648', '1', '149.95');"
+     ],
+     [
+      "INSERT INTO backup.Customer VALUES('Smith-Jones', 'Jason', '4356 Blue St', 'O''Fallon', 'MO', '63366', '618-555-0148 use this # for Jane, too', '4', '3213.01');"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17b-01",
+   "inventory": "FILE:Course/17b-Code-Generated-SELECTs-For-Generating-INSERTs.sql",
+   "file": "Course/17b-Code-Generated-SELECTs-For-Generating-INSERTs.sql",
+   "sql": [
+    "SELECT 'INSERT INTO backup.JSONDemo VALUES(' || coalesce(chr(39) || replace(CAST(\"ImportLine\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ');' AS \"-- Generated INSERTs!\" FROM course.JSONDemo ORDER BY 1"
+   ],
+   "expect": {
+    "columns": [
+     "-- Generated INSERTs!"
+    ],
+    "rows": [
+     [
+      "INSERT INTO backup.JSONDemo VALUES('{\n        \"customer\":\n        {\n            \"lastName\": \"Snedley\",\n            \"firstName\": \"Clive\"\n        }\n     }');"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17b-02",
+   "inventory": "FILE:Course/17b-Code-Generated-SELECTs-For-Generating-INSERTs.sql",
+   "file": "Course/17b-Code-Generated-SELECTs-For-Generating-INSERTs.sql",
+   "sql": [
+    "SELECT 'INSERT INTO backup.MarketingList VALUES(' || coalesce(chr(39) || replace(CAST(\"LastName\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"FirstName\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"Street\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"City\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"State\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"ZIP\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ', ' || coalesce(chr(39) || replace(CAST(\"Phone\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ');' AS \"-- Generated INSERTs!\" FROM course.MarketingList ORDER BY 1"
+   ],
+   "expect": {
+    "columns": [
+     "-- Generated INSERTs!"
+    ],
+    "rows": [
+     [
+      "INSERT INTO backup.MarketingList VALUES('Jones', 'Steven', 'Rural Route HH, Box 11', 'Podunk', 'MI', '48624', '906-555-3840');"
+     ],
+     [
+      "INSERT INTO backup.MarketingList VALUES('Lehmer', 'James', '123 Main St', 'Raton', 'NM', '87740', '575-555-2345');"
+     ],
+     [
+      "INSERT INTO backup.MarketingList VALUES('McDunnough', 'Edwina', '897 Sandy Ln', 'Tempe', 'AZ', '85281', '480-555-2057');"
+     ],
+     [
+      "INSERT INTO backup.MarketingList VALUES('McDunnough, Jr.', 'Herbert', '897 Sandy Ln', 'Tempe', 'AZ', '85281', '480-555-2094');"
+     ],
+     [
+      "INSERT INTO backup.MarketingList VALUES('McDunnough, Sr.', 'Herbert', '897 Sandy Ln', 'Tempe', 'AZ', '85281', '480-555-2057');"
+     ],
+     [
+      "INSERT INTO backup.MarketingList VALUES('Smith', 'John', '1 Apple Park Way', 'Cupertino', 'CA', '95014', '408-555-9812');"
+     ],
+     [
+      "INSERT INTO backup.MarketingList VALUES('Smith', 'Jon', '2345 Broadway Ave', 'New York', 'NY', '10024', '212-555-5648');"
+     ],
+     [
+      "INSERT INTO backup.MarketingList VALUES('Smith-Jones', 'Jane', '4356 Blue St', 'O''Fallon', 'MO', '63366', '618-555-2340');"
+     ],
+     [
+      "INSERT INTO backup.MarketingList VALUES('Smith-Jones', 'Jason', '4356 Blue St', 'O''Fallon', 'MO', '63366', '618-555-0148');"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17b-03",
+   "inventory": "FILE:Course/17b-Code-Generated-SELECTs-For-Generating-INSERTs.sql",
+   "file": "Course/17b-Code-Generated-SELECTs-For-Generating-INSERTs.sql",
+   "sql": [
+    "SELECT 'INSERT INTO backup.XMLDemo VALUES(' || coalesce(chr(39) || replace(CAST(\"ImportLine\" AS VARCHAR), chr(39), chr(39) || chr(39)) || chr(39), 'NULL') || ');' AS \"-- Generated INSERTs!\" FROM course.XMLDemo ORDER BY 1"
+   ],
+   "expect": {
+    "columns": [
+     "-- Generated INSERTs!"
+    ],
+    "rows": [
+     [
+      "INSERT INTO backup.XMLDemo VALUES('<Customer>\n         <LastName>Snedley</LastName>\n         <FirstName>Mortimer</FirstName>\n     </Customer>');"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17c-00",
+   "inventory": "FILE:Course/17c-Code-Generated-INSERTs.sql",
+   "file": "Course/17c-Code-Generated-INSERTs.sql",
+   "sql": [
+    "INSERT INTO backup.Customer VALUES('Jim', 'Lehmer', '123 Main St', 'Raton', 'NM', NULL, '575-555-2345', '5', '2315.14')"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17c-01",
+   "inventory": "FILE:Course/17c-Code-Generated-INSERTs.sql",
+   "file": "Course/17c-Code-Generated-INSERTs.sql",
+   "sql": [
+    "INSERT INTO backup.Customer VALUES('Jones', 'Steve', 'Box 11, Rural Route HH', 'Podunk', 'MI', '48624', '906 555 3840', '2', '983.45')"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17c-02",
+   "inventory": "FILE:Course/17c-Code-Generated-INSERTs.sql",
+   "file": "Course/17c-Code-Generated-INSERTs.sql",
+   "sql": [
+    "INSERT INTO backup.Customer VALUES('McDunnough Sr', 'Herbert', '897 Sandy Ln', 'Tempe', 'AZ', '85281', '480-555-2057', '7', '16343.25')"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17c-03",
+   "inventory": "FILE:Course/17c-Code-Generated-INSERTs.sql",
+   "file": "Course/17c-Code-Generated-INSERTs.sql",
+   "sql": [
+    "INSERT INTO backup.Customer VALUES('McDunnough', 'Edwina', '897 Sandy Ln', 'Tempe', 'AZ', '85281', '555-2057', NULL, NULL)"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17c-04",
+   "inventory": "FILE:Course/17c-Code-Generated-INSERTs.sql",
+   "file": "Course/17c-Code-Generated-INSERTs.sql",
+   "sql": [
+    "INSERT INTO backup.Customer VALUES('McDunnough', 'Herb', '897 Sandy Lane', 'Tempe', 'AZ', '85281', '480-555-2094', '3', '765.87')"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17c-05",
+   "inventory": "FILE:Course/17c-Code-Generated-INSERTs.sql",
+   "file": "Course/17c-Code-Generated-INSERTs.sql",
+   "sql": [
+    "INSERT INTO backup.Customer VALUES('McDunnough, Jr.', 'Herbert', '897 Sandy Ln', 'Tempe', 'AZ', '85281', '(480) 555-2094', '1', '1092.34')"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17c-06",
+   "inventory": "FILE:Course/17c-Code-Generated-INSERTs.sql",
+   "file": "Course/17c-Code-Generated-INSERTs.sql",
+   "sql": [
+    "INSERT INTO backup.Customer VALUES('Smith Jones', 'Jane', '4356 Blue Street', 'OFallon', 'MO', '63366', NULL, '1', '25.99')"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17c-07",
+   "inventory": "FILE:Course/17c-Code-Generated-INSERTs.sql",
+   "file": "Course/17c-Code-Generated-INSERTs.sql",
+   "sql": [
+    "INSERT INTO backup.Customer VALUES('Smith', 'John', 'One Apple Park Way', 'Cupertino', 'CA', '95014', '(408) 555-9812', '0', '0.00')"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17c-08",
+   "inventory": "FILE:Course/17c-Code-Generated-INSERTs.sql",
+   "file": "Course/17c-Code-Generated-INSERTs.sql",
+   "sql": [
+    "INSERT INTO backup.Customer VALUES('Smith', 'Jon', '2345 Broadway Ave', 'New York', 'NY', '10024', '212-555-5648', '1', '149.95')"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17c-09",
+   "inventory": "FILE:Course/17c-Code-Generated-INSERTs.sql",
+   "file": "Course/17c-Code-Generated-INSERTs.sql",
+   "sql": [
+    "INSERT INTO backup.Customer VALUES('Smith-Jones', 'Jason', '4356 Blue St', 'O''Fallon', 'MO', '63366', '618-555-0148 use this # for Jane, too', '4', '3213.01')"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G17c-10",
+   "inventory": "FILE:Course/17c-Code-Generated-INSERTs.sql",
+   "file": "Course/17c-Code-Generated-INSERTs.sql",
+   "sql": [
+    "SELECT * FROM course.Customer",
+    "EXCEPT",
+    "SELECT * FROM backup.Customer"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "rows": []
+   }
+  },
+  {
+   "id": "A16-00",
+   "inventory": "FILE:Course/Lab-Files-For-Students/16a-Lab-JSON.sql",
+   "file": "Course/Lab-Files-For-Students/16a-Lab-JSON.sql",
+   "sql": [
+    "SELECT",
+    "    ImportLine",
+    "FROM course.JSONDemo;",
+    "",
+    "-- You can extract a value from the JSON with the json_extract_string function and a",
+    "-- \"JQuery-like\" (\"Jquery-lite\") path. SQL Server called it JSON_VALUE. For example:",
+    "-- json_extract_string(ImportLine, '$.customer.lastName')",
+    "-- A path that is not in the JSON gives NULL, not an error.",
+    "",
+    "-- EXERCISE 1:",
+    "-- 1. Extract out three columns from course.JSONDemo - LastName, FirstName and MiddleName.",
+    "-- CHECK: one row with the columns LastName, FirstName and MiddleName. The first two have",
+    "-- text. The third is NULL, because the JSON has no middle name.",
+    "-- Then change the lastName in the JSON of Course/00-Setup-Scripts.sql, run that file again,",
+    "-- and check that your query shows the new name."
+   ],
+   "expect": {
+    "columns": [
+     "ImportLine"
+    ],
+    "rows": [
+     [
+      "{\n        \"customer\":\n        {\n            \"lastName\": \"Snedley\",\n            \"firstName\": \"Clive\"\n        }\n     }"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "A17-00",
+   "inventory": "FILE:Course/Lab-Files-For-Students/17d-Lab-Generating SQL.sql",
+   "file": "Course/Lab-Files-For-Students/17d-Lab-Generating SQL.sql",
+   "sql": [
+    "WITH TablesAndViews",
+    "AS",
+    "(",
+    "    SELECT",
+    "        schema_name AS TableSchema,",
+    "        table_name  AS TableOrViewName",
+    "    FROM duckdb_tables()",
+    "    WHERE",
+    "        NOT internal",
+    "        AND schema_name = 'course'",
+    "    UNION ALL",
+    "    SELECT",
+    "        schema_name,",
+    "        view_name",
+    "    FROM duckdb_views()",
+    "    WHERE",
+    "        NOT internal",
+    "        AND schema_name = 'course'",
+    "),",
+    "ColumnNames",
+    "AS",
+    "(",
+    "    SELECT",
+    "        T.TableSchema,",
+    "        T.TableOrViewName,",
+    "        C.column_name  AS ColumnName,",
+    "        C.column_index AS ColumnId",
+    "    FROM duckdb_columns() AS C",
+    "    INNER JOIN TablesAndViews AS T ON",
+    "        C.schema_name = T.TableSchema",
+    "        AND C.table_name = T.TableOrViewName",
+    ")",
+    "SELECT",
+    "    'SELECT \"' ||",
+    "    string_agg(ColumnName, '\", \"' ORDER BY ColumnId) ||",
+    "    '\" FROM ' || TableSchema || '.' || TableOrViewName || ' LIMIT 10;'",
+    "    AS \"-- Generated SELECT Statement!\"",
+    "FROM ColumnNames",
+    "GROUP BY TableSchema, TableOrViewName",
+    "ORDER BY TableSchema, TableOrViewName",
+    "LIMIT 1;",
+    "",
+    "-- Exercise 1:",
+    "-- 1. Add an ORDER BY that consists of the first two column names. Do not hard code",
+    "--    the column names! You must obtain them from the catalog!",
+    "-- CHECK: two rows with the column \"-- Generated SQL\". Row 1 is the SELECT of the first table,",
+    "-- with no LIMIT. Row 2 starts with ORDER BY, names the first two columns of that table, and",
+    "-- ends with LIMIT 10;. Put the two rows one after the other: the text runs and gives 10 rows."
+   ],
+   "expect": {
+    "columns": [
+     "-- Generated SELECT Statement!"
+    ],
+    "rows": [
+     [
+      "SELECT \"LastName\", \"FirstName\", \"Street\", \"City\", \"State\", \"ZIP\", \"Phone\", \"TotalPurchases\", \"TotalSpent\" FROM course.Customer LIMIT 10;"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B16-00",
+   "inventory": "FILE:Course/Lab-Solutions/16b-Lab-JSON-Solutions.sql",
+   "file": "Course/Lab-Solutions/16b-Lab-JSON-Solutions.sql",
+   "sql": [
+    "SELECT",
+    "    ImportLine",
+    "FROM course.JSONDemo"
+   ],
+   "expect": {
+    "columns": [
+     "ImportLine"
+    ],
+    "rows": [
+     [
+      "{\n        \"customer\":\n        {\n            \"lastName\": \"Snedley\",\n            \"firstName\": \"Clive\"\n        }\n     }"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B16-01",
+   "inventory": "FILE:Course/Lab-Solutions/16b-Lab-JSON-Solutions.sql",
+   "file": "Course/Lab-Solutions/16b-Lab-JSON-Solutions.sql",
+   "sql": [
+    "SELECT",
+    "    json_extract_string(ImportLine, '$.customer.lastName')   AS \"LastName\",",
+    "    json_extract_string(ImportLine, '$.customer.firstName')  AS \"FirstName\",",
+    "    json_extract_string(ImportLine, '$.customer.middleName') AS \"MiddleName\"",
+    "FROM course.JSONDemo"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "MiddleName"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "Clive",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B17-00",
+   "inventory": "FILE:Course/Lab-Solutions/17e-Lab-Generating SQL Solutions.sql",
+   "file": "Course/Lab-Solutions/17e-Lab-Generating SQL Solutions.sql",
+   "sql": [
+    "WITH TablesAndViews",
+    "AS",
+    "(",
+    "    SELECT",
+    "        schema_name AS TableSchema,",
+    "        table_name  AS TableOrViewName",
+    "    FROM duckdb_tables()",
+    "    WHERE",
+    "        NOT internal",
+    "        AND schema_name = 'course'",
+    "    UNION ALL",
+    "    SELECT",
+    "        schema_name,",
+    "        view_name",
+    "    FROM duckdb_views()",
+    "    WHERE",
+    "        NOT internal",
+    "        AND schema_name = 'course'",
+    "),",
+    "ColumnNames",
+    "AS",
+    "(",
+    "    SELECT",
+    "        T.TableSchema,",
+    "        T.TableOrViewName,",
+    "        C.column_name  AS ColumnName,",
+    "        C.column_index AS ColumnId",
+    "    FROM duckdb_columns() AS C",
+    "    INNER JOIN TablesAndViews AS T ON",
+    "        C.schema_name = T.TableSchema",
+    "        AND C.table_name = T.TableOrViewName",
+    ")",
+    "SELECT",
+    "    'SELECT \"' ||",
+    "    string_agg(ColumnName, '\", \"' ORDER BY ColumnId) ||",
+    "    '\" FROM ' || TableSchema || '.' || TableOrViewName || ' LIMIT 10;'",
+    "    AS \"-- Generated SELECT Statement!\"",
+    "FROM ColumnNames",
+    "GROUP BY TableSchema, TableOrViewName",
+    "ORDER BY TableSchema, TableOrViewName",
+    "LIMIT 1"
+   ],
+   "expect": {
+    "columns": [
+     "-- Generated SELECT Statement!"
+    ],
+    "rows": [
+     [
+      "SELECT \"LastName\", \"FirstName\", \"Street\", \"City\", \"State\", \"ZIP\", \"Phone\", \"TotalPurchases\", \"TotalSpent\" FROM course.Customer LIMIT 10;"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B17-01",
+   "inventory": "FILE:Course/Lab-Solutions/17e-Lab-Generating SQL Solutions.sql",
+   "file": "Course/Lab-Solutions/17e-Lab-Generating SQL Solutions.sql",
+   "sql": [
+    "WITH TablesAndViews",
+    "AS",
+    "(",
+    "    SELECT",
+    "        schema_name AS TableSchema,",
+    "        table_name  AS TableOrViewName",
+    "    FROM duckdb_tables()",
+    "    WHERE",
+    "        NOT internal",
+    "        AND schema_name = 'course'",
+    "    UNION ALL",
+    "    SELECT",
+    "        schema_name,",
+    "        view_name",
+    "    FROM duckdb_views()",
+    "    WHERE",
+    "        NOT internal",
+    "        AND schema_name = 'course'",
+    "),",
+    "ColumnNames",
+    "AS",
+    "(",
+    "    SELECT",
+    "        T.TableSchema,",
+    "        T.TableOrViewName,",
+    "        C.column_name  AS ColumnName,",
+    "        C.column_index AS ColumnId",
+    "    FROM duckdb_columns() AS C",
+    "    INNER JOIN TablesAndViews AS T ON",
+    "        C.schema_name = T.TableSchema",
+    "        AND C.table_name = T.TableOrViewName",
+    "),",
+    "FirstTable",
+    "AS",
+    "(",
+    "    SELECT TableSchema, TableOrViewName",
+    "    FROM TablesAndViews",
+    "    ORDER BY TableSchema, TableOrViewName",
+    "    LIMIT 1",
+    "),",
+    "FirstTableColumns",
+    "AS",
+    "(",
+    "    SELECT C.*",
+    "    FROM ColumnNames AS C",
+    "    INNER JOIN FirstTable AS F ON",
+    "        C.TableSchema = F.TableSchema",
+    "        AND C.TableOrViewName = F.TableOrViewName",
+    "),",
+    "GeneratedSelect",
+    "AS",
+    "(",
+    "    SELECT",
+    "        1 AS \"StatementNumber\",",
+    "        'SELECT \"' ||",
+    "        string_agg(ColumnName, '\", \"' ORDER BY ColumnId) ||",
+    "        '\" FROM ' || any_value(TableSchema) || '.' || any_value(TableOrViewName) AS \"-- Generated SQL\"",
+    "    FROM FirstTableColumns",
+    "), -- SELECT * FROM GeneratedSelect",
+    "GeneratedOrderBy",
+    "AS",
+    "(",
+    "    SELECT",
+    "        2 AS \"StatementNumber\",",
+    "        ' ORDER BY \"' ||",
+    "        string_agg(ColumnName, '\", \"' ORDER BY ColumnId) ||",
+    "        '\" LIMIT 10;' AS \"-- Generated SQL\"",
+    "    FROM FirstTableColumns",
+    "    WHERE ColumnId <= 2",
+    "), -- SELECT * FROM GeneratedOrderBy",
+    "GenerateCompleteQuery",
+    "AS",
+    "(",
+    "    SELECT * FROM GeneratedSelect",
+    "    UNION ALL",
+    "    SELECT * FROM GeneratedOrderBy",
+    ")",
+    "SELECT \"-- Generated SQL\" FROM GenerateCompleteQuery",
+    "ORDER BY StatementNumber"
+   ],
+   "expect": {
+    "columns": [
+     "-- Generated SQL"
+    ],
+    "rows": [
+     [
+      "SELECT \"LastName\", \"FirstName\", \"Street\", \"City\", \"State\", \"ZIP\", \"Phone\", \"TotalPurchases\", \"TotalSpent\" FROM course.Customer"
+     ],
+     [
+      " ORDER BY \"LastName\", \"FirstName\" LIMIT 10;"
+     ]
+    ]
+   }
+  }
+ ]
+}

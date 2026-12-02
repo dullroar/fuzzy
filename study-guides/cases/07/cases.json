@@ -1,0 +1,240 @@
+{
+ "chapter": "07",
+ "setup": [],
+ "cases": [
+  {
+   "id": "SG07-TRACE-RAW",
+   "inventory": "NB07-C014",
+   "sql": [
+    "SELECT customer_dob, incoming_text, customer_dob = incoming_text AS same",
+    "FROM read_csv('study-guides/cases/07/date_pairs.csv', all_varchar = true)",
+    "WHERE id = '1';"
+   ],
+   "expect": {"columns": ["customer_dob", "incoming_text", "same"], "rows": [["1990-04-01 12:53:49", "April 1, 1990", false]]}
+  },
+  {
+   "id": "SG07-TRACE-PARSE",
+   "inventory": "NB07-C014",
+   "sql": [
+    "SELECT CAST(try_strptime(incoming_text, '%B %d, %Y') AS VARCHAR) AS parsed",
+    "FROM read_csv('study-guides/cases/07/date_pairs.csv', all_varchar = true)",
+    "WHERE id = '1';"
+   ],
+   "expect": {"columns": ["parsed"], "rows": [["1990-04-01 00:00:00"]]}
+  },
+  {
+   "id": "SG07-TRACE-TIME",
+   "inventory": "NB07-C002",
+   "sql": [
+    "SELECT CAST(customer_dob AS TIMESTAMP) = try_strptime(incoming_text, '%B %d, %Y') AS same",
+    "FROM read_csv('study-guides/cases/07/date_pairs.csv', all_varchar = true)",
+    "WHERE id = '1';"
+   ],
+   "expect": {"columns": ["same"], "rows": [[false]]}
+  },
+  {
+   "id": "SG07-TRACE-DATE",
+   "inventory": "NB07-C011",
+   "sql": [
+    "SELECT CAST(CAST(customer_dob AS TIMESTAMP) AS DATE) AS customer_date,",
+    "       CAST(try_strptime(incoming_text, '%B %d, %Y') AS DATE) AS incoming_date,",
+    "       CAST(CAST(customer_dob AS TIMESTAMP) AS DATE) = CAST(try_strptime(incoming_text, '%B %d, %Y') AS DATE) AS same",
+    "FROM read_csv('study-guides/cases/07/date_pairs.csv', all_varchar = true)",
+    "WHERE id = '1';"
+   ],
+   "expect": {"columns": ["customer_date", "incoming_date", "same"], "rows": [["1990-04-01", "1990-04-01", true]]}
+  },
+  {
+   "id": "SG07-TRACE-DECISION",
+   "inventory": "NB07-C019",
+   "sql": [
+    "SELECT CASE",
+    "         WHEN try_strptime(incoming_text, '%B %d, %Y') IS NOT NULL",
+    "          AND CAST(CAST(customer_dob AS TIMESTAMP) AS DATE) = CAST(try_strptime(incoming_text, '%B %d, %Y') AS DATE)",
+    "           THEN 'Match!' ELSE 'No Match!'",
+    "       END AS decision",
+    "FROM read_csv('study-guides/cases/07/date_pairs.csv', all_varchar = true)",
+    "WHERE id = '1';"
+   ],
+   "expect": {"columns": ["decision"], "rows": [["Match!"]]}
+  },
+  {
+   "id": "SG07-COUNT-WHOLE",
+   "inventory": "NB07-C002",
+   "sql": [
+    "SELECT COUNT(*) AS matched",
+    "FROM read_csv('study-guides/cases/07/date_pairs.csv', all_varchar = true)",
+    "WHERE CAST(customer_dob AS TIMESTAMP) = try_strptime(incoming_text, '%Y-%m-%d');"
+   ],
+   "expect": {"columns": ["matched"], "rows": [[0]]}
+  },
+  {
+   "id": "SG07-COUNT-ONE",
+   "inventory": "NB07-C014",
+   "sql": [
+    "SELECT COUNT(*) AS matched",
+    "FROM read_csv('study-guides/cases/07/date_pairs.csv', all_varchar = true)",
+    "WHERE CAST(CAST(customer_dob AS TIMESTAMP) AS DATE) = CAST(try_strptime(incoming_text, '%B %d, %Y') AS DATE);"
+   ],
+   "expect": {"columns": ["matched"], "rows": [[1]]}
+  },
+  {
+   "id": "SG07-COUNT-ANY",
+   "inventory": "NB07-C019-formats",
+   "sql": [
+    "SELECT COUNT(*) AS matched",
+    "FROM read_csv('study-guides/cases/07/date_pairs.csv', all_varchar = true)",
+    "WHERE CAST(CAST(customer_dob AS TIMESTAMP) AS DATE) = CAST(coalesce(",
+    "        try_strptime(incoming_text, '%Y-%m-%d'), try_strptime(incoming_text, '%B %d, %Y'),",
+    "        try_strptime(incoming_text, '%Y%m%d'), try_strptime(incoming_text, '%m/%d/%y')) AS DATE);"
+   ],
+   "expect": {"columns": ["matched"], "rows": [[4]]}
+  },
+  {
+   "id": "SG07-COUNT-INVALID",
+   "inventory": "NB07-C019-formats",
+   "sql": [
+    "SELECT COUNT(*) AS unreadable",
+    "FROM read_csv('study-guides/cases/07/date_pairs.csv', all_varchar = true)",
+    "WHERE coalesce(try_strptime(incoming_text, '%Y-%m-%d'), try_strptime(incoming_text, '%B %d, %Y'),",
+    "               try_strptime(incoming_text, '%Y%m%d'), try_strptime(incoming_text, '%m/%d/%y')) IS NULL;"
+   ],
+   "expect": {"columns": ["unreadable"], "rows": [[1]]}
+  },
+  {
+   "id": "SG07-COUNT-FALSE",
+   "inventory": "NB07-C019-formats",
+   "sql": [
+    "SELECT COUNT(*) AS false_matches",
+    "FROM read_csv('study-guides/cases/07/date_pairs.csv', all_varchar = true)",
+    "WHERE id IN ('2', '6')",
+    "  AND CAST(CAST(customer_dob AS TIMESTAMP) AS DATE) = CAST(coalesce(",
+    "        try_strptime(incoming_text, '%Y-%m-%d'), try_strptime(incoming_text, '%B %d, %Y'),",
+    "        try_strptime(incoming_text, '%Y%m%d'), try_strptime(incoming_text, '%m/%d/%y')) AS DATE);"
+   ],
+   "expect": {"columns": ["false_matches"], "rows": [[0]]}
+  },
+  {
+   "id": "SG07-EX1-MIDNIGHT",
+   "inventory": "NB07-C002-time",
+   "sql": [
+    "SELECT CAST(TIMESTAMP '1990-04-01 00:00:00' AS TIMESTAMP) = DATE '1990-04-01' AS same_at_midnight,",
+    "       TIMESTAMP '1990-04-01 00:00:01' = DATE '1990-04-01' AS same_one_second_later;"
+   ],
+   "expect": {"columns": ["same_at_midnight", "same_one_second_later"], "rows": [[true, false]]}
+  },
+  {
+   "id": "SG07-EX2-FIXED",
+   "inventory": "NB07-C019",
+   "sql": [
+    "SELECT COUNT(*) AS matched",
+    "FROM read_csv('study-guides/cases/07/date_pairs_edit.csv', all_varchar = true)",
+    "WHERE id = '2'",
+    "  AND CAST(CAST(customer_dob AS TIMESTAMP) AS DATE) = CAST(try_strptime(incoming_text, '%B %d, %Y') AS DATE);"
+   ],
+   "expect": {"columns": ["matched"], "rows": [[1]]}
+  },
+  {
+   "id": "SG07-EX2-SWAP",
+   "inventory": "NB07-C034-order",
+   "sql": [
+    "SELECT COUNT(*) AS matched",
+    "FROM read_csv('study-guides/cases/07/date_pairs_edit.csv', all_varchar = true)",
+    "WHERE id = '4'",
+    "  AND CAST(CAST(customer_dob AS TIMESTAMP) AS DATE) = CAST(try_strptime(incoming_text, '%m/%d/%y') AS DATE);"
+   ],
+   "expect": {"columns": ["matched"], "rows": [[0]]}
+  },
+  {
+   "id": "SG07-EX2-SWAPREAD",
+   "inventory": "NB07-C034-order",
+   "sql": [
+    "SELECT CAST(CAST(try_strptime(incoming_text, '%d/%m/%y') AS DATE) AS VARCHAR) AS read_day_first",
+    "FROM read_csv('study-guides/cases/07/date_pairs_edit.csv', all_varchar = true)",
+    "WHERE id = '4';"
+   ],
+   "expect": {"columns": ["read_day_first"], "rows": [["1990-04-01"]]}
+  },
+  {
+   "id": "SG07-EX3-PIVOT",
+   "inventory": "NB07-C028",
+   "sql": [
+    "SELECT year(try_strptime(incoming_text, '%m/%d/%y')) AS parsed_year",
+    "FROM read_csv('study-guides/cases/07/date_pairs_edit.csv', all_varchar = true)",
+    "WHERE id = '6';"
+   ],
+   "expect": {"columns": ["parsed_year"], "rows": [[2040]]}
+  },
+  {
+   "id": "SG07-EX3-SHIFT",
+   "inventory": "NB07-C031",
+   "sql": [
+    "SELECT CAST(CASE WHEN year(d) > 2023 THEN d - INTERVAL 100 YEAR ELSE d END AS DATE) AS repaired",
+    "FROM (SELECT CAST(try_strptime(incoming_text, '%m/%d/%y') AS DATE) AS d",
+    "      FROM read_csv('study-guides/cases/07/date_pairs_edit.csv', all_varchar = true)",
+    "      WHERE id = '6');"
+   ],
+   "expect": {"columns": ["repaired"], "rows": [["1940-04-01"]]}
+  },
+  {
+   "id": "SG07-EX4-AGE",
+   "inventory": "NB07-C025-boundary",
+   "sql": [
+    "SELECT date_diff('year', DATE '1990-12-31', DATE '2023-07-27') AS boundary_years,",
+    "       date_sub('year', DATE '1990-12-31', DATE '2023-07-27') AS full_years;"
+   ],
+   "expect": {"columns": ["boundary_years", "full_years"], "rows": [[33, 32]]}
+  },
+  {
+   "id": "SG07-FM-NULL",
+   "inventory": "NB07-C019-null",
+   "sql": [
+    "SELECT CASE WHEN try_strptime('Aprool 1, 1990', '%B %d, %Y') = TIMESTAMP '1990-04-01 00:00:00' THEN 'Match!' ELSE 'No Match!' END AS equal_test,",
+    "       CASE WHEN try_strptime('Aprool 1, 1990', '%B %d, %Y') <> TIMESTAMP '1990-04-01 00:00:00' THEN 'Different!' ELSE 'Not Different!' END AS unequal_test;"
+   ],
+   "expect": {"columns": ["equal_test", "unequal_test"], "rows": [["No Match!", "Not Different!"]]}
+  },
+  {
+   "id": "SG07-FM-CAST",
+   "inventory": "NB07-C014-cast",
+   "sql": ["SELECT CAST('April 1, 1990' AS DATE) AS parsed;"],
+   "expect": {"error": "invalid date field format"}
+  },
+  {
+   "id": "SG07-FM-PIVOT",
+   "inventory": "NB07-C028-pivot",
+   "sql": [
+    "SELECT year(strptime('04-01-68', '%m-%d-%y')) AS y68, year(strptime('04-01-69', '%m-%d-%y')) AS y69;"
+   ],
+   "expect": {"columns": ["y68", "y69"], "rows": [[2068, 1969]]}
+  },
+  {
+   "id": "SG07-FM-BOUNDARY",
+   "inventory": "NB07-C025-boundary",
+   "sql": [
+    "SELECT date_diff('year', DATE '2005-12-31', DATE '2023-07-27') AS boundary_years,",
+    "       date_sub('year', DATE '2005-12-31', DATE '2023-07-27') AS full_years;"
+   ],
+   "expect": {"columns": ["boundary_years", "full_years"], "rows": [[18, 17]]}
+  },
+  {
+   "id": "SG07-FM-ORDER",
+   "inventory": "NB07-C034-order",
+   "sql": [
+    "SELECT CAST(strptime('01/04/90', '%m/%d/%y') AS DATE) = CAST(strptime('04/01/90', '%d/%m/%y') AS DATE) AS same_date,",
+    "       CAST(strptime('01/04/90', '%m/%d/%y') AS DATE) IS NOT NULL AND CAST(strptime('01/04/90', '%d/%m/%y') AS DATE) IS NOT NULL AS both_valid;"
+   ],
+   "expect": {"columns": ["same_date", "both_valid"], "rows": [[true, true]]}
+  },
+  {
+   "id": "SG07-FM-INVALID",
+   "inventory": "NB07-C019-formats",
+   "sql": [
+    "SELECT id FROM read_csv('study-guides/cases/07/date_pairs.csv', all_varchar = true)",
+    "WHERE coalesce(try_strptime(incoming_text, '%Y-%m-%d'), try_strptime(incoming_text, '%B %d, %Y'),",
+    "               try_strptime(incoming_text, '%Y%m%d'), try_strptime(incoming_text, '%m/%d/%y')) IS NULL;"
+   ],
+   "expect": {"columns": ["id"], "rows": [["2"]]}
+  }
+ ]
+}

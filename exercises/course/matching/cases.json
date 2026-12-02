@@ -1,0 +1,4300 @@
+{
+ "section": "matching",
+ "setup": [
+  "CREATE OR REPLACE VIEW course.EnhancedCustomer\nAS\nWITH NormalizeCustomer\nAS\n(\n    SELECT\n        replace(translate(LastName, '''-.,', '    '), ' ', '')      AS \"LastName\",\n        left(FirstName, 1)                                          AS \"FirstInitial\",\n        left(replace(translate(Street, '.,-', '   '), ' ', ''), 10) AS \"Street\",\n        replace(translate(City, '''-.,', '    '), ' ', '')          AS \"City\",\n        coalesce(State, '')                                         AS \"State\",     -- Users hate NULLs\n        coalesce(ZIP, '')                                           AS \"ZIP\",\n        CASE\n            WHEN Phone IS NULL THEN ''\n            WHEN length(Phone) < 10 THEN ''\n            ELSE left(replace(translate(Phone, '()-', '   '), ' ', ''), 10)\n        END                                                         AS \"Phone\",\n        coalesce(TotalPurchases, 0)                                 AS \"TotalPurchases\",\n        coalesce(TotalSpent, 0.0)                                   AS \"TotalSpent\" -- Just a different way\n    FROM course.Customer\n),\n-- ETL Step 2 - Enhance the data by pulling out elements for separate consideration.\nEnhanceCustomer\nAS\n(\n    SELECT\n        CASE\n            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')\n                THEN left(LastName, length(LastName) - 2)\n            WHEN upper(right(LastName, 3)) IN ('III')\n                THEN left(LastName, length(LastName) - 3)\n            ELSE LastName\n        END                                               AS \"LastName\",\n        CASE\n            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')\n                THEN right(LastName, 2)\n            WHEN upper(right(LastName, 3)) IN ('III')\n                THEN right(LastName, 3)\n            ELSE ''\n        END                                               AS \"Suffix\",\n        FirstInitial,\n        Street,\n        City,\n        State,\n        ZIP,\n        left(Phone, 3)                                    AS \"Area Code\",\n        Phone,\n        TotalPurchases,\n        TotalSpent\n    FROM NormalizeCustomer\n)\n-- ETL Step 3 - Work with the cleaned data.\nSELECT * FROM EnhanceCustomer",
+  "CREATE OR REPLACE TABLE course.XMLDemo AS\nSELECT\n    '<Customer>\n         <LastName>Snedley</LastName>\n         <FirstName>Mortimer</FirstName>\n     </Customer>' AS \"ImportLine\"",
+  "CREATE OR REPLACE TABLE course.JSONDemo AS\nSELECT\n    '{\n        \"customer\":\n        {\n            \"lastName\": \"Snedley\",\n            \"firstName\": \"Clive\"\n        }\n     }' AS \"ImportLine\"",
+  "SET VARIABLE FullName = 'John Smith Jr'"
+ ],
+ "cases": [
+  {
+   "id": "D09-00",
+   "inventory": "FILE:Course/09-Data-Names.sql",
+   "file": "Course/09-Data-Names.sql",
+   "sql": [
+    "SELECT LastName, City FROM course.Customer ORDER BY LastName, City;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "City"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Raton"
+     ],
+     [
+      "Jones",
+      "Podunk"
+     ],
+     [
+      "McDunnough",
+      "Tempe"
+     ],
+     [
+      "McDunnough",
+      "Tempe"
+     ],
+     [
+      "McDunnough Sr",
+      "Tempe"
+     ],
+     [
+      "McDunnough, Jr.",
+      "Tempe"
+     ],
+     [
+      "Smith",
+      "Cupertino"
+     ],
+     [
+      "Smith",
+      "New York"
+     ],
+     [
+      "Smith Jones",
+      "OFallon"
+     ],
+     [
+      "Smith-Jones",
+      "O'Fallon"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D09-01",
+   "inventory": "FILE:Course/09-Data-Names.sql",
+   "file": "Course/09-Data-Names.sql",
+   "sql": [
+    "WITH NormalizedData",
+    "AS",
+    "(",
+    "    SELECT",
+    "        LastName,",
+    "        City,",
+    "        replace(translate(LastName, '''-.,', '    '), ' ', '') AS \"NormalizedLastName\",",
+    "        replace(translate(City, '''-.,', '    '), ' ', '')     AS \"NormalizedCity\"",
+    "    FROM course.Customer",
+    "),",
+    "EnhancedData",
+    "AS",
+    "(",
+    "    SELECT",
+    "        LastName,",
+    "        City,",
+    "        CASE",
+    "            -- Hope no one has a last name of \"Hawaii\"! :)",
+    "            -- This is why this is for demo purposes only and not",
+    "            -- the recommended way to do suffix determination.",
+    "            -- It should be earlier in the process, perhaps in",
+    "            -- the prior CTE, but then I wouldn't have a demo!",
+    "            WHEN upper(right(NormalizedLastName, 2)) IN ('II', 'JR', 'SR')",
+    "                THEN left(NormalizedLastName, length(NormalizedLastName) - 2)",
+    "            WHEN upper(right(NormalizedLastName, 3)) IN ('III')",
+    "                THEN left(NormalizedLastName, length(NormalizedLastName) - 3)",
+    "            ELSE NormalizedLastName",
+    "        END AS \"NormalizedLastName\",",
+    "        CASE",
+    "            WHEN upper(right(NormalizedLastName, 2)) IN ('II', 'JR', 'SR')",
+    "                THEN right(NormalizedLastName, 2)",
+    "            WHEN upper(right(NormalizedLastName, 3)) IN ('III')",
+    "                THEN right(NormalizedLastName, 3)",
+    "            ELSE ''",
+    "        END AS \"NormalizedSuffix\",",
+    "        NormalizedCity",
+    "    FROM NormalizedData",
+    ")",
+    "SELECT",
+    "    NormalizedLastName AS \"Last Name\",",
+    "    NormalizedSuffix   AS \"Suffix\",",
+    "    NormalizedCity     AS \"City\"",
+    "FROM EnhancedData",
+    "ORDER BY LastName, City;"
+   ],
+   "expect": {
+    "columns": [
+     "Last Name",
+     "Suffix",
+     "City"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "",
+      "Raton"
+     ],
+     [
+      "Jones",
+      "",
+      "Podunk"
+     ],
+     [
+      "McDunnough",
+      "",
+      "Tempe"
+     ],
+     [
+      "McDunnough",
+      "",
+      "Tempe"
+     ],
+     [
+      "McDunnough",
+      "Sr",
+      "Tempe"
+     ],
+     [
+      "McDunnough",
+      "Jr",
+      "Tempe"
+     ],
+     [
+      "Smith",
+      "",
+      "Cupertino"
+     ],
+     [
+      "Smith",
+      "",
+      "NewYork"
+     ],
+     [
+      "SmithJones",
+      "",
+      "OFallon"
+     ],
+     [
+      "SmithJones",
+      "",
+      "OFallon"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D10-00",
+   "inventory": "FILE:Course/10-Data-Addresses.sql",
+   "file": "Course/10-Data-Addresses.sql",
+   "sql": [
+    "SELECT DISTINCT Street FROM course.Customer ORDER BY Street;"
+   ],
+   "expect": {
+    "columns": [
+     "Street"
+    ],
+    "rows": [
+     [
+      "123 Main St"
+     ],
+     [
+      "2345 Broadway Ave"
+     ],
+     [
+      "4356 Blue St"
+     ],
+     [
+      "4356 Blue Street"
+     ],
+     [
+      "897 Sandy Lane"
+     ],
+     [
+      "897 Sandy Ln"
+     ],
+     [
+      "Box 11, Rural Route HH"
+     ],
+     [
+      "One Apple Park Way"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D10-01",
+   "inventory": "FILE:Course/10-Data-Addresses.sql",
+   "file": "Course/10-Data-Addresses.sql",
+   "sql": [
+    "SELECT DISTINCT",
+    "    CASE",
+    "        WHEN right(Street, 7) = ' Street'",
+    "            THEN left(Street, length(Street) - 7) || ' St'",
+    "        WHEN right(Street, 5) = ' Lane'",
+    "            THEN left(Street, length(Street) - 5) || ' Ln'",
+    "        ELSE Street",
+    "    END AS \"Street\"",
+    "FROM course.Customer",
+    "ORDER BY 1;"
+   ],
+   "expect": {
+    "columns": [
+     "Street"
+    ],
+    "rows": [
+     [
+      "123 Main St"
+     ],
+     [
+      "2345 Broadway Ave"
+     ],
+     [
+      "4356 Blue St"
+     ],
+     [
+      "897 Sandy Ln"
+     ],
+     [
+      "Box 11, Rural Route HH"
+     ],
+     [
+      "One Apple Park Way"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D10-02",
+   "inventory": "FILE:Course/10-Data-Addresses.sql",
+   "file": "Course/10-Data-Addresses.sql",
+   "sql": [
+    "SELECT DISTINCT",
+    "    replace(replace(Street, ' Street', ' St'), ' Lane', ' Ln') AS \"Street\"",
+    "FROM course.Customer",
+    "ORDER BY 1;"
+   ],
+   "expect": {
+    "columns": [
+     "Street"
+    ],
+    "rows": [
+     [
+      "123 Main St"
+     ],
+     [
+      "2345 Broadway Ave"
+     ],
+     [
+      "4356 Blue St"
+     ],
+     [
+      "897 Sandy Ln"
+     ],
+     [
+      "Box 11, Rural Route HH"
+     ],
+     [
+      "One Apple Park Way"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D10-03",
+   "inventory": "FILE:Course/10-Data-Addresses.sql",
+   "file": "Course/10-Data-Addresses.sql",
+   "sql": [
+    "SELECT DISTINCT",
+    "    left(replace(translate(Street, '.,-', '   '), ' ', ''), 10) AS \"Normalized Street Prefix\"",
+    "FROM course.Customer",
+    "ORDER BY 1;"
+   ],
+   "expect": {
+    "columns": [
+     "Normalized Street Prefix"
+    ],
+    "rows": [
+     [
+      "123MainSt"
+     ],
+     [
+      "2345Broadw"
+     ],
+     [
+      "4356BlueSt"
+     ],
+     [
+      "897SandyLa"
+     ],
+     [
+      "897SandyLn"
+     ],
+     [
+      "Box11Rural"
+     ],
+     [
+      "OneApplePa"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D11-00",
+   "inventory": "FILE:Course/11-Data-Phone-Numbers.sql",
+   "file": "Course/11-Data-Phone-Numbers.sql",
+   "sql": [
+    "SELECT Phone FROM course.Customer ORDER BY Phone;"
+   ],
+   "expect": {
+    "columns": [
+     "Phone"
+    ],
+    "rows": [
+     [
+      "(408) 555-9812"
+     ],
+     [
+      "(480) 555-2094"
+     ],
+     [
+      "212-555-5648"
+     ],
+     [
+      "480-555-2057"
+     ],
+     [
+      "480-555-2094"
+     ],
+     [
+      "555-2057"
+     ],
+     [
+      "575-555-2345"
+     ],
+     [
+      "618-555-0148 use this # for Jane, too"
+     ],
+     [
+      "906 555 3840"
+     ],
+     [
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D11-01",
+   "inventory": "FILE:Course/11-Data-Phone-Numbers.sql",
+   "file": "Course/11-Data-Phone-Numbers.sql",
+   "sql": [
+    "SELECT DISTINCT Phone FROM course.Customer ORDER BY Phone;"
+   ],
+   "expect": {
+    "columns": [
+     "Phone"
+    ],
+    "rows": [
+     [
+      "(408) 555-9812"
+     ],
+     [
+      "(480) 555-2094"
+     ],
+     [
+      "212-555-5648"
+     ],
+     [
+      "480-555-2057"
+     ],
+     [
+      "480-555-2094"
+     ],
+     [
+      "555-2057"
+     ],
+     [
+      "575-555-2345"
+     ],
+     [
+      "618-555-0148 use this # for Jane, too"
+     ],
+     [
+      "906 555 3840"
+     ],
+     [
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D11-02",
+   "inventory": "FILE:Course/11-Data-Phone-Numbers.sql",
+   "file": "Course/11-Data-Phone-Numbers.sql",
+   "sql": [
+    "SELECT DISTINCT",
+    "    CASE",
+    "        WHEN Phone IS NULL THEN ''",
+    "        WHEN length(Phone) < 10 THEN ''",
+    "        ELSE left(replace(translate(Phone, '()-', '   '), ' ', ''), 10)",
+    "    END AS \"Normalized Phone\"",
+    "FROM course.Customer",
+    "ORDER BY 1;"
+   ],
+   "expect": {
+    "columns": [
+     "Normalized Phone"
+    ],
+    "rows": [
+     [
+      ""
+     ],
+     [
+      "2125555648"
+     ],
+     [
+      "4085559812"
+     ],
+     [
+      "4805552057"
+     ],
+     [
+      "4805552094"
+     ],
+     [
+      "5755552345"
+     ],
+     [
+      "6185550148"
+     ],
+     [
+      "9065553840"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D11-03",
+   "inventory": "FILE:Course/11-Data-Phone-Numbers.sql",
+   "file": "Course/11-Data-Phone-Numbers.sql",
+   "sql": [
+    "WITH NormalizedPhones",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CASE",
+    "            WHEN Phone IS NULL THEN ''",
+    "            WHEN length(Phone) < 10 THEN ''",
+    "            ELSE left(replace(translate(Phone, '()-', '   '), ' ', ''), 10)",
+    "        END AS \"NormalizedPhone\"",
+    "    FROM course.Customer",
+    ")",
+    "SELECT",
+    "    left(NormalizedPhone, 3) AS \"Area Code\",",
+    "    count(*)                 AS \"Total\"",
+    "FROM NormalizedPhones",
+    "GROUP BY left(NormalizedPhone, 3)",
+    "ORDER BY count(*) DESC, left(NormalizedPhone, 3);"
+   ],
+   "expect": {
+    "columns": [
+     "Area Code",
+     "Total"
+    ],
+    "rows": [
+     [
+      "480",
+      3
+     ],
+     [
+      "",
+      2
+     ],
+     [
+      "212",
+      1
+     ],
+     [
+      "408",
+      1
+     ],
+     [
+      "575",
+      1
+     ],
+     [
+      "618",
+      1
+     ],
+     [
+      "906",
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D12-00",
+   "inventory": "FILE:Course/12-Data-Bad-Characters.sql",
+   "file": "Course/12-Data-Bad-Characters.sql",
+   "sql": [
+    "WITH Input",
+    "AS",
+    "(",
+    "    SELECT '    Value    ' AS \"PaddedWithSpaces\"",
+    ")",
+    "SELECT",
+    "    PaddedWithSpaces                           AS \"Original value\",",
+    "    length(PaddedWithSpaces)                   AS \"Original length\",",
+    "    ltrim(rtrim(PaddedWithSpaces))             AS \"Trimmed - old way\",",
+    "    trim(PaddedWithSpaces)                     AS \"Trimmed - new way\",",
+    "    length(trim(PaddedWithSpaces))             AS \"Trimmed length\"",
+    "FROM Input;"
+   ],
+   "expect": {
+    "columns": [
+     "Original value",
+     "Original length",
+     "Trimmed - old way",
+     "Trimmed - new way",
+     "Trimmed length"
+    ],
+    "rows": [
+     [
+      "    Value    ",
+      13,
+      "Value",
+      "Value",
+      5
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "D12-01",
+   "inventory": "FILE:Course/12-Data-Bad-Characters.sql",
+   "file": "Course/12-Data-Bad-Characters.sql",
+   "sql": [
+    "WITH Input",
+    "AS",
+    "(",
+    "    SELECT chr(9) || chr(9) || 'Value' || chr(9) || chr(9) AS \"PaddedWithTabs\"",
+    ")",
+    "SELECT",
+    "    PaddedWithTabs                                 AS \"Original value\",",
+    "    length(PaddedWithTabs)                         AS \"Original length\",",
+    "    ltrim(rtrim(PaddedWithTabs))                   AS \"Trimmed - old way\",",
+    "    trim(PaddedWithTabs)                           AS \"Trimmed - new way\",",
+    "    length(trim(PaddedWithTabs))                   AS \"Trimmed length\",",
+    "    trim(PaddedWithTabs, ' ' || chr(9))            AS \"Corrected TRIM\",",
+    "    length(trim(PaddedWithTabs, ' ' || chr(9)))    AS \"Corrected trimmed length\"",
+    "FROM Input;"
+   ],
+   "expect": {
+    "columns": [
+     "Original value",
+     "Original length",
+     "Trimmed - old way",
+     "Trimmed - new way",
+     "Trimmed length",
+     "Corrected TRIM",
+     "Corrected trimmed length"
+    ],
+    "rows": [
+     [
+      "\t\tValue\t\t",
+      9,
+      "\t\tValue\t\t",
+      "\t\tValue\t\t",
+      9,
+      "Value",
+      5
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "D12-02",
+   "inventory": "FILE:Course/12-Data-Bad-Characters.sql",
+   "file": "Course/12-Data-Bad-Characters.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE course.FakeTable",
+    "(",
+    "    LastName1 VARCHAR COLLATE NOCASE,",
+    "    LastName2 VARCHAR COLLATE NOACCENT",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "D12-03",
+   "inventory": "FILE:Course/12-Data-Bad-Characters.sql",
+   "file": "Course/12-Data-Bad-Characters.sql",
+   "sql": [
+    "INSERT INTO course.FakeTable (LastName1, LastName2) VALUES ('Lehmer', 'LEHMER');"
+   ],
+   "expect": {
+    "row_count": 1
+   }
+  },
+  {
+   "id": "D12-04",
+   "inventory": "FILE:Course/12-Data-Bad-Characters.sql",
+   "file": "Course/12-Data-Bad-Characters.sql",
+   "sql": [
+    "SELECT",
+    "    LastName1,",
+    "    LastName2,",
+    "    CASE WHEN LastName1 = LastName2 THEN 'Equal' ELSE 'Not equal' END AS \"Compare names\"",
+    "FROM course.FakeTable;"
+   ],
+   "expect": {
+    "error": "different collation"
+   }
+  },
+  {
+   "id": "D12-05",
+   "inventory": "FILE:Course/12-Data-Bad-Characters.sql",
+   "file": "Course/12-Data-Bad-Characters.sql",
+   "sql": [
+    "SELECT",
+    "    LastName1,",
+    "    LastName2,",
+    "    CASE WHEN LastName1 COLLATE NOACCENT = LastName2 THEN 'Equal' ELSE 'Not equal' END AS \"Compare my name\"",
+    "FROM course.FakeTable;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName1",
+     "LastName2",
+     "Compare my name"
+    ],
+    "rows": [
+     [
+      "Lehmer",
+      "LEHMER",
+      "Not equal"
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "D12-06",
+   "inventory": "FILE:Course/12-Data-Bad-Characters.sql",
+   "file": "Course/12-Data-Bad-Characters.sql",
+   "sql": [
+    "SELECT",
+    "    LastName1,",
+    "    LastName2,",
+    "    CASE WHEN LastName1 = LastName2 COLLATE NOCASE THEN 'Equal' ELSE 'Not equal' END AS \"Compare my name\"",
+    "FROM course.FakeTable;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName1",
+     "LastName2",
+     "Compare my name"
+    ],
+    "rows": [
+     [
+      "Lehmer",
+      "LEHMER",
+      "Equal"
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "D12-07",
+   "inventory": "FILE:Course/12-Data-Bad-Characters.sql",
+   "file": "Course/12-Data-Bad-Characters.sql",
+   "sql": [
+    "SELECT",
+    "    LastName1,",
+    "    LastName2,",
+    "    CASE",
+    "        WHEN LastName1 COLLATE NOCASE.NOACCENT = LastName2 COLLATE NOCASE.NOACCENT THEN 'Equal'",
+    "        ELSE 'Not equal'",
+    "    END AS \"Compare my name\"",
+    "FROM course.FakeTable;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName1",
+     "LastName2",
+     "Compare my name"
+    ],
+    "rows": [
+     [
+      "Lehmer",
+      "LEHMER",
+      "Equal"
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "D13-00",
+   "inventory": "FILE:Course/13-Fuzzy-Data-Quality.sql",
+   "file": "Course/13-Fuzzy-Data-Quality.sql",
+   "sql": [
+    "SELECT * FROM course.Customer ORDER BY LastName, FirstName, City, State, ZIP;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      "123 Main St",
+      "Raton",
+      "NM",
+      null,
+      "575-555-2345",
+      5,
+      2315.14
+     ],
+     [
+      "Jones",
+      "Steve",
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "MI",
+      "48624",
+      "906 555 3840",
+      2,
+      983.45
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057",
+      null,
+      null
+     ],
+     [
+      "McDunnough",
+      "Herb",
+      "897 Sandy Lane",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2094",
+      3,
+      765.87
+     ],
+     [
+      "McDunnough Sr",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057",
+      7,
+      16343.25
+     ],
+     [
+      "McDunnough, Jr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "(480) 555-2094",
+      1,
+      1092.34
+     ],
+     [
+      "Smith",
+      "John",
+      "One Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014",
+      "(408) 555-9812",
+      0,
+      0.0
+     ],
+     [
+      "Smith",
+      "Jon",
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024",
+      "212-555-5648",
+      1,
+      149.95
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      "4356 Blue Street",
+      "OFallon",
+      "MO",
+      "63366",
+      null,
+      1,
+      25.99
+     ],
+     [
+      "Smith-Jones",
+      "Jason",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-0148 use this # for Jane, too",
+      4,
+      3213.01
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D13-01",
+   "inventory": "FILE:Course/13-Fuzzy-Data-Quality.sql",
+   "file": "Course/13-Fuzzy-Data-Quality.sql",
+   "sql": [
+    "WITH NormalizeCustomer",
+    "AS",
+    "(",
+    "    SELECT",
+    "        replace(translate(LastName, '''-.,', '    '), ' ', '')      AS \"LastName\",",
+    "        left(FirstName, 1)                                          AS \"FirstInitial\",",
+    "        left(replace(translate(Street, '.,-', '   '), ' ', ''), 10) AS \"Street\",",
+    "        replace(translate(City, '''-.,', '    '), ' ', '')          AS \"City\",",
+    "        coalesce(State, '')                                         AS \"State\",     -- Users hate NULLs",
+    "        coalesce(ZIP, '')                                           AS \"ZIP\",",
+    "        CASE",
+    "            WHEN Phone IS NULL THEN ''",
+    "            WHEN length(Phone) < 10 THEN ''",
+    "            ELSE left(replace(translate(Phone, '()-', '   '), ' ', ''), 10)",
+    "        END                                                         AS \"Phone\",",
+    "        coalesce(TotalPurchases, 0)                                 AS \"TotalPurchases\",",
+    "        coalesce(TotalSpent, 0.0)                                   AS \"TotalSpent\" -- Just a different way",
+    "    FROM course.Customer",
+    "),",
+    "-- ETL Step 2 - Enhance the data by pulling out elements for separate consideration.",
+    "EnhanceCustomer",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CASE",
+    "            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')",
+    "                THEN left(LastName, length(LastName) - 2)",
+    "            WHEN upper(right(LastName, 3)) IN ('III')",
+    "                THEN left(LastName, length(LastName) - 3)",
+    "            ELSE LastName",
+    "        END                                               AS \"LastName\",",
+    "        CASE",
+    "            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')",
+    "                THEN right(LastName, 2)",
+    "            WHEN upper(right(LastName, 3)) IN ('III')",
+    "                THEN right(LastName, 3)",
+    "            ELSE ''",
+    "        END                                               AS \"Suffix\",",
+    "        FirstInitial,",
+    "        Street,",
+    "        City,",
+    "        State,",
+    "        ZIP,",
+    "        left(Phone, 3)                                    AS \"Area Code\",",
+    "        Phone,",
+    "        TotalPurchases,",
+    "        TotalSpent",
+    "    FROM NormalizeCustomer",
+    ")",
+    "-- ETL Step 3 - Work with the cleaned data.",
+    "SELECT * FROM EnhanceCustomer",
+    "ORDER BY LastName, Suffix, FirstInitial, City, State, ZIP;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "Suffix",
+     "FirstInitial",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Area Code",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "",
+      "L",
+      "123MainSt",
+      "Raton",
+      "NM",
+      "",
+      "575",
+      "5755552345",
+      5,
+      2315.14
+     ],
+     [
+      "Jones",
+      "",
+      "S",
+      "Box11Rural",
+      "Podunk",
+      "MI",
+      "48624",
+      "906",
+      "9065553840",
+      2,
+      983.45
+     ],
+     [
+      "McDunnough",
+      "",
+      "E",
+      "897SandyLn",
+      "Tempe",
+      "AZ",
+      "85281",
+      "",
+      "",
+      0,
+      0.0
+     ],
+     [
+      "McDunnough",
+      "",
+      "H",
+      "897SandyLa",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480",
+      "4805552094",
+      3,
+      765.87
+     ],
+     [
+      "McDunnough",
+      "Jr",
+      "H",
+      "897SandyLn",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480",
+      "4805552094",
+      1,
+      1092.34
+     ],
+     [
+      "McDunnough",
+      "Sr",
+      "H",
+      "897SandyLn",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480",
+      "4805552057",
+      7,
+      16343.25
+     ],
+     [
+      "Smith",
+      "",
+      "J",
+      "OneApplePa",
+      "Cupertino",
+      "CA",
+      "95014",
+      "408",
+      "4085559812",
+      0,
+      0.0
+     ],
+     [
+      "Smith",
+      "",
+      "J",
+      "2345Broadw",
+      "NewYork",
+      "NY",
+      "10024",
+      "212",
+      "2125555648",
+      1,
+      149.95
+     ],
+     [
+      "SmithJones",
+      "",
+      "J",
+      "4356BlueSt",
+      "OFallon",
+      "MO",
+      "63366",
+      "618",
+      "6185550148",
+      4,
+      3213.01
+     ],
+     [
+      "SmithJones",
+      "",
+      "J",
+      "4356BlueSt",
+      "OFallon",
+      "MO",
+      "63366",
+      "",
+      "",
+      1,
+      25.99
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D14-00",
+   "inventory": "FILE:Course/14-Fuzzy-Orthogonal-Data.sql",
+   "file": "Course/14-Fuzzy-Orthogonal-Data.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE course.MultipleTypes AS",
+    "SELECT UserDefinedField",
+    "FROM (VALUES",
+    "    ('0'),",
+    "    ('3'),",
+    "    ('0'),",
+    "    ('10'),",
+    "    ('Y'),",
+    "    ('N'),",
+    "    ('N'),",
+    "    ('Customer'),",
+    "    ('Prospect'),",
+    "    ('1/1/1997'),",
+    "    (CAST(NULL AS VARCHAR))",
+    ") AS t(UserDefinedField);"
+   ],
+   "expect": {
+    "row_count": 1
+   }
+  },
+  {
+   "id": "D14-01",
+   "inventory": "FILE:Course/14-Fuzzy-Orthogonal-Data.sql",
+   "file": "Course/14-Fuzzy-Orthogonal-Data.sql",
+   "sql": [
+    "SELECT UserDefinedField AS \"Yikes!\" FROM course.MultipleTypes ORDER BY UserDefinedField NULLS FIRST;"
+   ],
+   "expect": {
+    "columns": [
+     "Yikes!"
+    ],
+    "rows": [
+     [
+      null
+     ],
+     [
+      "0"
+     ],
+     [
+      "0"
+     ],
+     [
+      "1/1/1997"
+     ],
+     [
+      "10"
+     ],
+     [
+      "3"
+     ],
+     [
+      "Customer"
+     ],
+     [
+      "N"
+     ],
+     [
+      "N"
+     ],
+     [
+      "Prospect"
+     ],
+     [
+      "Y"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D14-02",
+   "inventory": "FILE:Course/14-Fuzzy-Orthogonal-Data.sql",
+   "file": "Course/14-Fuzzy-Orthogonal-Data.sql",
+   "sql": [
+    "SELECT",
+    "    CASE",
+    "        WHEN UserDefinedField IN ('Y', 'N', 'T', 'F', 'Yes', 'No', 'True', 'False')",
+    "            THEN 'Boolean'",
+    "        WHEN try_strptime(UserDefinedField, '%m/%d/%Y') IS NOT NULL THEN 'Date/Time'",
+    "        WHEN try_cast(UserDefinedField AS DOUBLE) IS NOT NULL THEN 'Numeric'",
+    "        WHEN UserDefinedField IS NULL THEN 'Unknown'",
+    "        ELSE 'General String/Dropdown?'",
+    "    END AS \"Classification Type\",",
+    "    UserDefinedField",
+    "FROM course.MultipleTypes",
+    "ORDER BY 1, UserDefinedField;"
+   ],
+   "expect": {
+    "columns": [
+     "Classification Type",
+     "UserDefinedField"
+    ],
+    "rows": [
+     [
+      "Boolean",
+      "N"
+     ],
+     [
+      "Boolean",
+      "N"
+     ],
+     [
+      "Boolean",
+      "Y"
+     ],
+     [
+      "Date/Time",
+      "1/1/1997"
+     ],
+     [
+      "General String/Dropdown?",
+      "Customer"
+     ],
+     [
+      "General String/Dropdown?",
+      "Prospect"
+     ],
+     [
+      "Numeric",
+      "0"
+     ],
+     [
+      "Numeric",
+      "0"
+     ],
+     [
+      "Numeric",
+      "10"
+     ],
+     [
+      "Numeric",
+      "3"
+     ],
+     [
+      "Unknown",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D14-03",
+   "inventory": "FILE:Course/14-Fuzzy-Orthogonal-Data.sql",
+   "file": "Course/14-Fuzzy-Orthogonal-Data.sql",
+   "sql": [
+    "WITH Input",
+    "AS",
+    "(",
+    "    SELECT '1405 1301 2001 A' AS \"UserDefinedField\"",
+    "),",
+    "FirstPart",
+    "AS",
+    "(",
+    "    SELECT",
+    "        left(UserDefinedField, strpos(UserDefinedField, ' ') - 1)                      AS \"OriginatingBank\",",
+    "        right(UserDefinedField, length(UserDefinedField) - strpos(UserDefinedField, ' ')) AS \"Rest\"",
+    "    FROM Input",
+    "),",
+    "SecondPart",
+    "AS",
+    "(",
+    "    SELECT",
+    "        OriginatingBank,",
+    "        left(Rest, strpos(Rest, ' ') - 1)          AS \"ServicingBank\",",
+    "        right(Rest, length(Rest) - strpos(Rest, ' ')) AS \"Rest\"",
+    "    FROM FirstPart",
+    "),",
+    "TheRest",
+    "AS",
+    "(",
+    "    SELECT",
+    "        OriginatingBank,",
+    "        ServicingBank,",
+    "        left(Rest, strpos(Rest, ' ') - 1)          AS \"LoanOriginationDate\",",
+    "        right(Rest, length(Rest) - strpos(Rest, ' ')) AS \"CreditQuality\"",
+    "    FROM SecondPart",
+    ")",
+    "SELECT * FROM TheRest;"
+   ],
+   "expect": {
+    "columns": [
+     "OriginatingBank",
+     "ServicingBank",
+     "LoanOriginationDate",
+     "CreditQuality"
+    ],
+    "rows": [
+     [
+      "1405",
+      "1301",
+      "2001",
+      "A"
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "D15-00",
+   "inventory": "FILE:Course/15-Fuzzy-Scoring.sql",
+   "file": "Course/15-Fuzzy-Scoring.sql",
+   "sql": [
+    "SELECT * FROM course.MarketingList ORDER BY LastName, FirstName;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone"
+    ],
+    "rows": [
+     [
+      "Jones",
+      "Steven",
+      "Rural Route HH, Box 11",
+      "Podunk",
+      "MI",
+      "48624",
+      "906-555-3840"
+     ],
+     [
+      "Lehmer",
+      "James",
+      "123 Main St",
+      "Raton",
+      "NM",
+      "87740",
+      "575-555-2345"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057"
+     ],
+     [
+      "McDunnough, Jr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2094"
+     ],
+     [
+      "McDunnough, Sr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057"
+     ],
+     [
+      "Smith",
+      "John",
+      "1 Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014",
+      "408-555-9812"
+     ],
+     [
+      "Smith",
+      "Jon",
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024",
+      "212-555-5648"
+     ],
+     [
+      "Smith-Jones",
+      "Jane",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-2340"
+     ],
+     [
+      "Smith-Jones",
+      "Jason",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-0148"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D15-01",
+   "inventory": "FILE:Course/15-Fuzzy-Scoring.sql",
+   "file": "Course/15-Fuzzy-Scoring.sql",
+   "sql": [
+    "SELECT",
+    "    C.*",
+    "FROM course.Customer C",
+    "INNER JOIN course.MarketingList M ON",
+    "    C.LastName = M.LastName",
+    "    AND C.FirstName = M.FirstName",
+    "    AND C.Street = M.Street",
+    "    AND C.City = M.City",
+    "    AND C.State = M.State",
+    "    AND C.ZIP = M.ZIP",
+    "    AND C.Phone = M.Phone;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "rows": [
+     [
+      "Smith",
+      "Jon",
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024",
+      "212-555-5648",
+      1,
+      149.95
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "D15-02",
+   "inventory": "FILE:Course/15-Fuzzy-Scoring.sql",
+   "file": "Course/15-Fuzzy-Scoring.sql",
+   "sql": [
+    "WITH NormalizedMarketingList",
+    "AS",
+    "(",
+    "    SELECT",
+    "        replace(translate(LastName, '''-.,', '    '), ' ', '')      AS \"LastName\",",
+    "        left(FirstName, 1)                                          AS \"FirstInitial\",",
+    "        left(replace(translate(Street, '.,-', '   '), ' ', ''), 10) AS \"Street\",",
+    "        replace(translate(City, '''-.,', '    '), ' ', '')          AS \"City\",",
+    "        coalesce(State, '')                                         AS \"State\",     -- Users hate NULLs",
+    "        coalesce(ZIP, '')                                           AS \"ZIP\",",
+    "        CASE",
+    "            WHEN Phone IS NULL THEN ''",
+    "            WHEN length(Phone) < 10 THEN ''",
+    "            ELSE left(replace(translate(Phone, '()-', '   '), ' ', ''), 10)",
+    "        END                                                         AS \"Phone\"",
+    "    FROM course.MarketingList",
+    "),",
+    "-- ETL Step 2 - Enhance the data by pulling out elements for separate consideration.",
+    "EnhancedMarketingList",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CASE",
+    "            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')",
+    "                THEN left(LastName, length(LastName) - 2)",
+    "            WHEN upper(right(LastName, 3)) IN ('III')",
+    "                THEN left(LastName, length(LastName) - 3)",
+    "            ELSE LastName",
+    "        END                                               AS \"LastName\",",
+    "        CASE",
+    "            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')",
+    "                THEN right(LastName, 2)",
+    "            WHEN upper(right(LastName, 3)) IN ('III')",
+    "                THEN right(LastName, 3)",
+    "            ELSE ''",
+    "        END                                               AS \"Suffix\",",
+    "        FirstInitial,",
+    "        Street,",
+    "        City,",
+    "        State,",
+    "        ZIP,",
+    "        left(Phone, 3)                                    AS \"Area Code\",",
+    "        Phone",
+    "    FROM NormalizedMarketingList",
+    ")",
+    "SELECT",
+    "    C.*",
+    "FROM course.EnhancedCustomer C",
+    "INNER JOIN EnhancedMarketingList M ON",
+    "    C.LastName = M.LastName",
+    "    AND C.FirstInitial = M.FirstInitial",
+    "    AND C.Street = M.Street",
+    "    AND C.City = M.City",
+    "    AND C.State = M.State",
+    "    AND C.ZIP = M.ZIP",
+    "    AND C.Phone = M.Phone;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "Suffix",
+     "FirstInitial",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Area Code",
+     "Phone",
+     "TotalPurchases",
+     "TotalSpent"
+    ],
+    "rows": [
+     [
+      "Smith",
+      "",
+      "J",
+      "2345Broadw",
+      "NewYork",
+      "NY",
+      "10024",
+      "212",
+      "2125555648",
+      1,
+      149.95
+     ],
+     [
+      "McDunnough",
+      "Jr",
+      "H",
+      "897SandyLn",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480",
+      "4805552094",
+      1,
+      1092.34
+     ],
+     [
+      "McDunnough",
+      "Sr",
+      "H",
+      "897SandyLn",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480",
+      "4805552057",
+      7,
+      16343.25
+     ],
+     [
+      "SmithJones",
+      "",
+      "J",
+      "4356BlueSt",
+      "OFallon",
+      "MO",
+      "63366",
+      "618",
+      "6185550148",
+      4,
+      3213.01
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "D15-03",
+   "inventory": "FILE:Course/15-Fuzzy-Scoring.sql",
+   "file": "Course/15-Fuzzy-Scoring.sql",
+   "sql": [
+    "WITH NormalizedMarketingList",
+    "AS",
+    "(",
+    "    SELECT",
+    "        replace(translate(LastName, '''-.,', '    '), ' ', '')      AS \"LastName\",",
+    "        left(FirstName, 1)                                          AS \"FirstInitial\",",
+    "        left(replace(translate(Street, '.,-', '   '), ' ', ''), 10) AS \"Street\",",
+    "        replace(translate(City, '''-.,', '    '), ' ', '')          AS \"City\",",
+    "        coalesce(State, '')                                         AS \"State\",     -- Users hate NULLs",
+    "        coalesce(ZIP, '')                                           AS \"ZIP\",",
+    "        CASE",
+    "            WHEN Phone IS NULL THEN ''",
+    "            WHEN length(Phone) < 10 THEN ''",
+    "            ELSE left(replace(translate(Phone, '()-', '   '), ' ', ''), 10)",
+    "        END                                                         AS \"Phone\"",
+    "    FROM course.MarketingList",
+    "),",
+    "-- ETL Step 2 - Enhance the data by pulling out elements for separate consideration.",
+    "EnhancedMarketingList",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CASE",
+    "            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')",
+    "                THEN left(LastName, length(LastName) - 2)",
+    "            WHEN upper(right(LastName, 3)) IN ('III')",
+    "                THEN left(LastName, length(LastName) - 3)",
+    "            ELSE LastName",
+    "        END                                               AS \"LastName\",",
+    "        CASE",
+    "            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')",
+    "                THEN right(LastName, 2)",
+    "            WHEN upper(right(LastName, 3)) IN ('III')",
+    "                THEN right(LastName, 3)",
+    "            ELSE ''",
+    "        END                                               AS \"Suffix\",",
+    "        FirstInitial,",
+    "        Street,",
+    "        City,",
+    "        State,",
+    "        ZIP,",
+    "        left(Phone, 3)                                    AS \"Area Code\",",
+    "        Phone",
+    "    FROM NormalizedMarketingList",
+    "),",
+    "ScoreMatches",
+    "AS",
+    "(",
+    "    -- Note UNION. Important to drop dups to not overscore, below.",
+    "    SELECT 'LastName' AS \"Attribute\", LastName AS \"Value\", 1 AS \"Score\"",
+    "    FROM course.EnhancedCustomer WHERE LastName IN (SELECT LastName FROM EnhancedMarketingList)",
+    "    UNION",
+    "    SELECT 'FirstInitial', FirstInitial, 1",
+    "    FROM course.EnhancedCustomer WHERE FirstInitial IN (SELECT FirstInitial FROM EnhancedMarketingList)",
+    "    UNION",
+    "    SELECT 'Street', Street, 1",
+    "    FROM course.EnhancedCustomer WHERE Street IN (SELECT Street FROM EnhancedMarketingList)",
+    "    UNION",
+    "    -- We skipped City and State! Why? Tuning!",
+    "    SELECT 'ZIP', ZIP, 1",
+    "    FROM course.EnhancedCustomer WHERE ZIP IN (SELECT ZIP FROM EnhancedMarketingList)",
+    "    UNION",
+    "    SELECT 'Phone', Phone, 1",
+    "    FROM course.EnhancedCustomer WHERE Phone IN (SELECT Phone FROM EnhancedMarketingList)",
+    ") -- SELECT * FROM ScoreMatches ORDER BY Attribute, Value -- Show this to explain.",
+    "SELECT",
+    "    C.LastName,",
+    "    C.FirstInitial,",
+    "    C.Street,",
+    "    C.City,",
+    "    C.ZIP,",
+    "    C.State,",
+    "    C.Phone,",
+    "    sum(S.Score)                                   AS \"TotalScore\",",
+    "    string_agg(S.Attribute, ', ' ORDER BY S.Attribute) AS \"Reasons\"",
+    "FROM course.EnhancedCustomer C",
+    "-- Note ORs!",
+    "LEFT OUTER JOIN ScoreMatches S ON",
+    "    (S.Attribute = 'LastName' AND C.LastName = S.Value)",
+    "    OR (S.Attribute = 'FirstInitial' AND C.FirstInitial = S.Value)",
+    "    OR (S.Attribute = 'Street' AND C.Street = S.Value)",
+    "    OR (S.Attribute = 'ZIP' AND C.ZIP = S.Value)",
+    "    OR (S.Attribute = 'Phone' AND C.Phone = S.Value)",
+    "GROUP BY C.LastName, C.FirstInitial, C.Street, C.City, C.ZIP, C.State, C.Phone",
+    "ORDER BY 8 DESC, C.LastName, C.FirstInitial, C.Street, C.City, C.Phone;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstInitial",
+     "Street",
+     "City",
+     "ZIP",
+     "State",
+     "Phone",
+     "TotalScore",
+     "Reasons"
+    ],
+    "rows": [
+     [
+      "McDunnough",
+      "H",
+      "897SandyLn",
+      "Tempe",
+      "85281",
+      "AZ",
+      "4805552057",
+      5,
+      "FirstInitial, LastName, Phone, Street, ZIP"
+     ],
+     [
+      "McDunnough",
+      "H",
+      "897SandyLn",
+      "Tempe",
+      "85281",
+      "AZ",
+      "4805552094",
+      5,
+      "FirstInitial, LastName, Phone, Street, ZIP"
+     ],
+     [
+      "Smith",
+      "J",
+      "2345Broadw",
+      "NewYork",
+      "10024",
+      "NY",
+      "2125555648",
+      5,
+      "FirstInitial, LastName, Phone, Street, ZIP"
+     ],
+     [
+      "SmithJones",
+      "J",
+      "4356BlueSt",
+      "OFallon",
+      "63366",
+      "MO",
+      "6185550148",
+      5,
+      "FirstInitial, LastName, Phone, Street, ZIP"
+     ],
+     [
+      "Jones",
+      "S",
+      "Box11Rural",
+      "Podunk",
+      "48624",
+      "MI",
+      "9065553840",
+      4,
+      "FirstInitial, LastName, Phone, ZIP"
+     ],
+     [
+      "McDunnough",
+      "E",
+      "897SandyLn",
+      "Tempe",
+      "85281",
+      "AZ",
+      "",
+      4,
+      "FirstInitial, LastName, Street, ZIP"
+     ],
+     [
+      "McDunnough",
+      "H",
+      "897SandyLa",
+      "Tempe",
+      "85281",
+      "AZ",
+      "4805552094",
+      4,
+      "FirstInitial, LastName, Phone, ZIP"
+     ],
+     [
+      "Smith",
+      "J",
+      "OneApplePa",
+      "Cupertino",
+      "95014",
+      "CA",
+      "4085559812",
+      4,
+      "FirstInitial, LastName, Phone, ZIP"
+     ],
+     [
+      "SmithJones",
+      "J",
+      "4356BlueSt",
+      "OFallon",
+      "63366",
+      "MO",
+      "",
+      4,
+      "FirstInitial, LastName, Street, ZIP"
+     ],
+     [
+      "Jim",
+      "L",
+      "123MainSt",
+      "Raton",
+      "",
+      "NM",
+      "5755552345",
+      2,
+      "Phone, Street"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "A09-00",
+   "inventory": "FILE:Course/Lab-Files-For-Students/09a-Lab-Parsing-Names.sql",
+   "file": "Course/Lab-Files-For-Students/09a-Lab-Parsing-Names.sql",
+   "sql": [
+    "SELECT LastName FROM course.Customer ORDER BY LastName;",
+    "",
+    "-- EXERCISE 1:",
+    "-- We see multiple problems with even the very short list of ten",
+    "-- last names we have:",
+    "-- 1. First name in last name field - we will ignore that for now.",
+    "-- 2. Suffixes. Note:",
+    "--    a. One is delimited by only a space and has no punctuation.",
+    "--    b. One is delimted by \", \" (comma-and-space) and has a period",
+    "--       following \"Jr.\"",
+    "-- 3. Hyphenated names.",
+    "-- 4. Compound name that isn't hyphenated. Mustn't confuse the second one",
+    "--    for a suffix!",
+    "-- Given that, you should:",
+    "-- 1. Split the field into LastName and Suffix fields. Make Suffix an",
+    "--    empty string ('') instead of NULL if it is missing.",
+    "-- 2. Remove all punctuation except \"-\" (hyphenated names), which you should",
+    "--    replace with a space.",
+    "-- 3. Display in descending order the most popular last names.",
+    "-- CHECK: Step 1 gives 10 rows and 2 columns (LastName, Suffix), and no Suffix is NULL.",
+    "-- Exactly 2 rows have a Suffix that is not empty.",
+    "-- CHECK: Step 3 gives 5 rows and 2 columns (LastName and a count named Total).",
+    "-- No LastName in the result has a punctuation mark or a suffix in it."
+   ],
+   "expect": {
+    "columns": [
+     "LastName"
+    ],
+    "rows": [
+     [
+      "Jim"
+     ],
+     [
+      "Jones"
+     ],
+     [
+      "McDunnough"
+     ],
+     [
+      "McDunnough"
+     ],
+     [
+      "McDunnough Sr"
+     ],
+     [
+      "McDunnough, Jr."
+     ],
+     [
+      "Smith"
+     ],
+     [
+      "Smith"
+     ],
+     [
+      "Smith Jones"
+     ],
+     [
+      "Smith-Jones"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "A10-00",
+   "inventory": "FILE:Course/Lab-Files-For-Students/10a-Lab-Parsing-Addresses.sql",
+   "file": "Course/Lab-Files-For-Students/10a-Lab-Parsing-Addresses.sql",
+   "sql": [
+    "SELECT Street FROM course.Customer ORDER BY Street;",
+    "",
+    "-- EXERCISE 1:",
+    "-- 1. Convert words for all digits (\"One\", \"Two\", etc.) to their numeric form.",
+    "--    Change a whole word only: \"Stone\" is not \"St1\".",
+    "-- 2. Extract the following columns from the street addresses - you can use",
+    "--    CAST to get the data types:",
+    "--    a. StreetNumber INT - e.g. 123",
+    "--    b. StreetName VARCHAR - e.g., Main",
+    "--    c. StreetType VARCHAR - e.g., St (this should be normalized to standard abbreviations)",
+    "-- 3. Create a report showing the following:",
+    "--    a. The original address (as it is in the table, before step 1), plus:",
+    "--    b. The above three columns with appropriate values, or:",
+    "--    b. NULL for those three columns and an error message if the address didn't convert.",
+    "-- CHECK: 10 rows. The columns are the original address, StreetNumber, StreetName, StreetType and",
+    "-- ErrorMessage. Exactly 1 row has an error message, and its StreetNumber, StreetName and StreetType are NULL.",
+    "-- The street type of every other row is one of Ave, Ln, St or Way."
+   ],
+   "expect": {
+    "columns": [
+     "Street"
+    ],
+    "rows": [
+     [
+      "123 Main St"
+     ],
+     [
+      "2345 Broadway Ave"
+     ],
+     [
+      "4356 Blue St"
+     ],
+     [
+      "4356 Blue Street"
+     ],
+     [
+      "897 Sandy Lane"
+     ],
+     [
+      "897 Sandy Ln"
+     ],
+     [
+      "897 Sandy Ln"
+     ],
+     [
+      "897 Sandy Ln"
+     ],
+     [
+      "Box 11, Rural Route HH"
+     ],
+     [
+      "One Apple Park Way"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "A11-00",
+   "inventory": "FILE:Course/Lab-Files-For-Students/11a-Lab-Parsing-Phone-Numbers.sql",
+   "file": "Course/Lab-Files-For-Students/11a-Lab-Parsing-Phone-Numbers.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE course.Phone AS",
+    "SELECT PhoneNumber",
+    "FROM (VALUES",
+    "    ('888-555-1234'),",
+    "    ('(888) 555-1234'),",
+    "    ('888 555 1234'),",
+    "    ('8885551234'),",
+    "    ('(888) 555-1234 x567'),",
+    "    ('888-555-1234 ext. 890'),",
+    "    ('888-555-1234,,0'),",
+    "    ('555-1234'),",
+    "    (''),",
+    "    (CAST(NULL AS VARCHAR))",
+    ") AS t(PhoneNumber);"
+   ],
+   "expect": {
+    "row_count": 1
+   }
+  },
+  {
+   "id": "A11-01",
+   "inventory": "FILE:Course/Lab-Files-For-Students/11a-Lab-Parsing-Phone-Numbers.sql",
+   "file": "Course/Lab-Files-For-Students/11a-Lab-Parsing-Phone-Numbers.sql",
+   "sql": [
+    "SELECT * FROM course.Phone ORDER BY PhoneNumber NULLS FIRST;",
+    "",
+    "-- EXERCISE 1:",
+    "-- 1. Ignore any pattently invalid or empty phone numbers - exclude from further processing.",
+    "--    Note that invalid includes not having area code, exchange and number components.",
+    "-- 2. Normalize the phone number punctuation.",
+    "-- 3. If the phone number length is at least 10 digits, parse it as follows:",
+    "--    AreaCode - first three digits",
+    "--    Exchange - next three digits",
+    "--    Number - next four digits",
+    "--    Remainder - everything following",
+    "-- 4. Can you parse or classify the remainder into anything useful? In all three cases they",
+    "--    represent an extension in various formats (the last being modem \"AT\" commands that",
+    "--    many modern cell phones and PBX systems still understand - in this case to pause a few",
+    "--    seconds then dial the operator at the number reached).",
+    "-- CHECK: 7 rows (the three bad values are gone). The columns are AreaCode, Exchange, Number and the",
+    "-- extension. Every row has the same area code, exchange and number. 4 rows have no extension."
+   ],
+   "expect": {
+    "columns": [
+     "PhoneNumber"
+    ],
+    "rows": [
+     [
+      null
+     ],
+     [
+      ""
+     ],
+     [
+      "(888) 555-1234"
+     ],
+     [
+      "(888) 555-1234 x567"
+     ],
+     [
+      "555-1234"
+     ],
+     [
+      "888 555 1234"
+     ],
+     [
+      "888-555-1234"
+     ],
+     [
+      "888-555-1234 ext. 890"
+     ],
+     [
+      "888-555-1234,,0"
+     ],
+     [
+      "8885551234"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "A12-00",
+   "inventory": "FILE:Course/Lab-Files-For-Students/12a-Lab-COLLATE.sql",
+   "file": "Course/Lab-Files-For-Students/12a-Lab-COLLATE.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE course.Collations",
+    "(",
+    "    \"Binary\"            VARCHAR,",
+    "    \"CaseInsensitive\"   VARCHAR COLLATE NOCASE.NOACCENT,",
+    "    \"AccentInsensitive\" VARCHAR COLLATE NOACCENT",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "A12-01",
+   "inventory": "FILE:Course/Lab-Files-For-Students/12a-Lab-COLLATE.sql",
+   "file": "Course/Lab-Files-For-Students/12a-Lab-COLLATE.sql",
+   "sql": [
+    "INSERT INTO course.Collations VALUES ('¿Hola?', '¿HÓLA?', '¿Hóla?');"
+   ],
+   "expect": {
+    "row_count": 1
+   }
+  },
+  {
+   "id": "A12-02",
+   "inventory": "FILE:Course/Lab-Files-For-Students/12a-Lab-COLLATE.sql",
+   "file": "Course/Lab-Files-For-Students/12a-Lab-COLLATE.sql",
+   "sql": [
+    "SELECT * FROM course.Collations;",
+    "",
+    "-- Note that the second and third columns together yield a \"Cannot combine types with different",
+    "-- collation\" error. The binary column goes with any other column, and the compare then uses",
+    "-- the collation of the other column.",
+    "-- Remove the comment marks and run this to see the error.",
+    "/*",
+    "SELECT",
+    "    CASE WHEN CaseInsensitive = AccentInsensitive THEN 'Equal!' ELSE 'Not Equal!' END AS \"CI to AI\"",
+    "FROM course.Collations;",
+    "*/",
+    "",
+    "-- EXERCISE 1:",
+    "-- 1. Create a new table, course.SingleCollation, with three columns:",
+    "--    First",
+    "--    Second",
+    "--    Third",
+    "--    Pick a single collation or the default one (don't specify),",
+    "-- 2. Populate course.SingleCollation with the values from course.Collations, but with all",
+    "--    three columns in the source translated to a single collation (pick one -",
+    "--    it can even be a new one) for all the source columns. Do you even have to",
+    "--    do anythihg?",
+    "-- 3. Re-try the commented out-code above, replacing the column names from",
+    "--    course.Collations with those from course.SingleCollation. Compare all three pairs.",
+    "-- CHECK: The query of step 3 gives 1 row and 3 columns, and no error. With a collation that ignores",
+    "-- case and accents, every pair is Equal. With no collation, you can say which pairs are Equal and why."
+   ],
+   "expect": {
+    "columns": [
+     "Binary",
+     "CaseInsensitive",
+     "AccentInsensitive"
+    ],
+    "rows": [
+     [
+      "¿Hola?",
+      "¿HÓLA?",
+      "¿Hóla?"
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "A14-00",
+   "inventory": "FILE:Course/Lab-Files-For-Students/14a-Lab-Orthogonal-Data.sql",
+   "file": "Course/Lab-Files-For-Students/14a-Lab-Orthogonal-Data.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE course.UDF AS",
+    "SELECT UserDefinedField -- Nice and open.",
+    "FROM (VALUES",
+    "    (CAST(NULL AS VARCHAR)),",
+    "    (''),",
+    "    ('Y'),",
+    "    ('N'),",
+    "    ('Yes'),",
+    "    ('No'),",
+    "    ('T'),",
+    "    ('F'),",
+    "    ('True'),",
+    "    ('False'),",
+    "    ('4/1/2023'),",
+    "    ('4-2023'),",
+    "    ('1'),",
+    "    ('20'),",
+    "    ('100'),",
+    "    ('2023'),",
+    "    ('NY'),",
+    "    ('CO'),",
+    "    ('WY'),",
+    "    ('WA'),",
+    "    ('CA'),",
+    "    ('IL'),",
+    "    ('5021 3401 1 B'),",
+    "    ('3401 3401 4 C'),",
+    "    ('1034.14'),",
+    "    ('294.50E02'),",
+    "    ('Traditonal'),",
+    "    ('Scored'),",
+    "    ('Fast Track')",
+    ") AS t(UserDefinedField);"
+   ],
+   "expect": {
+    "row_count": 1
+   }
+  },
+  {
+   "id": "A14-01",
+   "inventory": "FILE:Course/Lab-Files-For-Students/14a-Lab-Orthogonal-Data.sql",
+   "file": "Course/Lab-Files-For-Students/14a-Lab-Orthogonal-Data.sql",
+   "sql": [
+    "SELECT * FROM course.UDF ORDER BY UserDefinedField NULLS FIRST;",
+    "",
+    "-- Imagine this is just a column in thousands or millions of rows, and they all look like that -",
+    "-- that is, all over the place.",
+    "-- How to help \"The Business\" analyze all that? On simple fields with just one type or a few",
+    "-- types of values in it, some simple GROUP BY stats may be enough. For something like this?",
+    "-- EXERCISE 1:",
+    "-- 1. Classify the above data by adding a new column called Classification that contains:",
+    "--    a. \"Boolean\" if the column contains \"Y\", \"N\", \"T\", \"F\", \"Yes\", \"No\", \"True\", \"False\",",
+    "--    b. \"Numeric\" if the column contains something that passes the number test above.",
+    "--       (Optional - wanna get fancy and see if it has a period in it and then maybe try and",
+    "--       classify that differently?)",
+    "--    c. \"Datetime\" if the column passes one of the date tests above.",
+    "--    d. \"Code?\" - if length is < 3 (or 4, or whatever) and has failed all the above tests.",
+    "--    e. \"Unknown\" - whatever's left. Some may be candidates for new pick list(s).",
+    "-- CHECK: 29 rows, with the columns UserDefinedField and Classification. Every row has a Classification,",
+    "-- and the classifications include Boolean, Numeric, Datetime, Code? and Unknown.",
+    "-- EXERCISE 2:",
+    "-- 1. Provide summary high-level stats for the above classifications.",
+    "-- CHECK: One row for each classification, with the columns Classification and Total. The",
+    "-- Total column adds up to 29."
+   ],
+   "expect": {
+    "columns": [
+     "UserDefinedField"
+    ],
+    "rows": [
+     [
+      null
+     ],
+     [
+      ""
+     ],
+     [
+      "1"
+     ],
+     [
+      "100"
+     ],
+     [
+      "1034.14"
+     ],
+     [
+      "20"
+     ],
+     [
+      "2023"
+     ],
+     [
+      "294.50E02"
+     ],
+     [
+      "3401 3401 4 C"
+     ],
+     [
+      "4-2023"
+     ],
+     [
+      "4/1/2023"
+     ],
+     [
+      "5021 3401 1 B"
+     ],
+     [
+      "CA"
+     ],
+     [
+      "CO"
+     ],
+     [
+      "F"
+     ],
+     [
+      "False"
+     ],
+     [
+      "Fast Track"
+     ],
+     [
+      "IL"
+     ],
+     [
+      "N"
+     ],
+     [
+      "NY"
+     ],
+     [
+      "No"
+     ],
+     [
+      "Scored"
+     ],
+     [
+      "T"
+     ],
+     [
+      "Traditonal"
+     ],
+     [
+      "True"
+     ],
+     [
+      "WA"
+     ],
+     [
+      "WY"
+     ],
+     [
+      "Y"
+     ],
+     [
+      "Yes"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "A15-00",
+   "inventory": "FILE:Course/Lab-Files-For-Students/15a-Lab-Scoring.sql",
+   "file": "Course/Lab-Files-For-Students/15a-Lab-Scoring.sql",
+   "sql": [
+    "SELECT DISTINCT",
+    "    LastName,",
+    "    FirstName,",
+    "    Street,",
+    "    City,",
+    "    State,",
+    "    ZIP,",
+    "    Phone",
+    "FROM course.Customer",
+    "ORDER BY LastName, FirstName, Street, City, State;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      "123 Main St",
+      "Raton",
+      "NM",
+      null,
+      "575-555-2345"
+     ],
+     [
+      "Jones",
+      "Steve",
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "MI",
+      "48624",
+      "906 555 3840"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057"
+     ],
+     [
+      "McDunnough",
+      "Herb",
+      "897 Sandy Lane",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2094"
+     ],
+     [
+      "McDunnough Sr",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057"
+     ],
+     [
+      "McDunnough, Jr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "(480) 555-2094"
+     ],
+     [
+      "Smith",
+      "John",
+      "One Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014",
+      "(408) 555-9812"
+     ],
+     [
+      "Smith",
+      "Jon",
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024",
+      "212-555-5648"
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      "4356 Blue Street",
+      "OFallon",
+      "MO",
+      "63366",
+      null
+     ],
+     [
+      "Smith-Jones",
+      "Jason",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-0148 use this # for Jane, too"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "A15-01",
+   "inventory": "FILE:Course/Lab-Files-For-Students/15a-Lab-Scoring.sql",
+   "file": "Course/Lab-Files-For-Students/15a-Lab-Scoring.sql",
+   "sql": [
+    "SELECT count(*) AS \"Total\" FROM course.Customer;"
+   ],
+   "expect": {
+    "columns": [
+     "Total"
+    ],
+    "rows": [
+     [
+      10
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "A15-02",
+   "inventory": "FILE:Course/Lab-Files-For-Students/15a-Lab-Scoring.sql",
+   "file": "Course/Lab-Files-For-Students/15a-Lab-Scoring.sql",
+   "sql": [
+    "WITH MarketingList",
+    "AS",
+    "(",
+    "    SELECT DISTINCT",
+    "        LastName,",
+    "        FirstName,",
+    "        Street,",
+    "        City,",
+    "        State,",
+    "        ZIP,",
+    "        Phone",
+    "    FROM course.Customer",
+    ")",
+    "SELECT",
+    "    M.*",
+    "FROM MarketingList M",
+    "INNER JOIN course.Customer C ON",
+    "    M.LastName IS NOT DISTINCT FROM C.LastName",
+    "    AND M.FirstName IS NOT DISTINCT FROM C.FirstName",
+    "    AND M.Street IS NOT DISTINCT FROM C.Street",
+    "    AND M.City IS NOT DISTINCT FROM C.City",
+    "    AND M.State IS NOT DISTINCT FROM C.State",
+    "    AND M.ZIP IS NOT DISTINCT FROM C.ZIP",
+    "    AND M.Phone IS NOT DISTINCT FROM C.Phone;",
+    "",
+    "-- Perfect! We expect to match 10 and we did, no more, no less.",
+    "",
+    "-- EXERCISE 1:",
+    "-- Can you \"tune\" the match to use less attributes (less typing,",
+    "-- less bugs, more speed) and retain the exact same results?",
+    "-- Can you be SURE they are the same results? Write a query that proves it: it must find a",
+    "-- difference if one exists, even a difference in how many times a row comes back.",
+    "-- CHECK: Your tuned match gives 10 rows. Your proof query gives 0 rows (no difference) on this data.",
+    "-- If you add a customer who differs from an existing one only in a column that you left out,",
+    "-- your proof query must show a difference."
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      "123 Main St",
+      "Raton",
+      "NM",
+      null,
+      "575-555-2345"
+     ],
+     [
+      "Smith",
+      "Jon",
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024",
+      "212-555-5648"
+     ],
+     [
+      "Smith",
+      "John",
+      "One Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014",
+      "(408) 555-9812"
+     ],
+     [
+      "Jones",
+      "Steve",
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "MI",
+      "48624",
+      "906 555 3840"
+     ],
+     [
+      "McDunnough",
+      "Herb",
+      "897 Sandy Lane",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2094"
+     ],
+     [
+      "McDunnough, Jr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "(480) 555-2094"
+     ],
+     [
+      "McDunnough Sr",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057"
+     ],
+     [
+      "Smith-Jones",
+      "Jason",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-0148 use this # for Jane, too"
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      "4356 Blue Street",
+      "OFallon",
+      "MO",
+      "63366",
+      null
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "B09-00",
+   "inventory": "FILE:Course/Lab-Solutions/09b-Lab-Parsing-Names-Solutions.sql",
+   "file": "Course/Lab-Solutions/09b-Lab-Parsing-Names-Solutions.sql",
+   "sql": [
+    "SELECT LastName FROM course.Customer ORDER BY LastName;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName"
+    ],
+    "rows": [
+     [
+      "Jim"
+     ],
+     [
+      "Jones"
+     ],
+     [
+      "McDunnough"
+     ],
+     [
+      "McDunnough"
+     ],
+     [
+      "McDunnough Sr"
+     ],
+     [
+      "McDunnough, Jr."
+     ],
+     [
+      "Smith"
+     ],
+     [
+      "Smith"
+     ],
+     [
+      "Smith Jones"
+     ],
+     [
+      "Smith-Jones"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B09-01",
+   "inventory": "FILE:Course/Lab-Solutions/09b-Lab-Parsing-Names-Solutions.sql",
+   "file": "Course/Lab-Solutions/09b-Lab-Parsing-Names-Solutions.sql",
+   "sql": [
+    "WITH RemovePunctuation",
+    "AS",
+    "(",
+    "    SELECT",
+    "        replace(translate(LastName, '.,', '^^'), '^', '') AS \"LastName\"",
+    "    FROM course.Customer",
+    "), -- SELECT * FROM RemovePunctuation,",
+    "Classify",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CASE",
+    "            WHEN strpos(LastName, ' ') > 0",
+    "                 AND upper(regexp_extract(LastName, '[^ ]+$')) IN ('II', 'III', 'IV', 'JR', 'SR')",
+    "                 THEN regexp_replace(LastName, ' +[^ ]+$', '')",
+    "            ELSE LastName",
+    "        END AS \"LastName\",",
+    "        CASE",
+    "            WHEN strpos(LastName, ' ') > 0",
+    "                 AND upper(regexp_extract(LastName, '[^ ]+$')) IN ('II', 'III', 'IV', 'JR', 'SR')",
+    "                 THEN regexp_extract(LastName, '[^ ]+$')",
+    "            ELSE ''",
+    "        END AS \"Suffix\"",
+    "    FROM RemovePunctuation",
+    ") -- SELECT * FROM Classify",
+    "SELECT LastName, Suffix FROM Classify ORDER BY LastName, Suffix;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "Suffix"
+    ],
+    "rows": [
+     [
+      "Jim",
+      ""
+     ],
+     [
+      "Jones",
+      ""
+     ],
+     [
+      "McDunnough",
+      ""
+     ],
+     [
+      "McDunnough",
+      ""
+     ],
+     [
+      "McDunnough",
+      "Jr"
+     ],
+     [
+      "McDunnough",
+      "Sr"
+     ],
+     [
+      "Smith",
+      ""
+     ],
+     [
+      "Smith",
+      ""
+     ],
+     [
+      "Smith Jones",
+      ""
+     ],
+     [
+      "Smith-Jones",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B09-02",
+   "inventory": "FILE:Course/Lab-Solutions/09b-Lab-Parsing-Names-Solutions.sql",
+   "file": "Course/Lab-Solutions/09b-Lab-Parsing-Names-Solutions.sql",
+   "sql": [
+    "WITH RemovePunctuation",
+    "AS",
+    "(",
+    "    SELECT",
+    "        replace(translate(LastName, '.,', '^^'), '^', '') AS \"LastName\"",
+    "    FROM course.Customer",
+    "),",
+    "Classify",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CASE",
+    "            WHEN strpos(LastName, ' ') > 0",
+    "                 AND upper(regexp_extract(LastName, '[^ ]+$')) IN ('II', 'III', 'IV', 'JR', 'SR')",
+    "                 THEN regexp_replace(LastName, ' +[^ ]+$', '')",
+    "            ELSE LastName",
+    "        END AS \"LastName\",",
+    "        CASE",
+    "            WHEN strpos(LastName, ' ') > 0",
+    "                 AND upper(regexp_extract(LastName, '[^ ]+$')) IN ('II', 'III', 'IV', 'JR', 'SR')",
+    "                 THEN regexp_extract(LastName, '[^ ]+$')",
+    "            ELSE ''",
+    "        END AS \"Suffix\"",
+    "    FROM RemovePunctuation",
+    "),",
+    "ReplaceHyphens",
+    "AS",
+    "(",
+    "    SELECT",
+    "        replace(LastName, '-', ' ') AS \"LastName\",",
+    "        Suffix",
+    "    FROM Classify",
+    ") -- SELECT * FROM ReplaceHyphens",
+    "SELECT",
+    "    LastName,",
+    "    count(*) AS \"Total\"",
+    "FROM ReplaceHyphens",
+    "GROUP BY LastName",
+    "ORDER BY 2 DESC, LastName;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "Total"
+    ],
+    "rows": [
+     [
+      "McDunnough",
+      4
+     ],
+     [
+      "Smith",
+      2
+     ],
+     [
+      "Smith Jones",
+      2
+     ],
+     [
+      "Jim",
+      1
+     ],
+     [
+      "Jones",
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B10-00",
+   "inventory": "FILE:Course/Lab-Solutions/10b-Lab-Parsing-Addresses-Solutions.sql",
+   "file": "Course/Lab-Solutions/10b-Lab-Parsing-Addresses-Solutions.sql",
+   "sql": [
+    "SELECT Street FROM course.Customer ORDER BY Street;"
+   ],
+   "expect": {
+    "columns": [
+     "Street"
+    ],
+    "rows": [
+     [
+      "123 Main St"
+     ],
+     [
+      "2345 Broadway Ave"
+     ],
+     [
+      "4356 Blue St"
+     ],
+     [
+      "4356 Blue Street"
+     ],
+     [
+      "897 Sandy Lane"
+     ],
+     [
+      "897 Sandy Ln"
+     ],
+     [
+      "897 Sandy Ln"
+     ],
+     [
+      "897 Sandy Ln"
+     ],
+     [
+      "Box 11, Rural Route HH"
+     ],
+     [
+      "One Apple Park Way"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B10-01",
+   "inventory": "FILE:Course/Lab-Solutions/10b-Lab-Parsing-Addresses-Solutions.sql",
+   "file": "Course/Lab-Solutions/10b-Lab-Parsing-Addresses-Solutions.sql",
+   "sql": [
+    "WITH ConvertWordsToNumbers",
+    "AS",
+    "(",
+    "    -- A naive chain of REPLACE calls changes text inside a word: 'NINETEEN STONE AVE' becomes",
+    "    -- '9TEEN ST1 AVE'. The pattern \\b means \"the edge of a word\", so only a whole word changes.",
+    "    -- The flag 'gi' means every match, and ignore case ('One' and 'ONE' both match).",
+    "    SELECT",
+    "        Street AS \"OriginalStreet\",",
+    "        regexp_replace(",
+    "            regexp_replace(",
+    "                regexp_replace(",
+    "                    regexp_replace(",
+    "                        regexp_replace(",
+    "                            regexp_replace(",
+    "                                regexp_replace(",
+    "                                    regexp_replace(",
+    "                                        regexp_replace(",
+    "                                            regexp_replace(Street, '\\bzero\\b', '0', 'gi'),",
+    "                                                '\\bone\\b', '1', 'gi'),",
+    "                                            '\\btwo\\b', '2', 'gi'),",
+    "                                        '\\bthree\\b', '3', 'gi'),",
+    "                                    '\\bfour\\b', '4', 'gi'),",
+    "                                '\\bfive\\b', '5', 'gi'),",
+    "                            '\\bsix\\b', '6', 'gi'),",
+    "                        '\\bseven\\b', '7', 'gi'),",
+    "                    '\\beight\\b', '8', 'gi'),",
+    "                '\\bnine\\b', '9', 'gi')",
+    "            AS \"Street\"",
+    "    FROM course.Customer",
+    "), -- SELECT * FROM ConvertWordsToNumbers",
+    "NormalizeStreetTypes",
+    "AS",
+    "(",
+    "    -- We coulda added all these replaces above, too! :) But think of each CTE as an \"ETL\"",
+    "    -- or \"map/reduce.\" A trailing word only, so 'Lane' in a name ('Lanewood Dr') stays.",
+    "    SELECT",
+    "        OriginalStreet,",
+    "        regexp_replace(",
+    "            regexp_replace(",
+    "                regexp_replace(Street, ' Street$', ' St'),",
+    "                ' Lane$', ' Ln'),",
+    "            ' Route$', ' Rte')",
+    "            AS \"Street\"",
+    "    FROM ConvertWordsToNumbers",
+    "), -- SELECT * FROM NormalizeStreetTypes",
+    "SplitStreet",
+    "AS",
+    "(",
+    "    -- The first word is the number, and the last word is the type. A name with no space has",
+    "    -- no number: strpos gives 0 and the first word is the whole text.",
+    "    SELECT",
+    "        OriginalStreet,",
+    "        Street,",
+    "        try_cast(CASE WHEN strpos(Street, ' ') > 0 THEN left(Street, strpos(Street, ' ') - 1) END AS INTEGER)",
+    "            AS \"Number\",",
+    "        CASE WHEN strpos(Street, ' ') > 0 THEN right(Street, strpos(reverse(Street), ' ') - 1) END",
+    "            AS \"Type\"",
+    "    FROM NormalizeStreetTypes",
+    ")",
+    "SELECT",
+    "    OriginalStreet AS \"Street\",",
+    "    CASE WHEN Number IS NOT NULL AND Type IN ('Ave', 'Ln', 'St', 'Way') THEN Number END",
+    "        AS \"StreetNumber\",",
+    "    CASE",
+    "        WHEN Number IS NOT NULL AND Type IN ('Ave', 'Ln', 'St', 'Way')",
+    "            THEN substring(Street, strpos(Street, ' ') + 1,",
+    "                           length(Street) - strpos(Street, ' ') - strpos(reverse(Street), ' '))",
+    "    END AS \"StreetName\",",
+    "    CASE WHEN Number IS NOT NULL AND Type IN ('Ave', 'Ln', 'St', 'Way') THEN Type END",
+    "        AS \"StreetType\",",
+    "    CASE",
+    "        WHEN Number IS NULL AND coalesce(Type, '') NOT IN ('Ave', 'Ln', 'St', 'Way')",
+    "            THEN 'Invalid street number. Invalid street type.'",
+    "        WHEN Number IS NULL THEN 'Invalid street number.'",
+    "        WHEN Type NOT IN ('Ave', 'Ln', 'St', 'Way') THEN 'Invalid street type.'",
+    "        ELSE ''",
+    "    END AS \"ErrorMessage\"",
+    "FROM SplitStreet",
+    "ORDER BY OriginalStreet;"
+   ],
+   "expect": {
+    "columns": [
+     "Street",
+     "StreetNumber",
+     "StreetName",
+     "StreetType",
+     "ErrorMessage"
+    ],
+    "rows": [
+     [
+      "123 Main St",
+      123,
+      "Main",
+      "St",
+      ""
+     ],
+     [
+      "2345 Broadway Ave",
+      2345,
+      "Broadway",
+      "Ave",
+      ""
+     ],
+     [
+      "4356 Blue St",
+      4356,
+      "Blue",
+      "St",
+      ""
+     ],
+     [
+      "4356 Blue Street",
+      4356,
+      "Blue",
+      "St",
+      ""
+     ],
+     [
+      "897 Sandy Lane",
+      897,
+      "Sandy",
+      "Ln",
+      ""
+     ],
+     [
+      "897 Sandy Ln",
+      897,
+      "Sandy",
+      "Ln",
+      ""
+     ],
+     [
+      "897 Sandy Ln",
+      897,
+      "Sandy",
+      "Ln",
+      ""
+     ],
+     [
+      "897 Sandy Ln",
+      897,
+      "Sandy",
+      "Ln",
+      ""
+     ],
+     [
+      "Box 11, Rural Route HH",
+      null,
+      null,
+      null,
+      "Invalid street number. Invalid street type."
+     ],
+     [
+      "One Apple Park Way",
+      1,
+      "Apple Park",
+      "Way",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B11-00",
+   "inventory": "FILE:Course/Lab-Solutions/11b-Lab-Parsing-Phone-Numbers-Solutions.sql",
+   "file": "Course/Lab-Solutions/11b-Lab-Parsing-Phone-Numbers-Solutions.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE course.Phone AS",
+    "SELECT PhoneNumber",
+    "FROM (VALUES",
+    "    ('888-555-1234'),",
+    "    ('(888) 555-1234'),",
+    "    ('888 555 1234'),",
+    "    ('8885551234'),",
+    "    ('(888) 555-1234 x567'),",
+    "    ('888-555-1234 ext. 890'),",
+    "    ('888-555-1234,,0'),",
+    "    ('555-1234'),",
+    "    (''),",
+    "    (CAST(NULL AS VARCHAR))",
+    ") AS t(PhoneNumber);"
+   ],
+   "expect": {
+    "row_count": 1
+   }
+  },
+  {
+   "id": "B11-01",
+   "inventory": "FILE:Course/Lab-Solutions/11b-Lab-Parsing-Phone-Numbers-Solutions.sql",
+   "file": "Course/Lab-Solutions/11b-Lab-Parsing-Phone-Numbers-Solutions.sql",
+   "sql": [
+    "SELECT * FROM course.Phone ORDER BY PhoneNumber NULLS FIRST;"
+   ],
+   "expect": {
+    "columns": [
+     "PhoneNumber"
+    ],
+    "rows": [
+     [
+      null
+     ],
+     [
+      ""
+     ],
+     [
+      "(888) 555-1234"
+     ],
+     [
+      "(888) 555-1234 x567"
+     ],
+     [
+      "555-1234"
+     ],
+     [
+      "888 555 1234"
+     ],
+     [
+      "888-555-1234"
+     ],
+     [
+      "888-555-1234 ext. 890"
+     ],
+     [
+      "888-555-1234,,0"
+     ],
+     [
+      "8885551234"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B11-02",
+   "inventory": "FILE:Course/Lab-Solutions/11b-Lab-Parsing-Phone-Numbers-Solutions.sql",
+   "file": "Course/Lab-Solutions/11b-Lab-Parsing-Phone-Numbers-Solutions.sql",
+   "sql": [
+    "WITH RemoveInvalidNumbers",
+    "AS",
+    "(",
+    "    SELECT",
+    "        replace(translate(PhoneNumber, '()-', '   '), ' ', '') AS \"PhoneNumber\"",
+    "    FROM course.Phone",
+    "    WHERE",
+    "        length(replace(translate(PhoneNumber, '()-', '   '), ' ', '')) > 9",
+    "), --SELECT * FROM RemoveInvalidNumbers",
+    "ParsedNumbers",
+    "AS",
+    "(",
+    "    SELECT",
+    "        left(PhoneNumber, 3)                                                   AS \"AreaCode\",",
+    "        substring(PhoneNumber, 4, 3)                                           AS \"Exchange\",",
+    "        substring(PhoneNumber, 7, 4)                                           AS \"Number\",",
+    "        CASE WHEN length(PhoneNumber) > 10 THEN right(PhoneNumber, length(PhoneNumber) - 10) ELSE '' END",
+    "                                                                               AS \"Remainder\"",
+    "    FROM RemoveInvalidNumbers",
+    ")",
+    "-- Keep only the digits of the remainder. The original text changed only the letters in capitals, so",
+    "-- 'x567' and 'ext. 890' kept their lower case letters. The pattern [^0-9] changes every",
+    "-- character that is not a digit, in any case, so the commas of ',,0' (the pause and the operator) go too.",
+    "SELECT",
+    "    AreaCode,",
+    "    Exchange,",
+    "    Number,",
+    "    regexp_replace(Remainder, '[^0-9]', '', 'g') AS \"Extension?\"",
+    "FROM ParsedNumbers",
+    "ORDER BY AreaCode, Exchange, Number, 4;"
+   ],
+   "expect": {
+    "columns": [
+     "AreaCode",
+     "Exchange",
+     "Number",
+     "Extension?"
+    ],
+    "rows": [
+     [
+      "888",
+      "555",
+      "1234",
+      ""
+     ],
+     [
+      "888",
+      "555",
+      "1234",
+      ""
+     ],
+     [
+      "888",
+      "555",
+      "1234",
+      ""
+     ],
+     [
+      "888",
+      "555",
+      "1234",
+      ""
+     ],
+     [
+      "888",
+      "555",
+      "1234",
+      "0"
+     ],
+     [
+      "888",
+      "555",
+      "1234",
+      "567"
+     ],
+     [
+      "888",
+      "555",
+      "1234",
+      "890"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B12-00",
+   "inventory": "FILE:Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "file": "Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE course.Collations",
+    "(",
+    "    \"Binary\"            VARCHAR,",
+    "    \"CaseInsensitive\"   VARCHAR COLLATE NOCASE.NOACCENT,",
+    "    \"AccentInsensitive\" VARCHAR COLLATE NOACCENT",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "B12-01",
+   "inventory": "FILE:Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "file": "Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "sql": [
+    "INSERT INTO course.Collations VALUES ('¿Hola?', '¿HÓLA?', '¿Hóla?');"
+   ],
+   "expect": {
+    "row_count": 1
+   }
+  },
+  {
+   "id": "B12-02",
+   "inventory": "FILE:Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "file": "Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "sql": [
+    "SELECT * FROM course.Collations;"
+   ],
+   "expect": {
+    "columns": [
+     "Binary",
+     "CaseInsensitive",
+     "AccentInsensitive"
+    ],
+    "rows": [
+     [
+      "¿Hola?",
+      "¿HÓLA?",
+      "¿Hóla?"
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "B12-03",
+   "inventory": "FILE:Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "file": "Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE course.SingleCollation",
+    "(",
+    "    \"First\"  VARCHAR COLLATE NOCASE.NOACCENT,",
+    "    \"Second\" VARCHAR COLLATE NOCASE.NOACCENT,",
+    "    \"Third\"  VARCHAR COLLATE NOCASE.NOACCENT",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "B12-04",
+   "inventory": "FILE:Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "file": "Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "sql": [
+    "INSERT INTO course.SingleCollation SELECT * FROM course.Collations;"
+   ],
+   "expect": {
+    "row_count": 1
+   }
+  },
+  {
+   "id": "B12-05",
+   "inventory": "FILE:Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "file": "Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "sql": [
+    "SELECT * FROM course.SingleCollation;"
+   ],
+   "expect": {
+    "columns": [
+     "First",
+     "Second",
+     "Third"
+    ],
+    "rows": [
+     [
+      "¿Hola?",
+      "¿HÓLA?",
+      "¿Hóla?"
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "B12-06",
+   "inventory": "FILE:Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "file": "Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "sql": [
+    "SELECT",
+    "    CASE WHEN \"First\" = \"Second\" THEN 'Equal!' ELSE 'Not Equal!' END AS \"Binary to CI\",",
+    "    CASE WHEN \"First\" = \"Third\"  THEN 'Equal!' ELSE 'Not Equal!' END AS \"Binary to AI\",",
+    "    CASE WHEN \"Second\" = \"Third\" THEN 'Equal!' ELSE 'Not Equal!' END AS \"CI to AI\"",
+    "FROM course.SingleCollation;"
+   ],
+   "expect": {
+    "columns": [
+     "Binary to CI",
+     "Binary to AI",
+     "CI to AI"
+    ],
+    "rows": [
+     [
+      "Equal!",
+      "Equal!",
+      "Equal!"
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "B12-07",
+   "inventory": "FILE:Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "file": "Course/Lab-Solutions/12b-Lab-COLLATE-Solutions.sql",
+   "sql": [
+    "SELECT",
+    "    CASE WHEN \"Binary\" COLLATE \"binary\" = \"CaseInsensitive\" COLLATE \"binary\" THEN 'Equal!' ELSE 'Not Equal!' END AS \"Binary to CI\",",
+    "    CASE WHEN \"Binary\" COLLATE \"binary\" = \"AccentInsensitive\" COLLATE \"binary\" THEN 'Equal!' ELSE 'Not Equal!' END AS \"Binary to AI\",",
+    "    CASE WHEN \"CaseInsensitive\" COLLATE \"binary\" = \"AccentInsensitive\" COLLATE \"binary\" THEN 'Equal!' ELSE 'Not Equal!' END AS \"CI to AI\"",
+    "FROM course.Collations;"
+   ],
+   "expect": {
+    "columns": [
+     "Binary to CI",
+     "Binary to AI",
+     "CI to AI"
+    ],
+    "rows": [
+     [
+      "Not Equal!",
+      "Not Equal!",
+      "Not Equal!"
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "B13-00",
+   "inventory": "FILE:Course/Lab-Solutions/13a-Lab-Data-Quality.sql",
+   "file": "Course/Lab-Solutions/13a-Lab-Data-Quality.sql",
+   "sql": [
+    "WITH NormalizeCustomer",
+    "AS",
+    "(",
+    "    SELECT",
+    "        replace(translate(LastName, '''-.,', '    '), ' ', '')      AS \"LastName\",",
+    "        FirstName,",
+    "        Street,",
+    "        replace(translate(City, '''-.,', '    '), ' ', '')          AS \"City\",",
+    "        coalesce(State, '')                                         AS \"State\",     -- Users hate NULLs",
+    "        coalesce(ZIP, '')                                           AS \"ZIP\",",
+    "        CASE",
+    "            WHEN Phone IS NULL THEN ''",
+    "            WHEN length(Phone) < 10 THEN ''",
+    "            ELSE left(replace(translate(Phone, '()-', '   '), ' ', ''), 10)",
+    "        END                                                         AS \"Phone\"",
+    "    FROM course.Customer",
+    "),",
+    "-- ETL Step 2 - Enhance the data by pulling out elements for separate consideration.",
+    "EnhanceCustomer",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CASE",
+    "            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')",
+    "                THEN left(LastName, length(LastName) - 2)",
+    "            WHEN upper(right(LastName, 3)) IN ('III')",
+    "                THEN left(LastName, length(LastName) - 3)",
+    "            ELSE LastName",
+    "        END                                               AS \"LastName\",",
+    "        CASE",
+    "            WHEN upper(right(LastName, 2)) IN ('II', 'JR', 'SR')",
+    "                THEN right(LastName, 2)",
+    "            WHEN upper(right(LastName, 3)) IN ('III')",
+    "                THEN right(LastName, 3)",
+    "            ELSE ''",
+    "        END                                               AS \"Suffix\",",
+    "        FirstName,",
+    "        Street,",
+    "        City,",
+    "        State,",
+    "        ZIP,",
+    "        Phone",
+    "    FROM NormalizeCustomer",
+    ")",
+    "-- ETL Step 3 - Work with the cleaned data.",
+    "SELECT * FROM EnhanceCustomer",
+    "ORDER BY LastName, Suffix, FirstName, City, State, ZIP;",
+    "",
+    "-- Exercise 1:",
+    "-- 1. Using your solutions or the ones provided from prior exercises, enhance the",
+    "--    data further by performing some data cleansing.",
+    "-- 2. Similarly, taking the cleaned data, split address and phone out into their",
+    "--    constituent pieces, almost like they would be if the world was always in",
+    "--    third normal form (3NF).",
+    "-- 3. Run some EDA on the results - simple stats on various columns with aggregate",
+    "--    functions and GROUP BY.",
+    "-- Have fun!",
+    "-- CHECK: The reference query above gives 10 rows and 8 columns. Your own cleansed query",
+    "-- still gives 10 rows, one for each customer, and no State, ZIP or Phone in it is NULL."
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "Suffix",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "",
+      "Lehmer",
+      "123 Main St",
+      "Raton",
+      "NM",
+      "",
+      "5755552345"
+     ],
+     [
+      "Jones",
+      "",
+      "Steve",
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "MI",
+      "48624",
+      "9065553840"
+     ],
+     [
+      "McDunnough",
+      "",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      ""
+     ],
+     [
+      "McDunnough",
+      "",
+      "Herb",
+      "897 Sandy Lane",
+      "Tempe",
+      "AZ",
+      "85281",
+      "4805552094"
+     ],
+     [
+      "McDunnough",
+      "Jr",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "4805552094"
+     ],
+     [
+      "McDunnough",
+      "Sr",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "4805552057"
+     ],
+     [
+      "Smith",
+      "",
+      "John",
+      "One Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014",
+      "4085559812"
+     ],
+     [
+      "Smith",
+      "",
+      "Jon",
+      "2345 Broadway Ave",
+      "NewYork",
+      "NY",
+      "10024",
+      "2125555648"
+     ],
+     [
+      "SmithJones",
+      "",
+      "Jane",
+      "4356 Blue Street",
+      "OFallon",
+      "MO",
+      "63366",
+      ""
+     ],
+     [
+      "SmithJones",
+      "",
+      "Jason",
+      "4356 Blue St",
+      "OFallon",
+      "MO",
+      "63366",
+      "6185550148"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B14-00",
+   "inventory": "FILE:Course/Lab-Solutions/14b-Lab-Orthogonal-Data-Solutions.sql",
+   "file": "Course/Lab-Solutions/14b-Lab-Orthogonal-Data-Solutions.sql",
+   "sql": [
+    "CREATE OR REPLACE TABLE course.UDF AS",
+    "SELECT UserDefinedField -- Nice and open.",
+    "FROM (VALUES",
+    "    (CAST(NULL AS VARCHAR)),",
+    "    (''),",
+    "    ('Y'),",
+    "    ('N'),",
+    "    ('Yes'),",
+    "    ('No'),",
+    "    ('T'),",
+    "    ('F'),",
+    "    ('True'),",
+    "    ('False'),",
+    "    ('4/1/2023'),",
+    "    ('4-2023'),",
+    "    ('1'),",
+    "    ('20'),",
+    "    ('100'),",
+    "    ('2023'),",
+    "    ('NY'),",
+    "    ('CO'),",
+    "    ('WY'),",
+    "    ('WA'),",
+    "    ('CA'),",
+    "    ('IL'),",
+    "    ('5021 3401 1 B'),",
+    "    ('3401 3401 4 C'),",
+    "    ('1034.14'),",
+    "    ('294.50E02'),",
+    "    ('Traditonal'),",
+    "    ('Scored'),",
+    "    ('Fast Track')",
+    ") AS t(UserDefinedField);"
+   ],
+   "expect": {
+    "row_count": 1
+   }
+  },
+  {
+   "id": "B14-01",
+   "inventory": "FILE:Course/Lab-Solutions/14b-Lab-Orthogonal-Data-Solutions.sql",
+   "file": "Course/Lab-Solutions/14b-Lab-Orthogonal-Data-Solutions.sql",
+   "sql": [
+    "SELECT * FROM course.UDF ORDER BY UserDefinedField NULLS FIRST;"
+   ],
+   "expect": {
+    "columns": [
+     "UserDefinedField"
+    ],
+    "rows": [
+     [
+      null
+     ],
+     [
+      ""
+     ],
+     [
+      "1"
+     ],
+     [
+      "100"
+     ],
+     [
+      "1034.14"
+     ],
+     [
+      "20"
+     ],
+     [
+      "2023"
+     ],
+     [
+      "294.50E02"
+     ],
+     [
+      "3401 3401 4 C"
+     ],
+     [
+      "4-2023"
+     ],
+     [
+      "4/1/2023"
+     ],
+     [
+      "5021 3401 1 B"
+     ],
+     [
+      "CA"
+     ],
+     [
+      "CO"
+     ],
+     [
+      "F"
+     ],
+     [
+      "False"
+     ],
+     [
+      "Fast Track"
+     ],
+     [
+      "IL"
+     ],
+     [
+      "N"
+     ],
+     [
+      "NY"
+     ],
+     [
+      "No"
+     ],
+     [
+      "Scored"
+     ],
+     [
+      "T"
+     ],
+     [
+      "Traditonal"
+     ],
+     [
+      "True"
+     ],
+     [
+      "WA"
+     ],
+     [
+      "WY"
+     ],
+     [
+      "Y"
+     ],
+     [
+      "Yes"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B14-02",
+   "inventory": "FILE:Course/Lab-Solutions/14b-Lab-Orthogonal-Data-Solutions.sql",
+   "file": "Course/Lab-Solutions/14b-Lab-Orthogonal-Data-Solutions.sql",
+   "sql": [
+    "SELECT",
+    "    UserDefinedField,",
+    "    CASE",
+    "        -- Straightforward.",
+    "        WHEN UserDefinedField IN ('Y', 'N', 'Yes', 'No', 'T', 'F', 'True', 'False')",
+    "            THEN 'Boolean'",
+    "        -- When numeric but no period and between 1901 and 2099, guess it's a year.",
+    "        WHEN try_cast(UserDefinedField AS DOUBLE) IS NOT NULL",
+    "            AND strpos(UserDefinedField, '.') = 0",
+    "            AND try_cast(UserDefinedField AS INTEGER) BETWEEN 1901 AND 2099",
+    "            THEN 'Year?'",
+    "        -- When numeric and no period or \"E\", presume it is an integer.",
+    "        WHEN try_cast(UserDefinedField AS DOUBLE) IS NOT NULL",
+    "            AND strpos(UserDefinedField, '.') = 0",
+    "            AND strpos(upper(UserDefinedField), 'E') = 0",
+    "            THEN 'Integer'",
+    "        -- When numeric and contains an \"E\", presume it is sci notation.",
+    "        WHEN try_cast(UserDefinedField AS DOUBLE) IS NOT NULL",
+    "            AND strpos(upper(UserDefinedField), 'E') > 0",
+    "            THEN 'Scientific Notation'",
+    "        -- When numeric and contains a period, presume it's a decimal.",
+    "        WHEN try_cast(UserDefinedField AS DOUBLE) IS NOT NULL",
+    "            AND strpos(UserDefinedField, '.') > 0",
+    "            THEN 'Decimal'",
+    "        -- Straightforward. Name each date form that you accept.",
+    "        WHEN try_strptime(UserDefinedField, '%m/%d/%Y') IS NOT NULL",
+    "            OR try_strptime(UserDefinedField, '%m-%Y') IS NOT NULL",
+    "            THEN 'Datetime'",
+    "        -- String with a length of three or less is often a legacy mainframe",
+    "        -- \"code\" standing for something else, e.g., \"A\" - Excellent. These",
+    "        -- are good candidates for drop down lists in the new system (if they",
+    "        -- live).",
+    "        WHEN length(UserDefinedField) BETWEEN 1 AND 3",
+    "            THEN 'Code?'",
+    "        -- Straightforward.",
+    "        WHEN coalesce(UserDefinedField, '') = ''",
+    "            THEN 'Empty'",
+    "        -- Dunno what it is (yet), More patterns may display themselves in these",
+    "        -- allowing more tests to be added above. Things to be on the lookout",
+    "        -- for is things that look like they could be split out to a new field",
+    "        -- and constrained for DQ, like in a drop down or at least validly typed",
+    "        -- (AND NAMED!) fields. Drop down candidates are often in here, like",
+    "        -- \"Traditional\", \"Scored\" and \"Fast Track\" in our example data.",
+    "        ELSE 'Unknown'",
+    "    END AS \"Classification\"",
+    "FROM course.UDF",
+    "ORDER BY Classification DESC, UserDefinedField NULLS FIRST;"
+   ],
+   "expect": {
+    "columns": [
+     "UserDefinedField",
+     "Classification"
+    ],
+    "rows": [
+     [
+      "2023",
+      "Year?"
+     ],
+     [
+      "3401 3401 4 C",
+      "Unknown"
+     ],
+     [
+      "5021 3401 1 B",
+      "Unknown"
+     ],
+     [
+      "Fast Track",
+      "Unknown"
+     ],
+     [
+      "Scored",
+      "Unknown"
+     ],
+     [
+      "Traditonal",
+      "Unknown"
+     ],
+     [
+      "294.50E02",
+      "Scientific Notation"
+     ],
+     [
+      "1",
+      "Integer"
+     ],
+     [
+      "100",
+      "Integer"
+     ],
+     [
+      "20",
+      "Integer"
+     ],
+     [
+      null,
+      "Empty"
+     ],
+     [
+      "",
+      "Empty"
+     ],
+     [
+      "1034.14",
+      "Decimal"
+     ],
+     [
+      "4-2023",
+      "Datetime"
+     ],
+     [
+      "4/1/2023",
+      "Datetime"
+     ],
+     [
+      "CA",
+      "Code?"
+     ],
+     [
+      "CO",
+      "Code?"
+     ],
+     [
+      "IL",
+      "Code?"
+     ],
+     [
+      "NY",
+      "Code?"
+     ],
+     [
+      "WA",
+      "Code?"
+     ],
+     [
+      "WY",
+      "Code?"
+     ],
+     [
+      "F",
+      "Boolean"
+     ],
+     [
+      "False",
+      "Boolean"
+     ],
+     [
+      "N",
+      "Boolean"
+     ],
+     [
+      "No",
+      "Boolean"
+     ],
+     [
+      "T",
+      "Boolean"
+     ],
+     [
+      "True",
+      "Boolean"
+     ],
+     [
+      "Y",
+      "Boolean"
+     ],
+     [
+      "Yes",
+      "Boolean"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B14-03",
+   "inventory": "FILE:Course/Lab-Solutions/14b-Lab-Orthogonal-Data-Solutions.sql",
+   "file": "Course/Lab-Solutions/14b-Lab-Orthogonal-Data-Solutions.sql",
+   "sql": [
+    "WITH ClassifiedUDFs",
+    "AS",
+    "(",
+    "    SELECT",
+    "        UserDefinedField,",
+    "        CASE",
+    "            WHEN UserDefinedField IN ('Y', 'N', 'Yes', 'No', 'T', 'F', 'True', 'False')",
+    "                THEN 'Boolean'",
+    "            WHEN try_cast(UserDefinedField AS DOUBLE) IS NOT NULL",
+    "                AND strpos(UserDefinedField, '.') = 0",
+    "                AND try_cast(UserDefinedField AS INTEGER) BETWEEN 1901 AND 2099",
+    "                THEN 'Year?'",
+    "            WHEN try_cast(UserDefinedField AS DOUBLE) IS NOT NULL",
+    "                AND strpos(UserDefinedField, '.') = 0",
+    "                AND strpos(upper(UserDefinedField), 'E') = 0",
+    "                THEN 'Integer'",
+    "            WHEN try_cast(UserDefinedField AS DOUBLE) IS NOT NULL",
+    "                AND strpos(upper(UserDefinedField), 'E') > 0",
+    "                THEN 'Scientific Notation'",
+    "            WHEN try_cast(UserDefinedField AS DOUBLE) IS NOT NULL",
+    "                AND strpos(UserDefinedField, '.') > 0",
+    "                THEN 'Decimal'",
+    "            WHEN try_strptime(UserDefinedField, '%m/%d/%Y') IS NOT NULL",
+    "                OR try_strptime(UserDefinedField, '%m-%Y') IS NOT NULL",
+    "                THEN 'Datetime'",
+    "            WHEN length(UserDefinedField) BETWEEN 1 AND 3",
+    "                THEN 'Code?'",
+    "            WHEN coalesce(UserDefinedField, '') = ''",
+    "                THEN 'Empty'",
+    "            ELSE 'Unknown'",
+    "        END AS \"Classification\"",
+    "    FROM course.UDF",
+    ")",
+    "-- Now you can start having discussions about the data types, user presentation,",
+    "-- names and contents (drop down item labels) for all of these categories.",
+    "SELECT",
+    "    Classification,",
+    "    count(*) AS \"Total\"",
+    "FROM ClassifiedUDFs",
+    "GROUP BY Classification",
+    "ORDER BY 2 DESC, Classification;"
+   ],
+   "expect": {
+    "columns": [
+     "Classification",
+     "Total"
+    ],
+    "rows": [
+     [
+      "Boolean",
+      8
+     ],
+     [
+      "Code?",
+      6
+     ],
+     [
+      "Unknown",
+      5
+     ],
+     [
+      "Integer",
+      3
+     ],
+     [
+      "Datetime",
+      2
+     ],
+     [
+      "Empty",
+      2
+     ],
+     [
+      "Decimal",
+      1
+     ],
+     [
+      "Scientific Notation",
+      1
+     ],
+     [
+      "Year?",
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B15-00",
+   "inventory": "FILE:Course/Lab-Solutions/15b-Lab-Scoring-Solutions.sql",
+   "file": "Course/Lab-Solutions/15b-Lab-Scoring-Solutions.sql",
+   "sql": [
+    "SELECT DISTINCT",
+    "    LastName,",
+    "    FirstName,",
+    "    Street,",
+    "    City,",
+    "    State,",
+    "    ZIP,",
+    "    Phone",
+    "FROM course.Customer",
+    "ORDER BY LastName, FirstName, Street, City, State;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      "123 Main St",
+      "Raton",
+      "NM",
+      null,
+      "575-555-2345"
+     ],
+     [
+      "Jones",
+      "Steve",
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "MI",
+      "48624",
+      "906 555 3840"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057"
+     ],
+     [
+      "McDunnough",
+      "Herb",
+      "897 Sandy Lane",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2094"
+     ],
+     [
+      "McDunnough Sr",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057"
+     ],
+     [
+      "McDunnough, Jr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "(480) 555-2094"
+     ],
+     [
+      "Smith",
+      "John",
+      "One Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014",
+      "(408) 555-9812"
+     ],
+     [
+      "Smith",
+      "Jon",
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024",
+      "212-555-5648"
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      "4356 Blue Street",
+      "OFallon",
+      "MO",
+      "63366",
+      null
+     ],
+     [
+      "Smith-Jones",
+      "Jason",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-0148 use this # for Jane, too"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B15-01",
+   "inventory": "FILE:Course/Lab-Solutions/15b-Lab-Scoring-Solutions.sql",
+   "file": "Course/Lab-Solutions/15b-Lab-Scoring-Solutions.sql",
+   "sql": [
+    "SELECT count(*) AS \"Total\" FROM course.Customer;"
+   ],
+   "expect": {
+    "columns": [
+     "Total"
+    ],
+    "rows": [
+     [
+      10
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "B15-02",
+   "inventory": "FILE:Course/Lab-Solutions/15b-Lab-Scoring-Solutions.sql",
+   "file": "Course/Lab-Solutions/15b-Lab-Scoring-Solutions.sql",
+   "sql": [
+    "WITH MarketingList",
+    "AS",
+    "(",
+    "    SELECT DISTINCT",
+    "        LastName,",
+    "        FirstName,",
+    "        Street,",
+    "        City,",
+    "        State,",
+    "        ZIP,",
+    "        Phone",
+    "    FROM course.Customer",
+    ")",
+    "SELECT",
+    "    M.*",
+    "FROM MarketingList M",
+    "INNER JOIN course.Customer C ON",
+    "    M.LastName IS NOT DISTINCT FROM C.LastName",
+    "    AND M.FirstName IS NOT DISTINCT FROM C.FirstName",
+    "    AND M.Street IS NOT DISTINCT FROM C.Street",
+    "    AND M.City IS NOT DISTINCT FROM C.City",
+    "    AND M.State IS NOT DISTINCT FROM C.State",
+    "    AND M.ZIP IS NOT DISTINCT FROM C.ZIP",
+    "    AND M.Phone IS NOT DISTINCT FROM C.Phone;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      "123 Main St",
+      "Raton",
+      "NM",
+      null,
+      "575-555-2345"
+     ],
+     [
+      "Smith",
+      "Jon",
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024",
+      "212-555-5648"
+     ],
+     [
+      "Smith",
+      "John",
+      "One Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014",
+      "(408) 555-9812"
+     ],
+     [
+      "Jones",
+      "Steve",
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "MI",
+      "48624",
+      "906 555 3840"
+     ],
+     [
+      "McDunnough",
+      "Herb",
+      "897 Sandy Lane",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2094"
+     ],
+     [
+      "McDunnough, Jr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "(480) 555-2094"
+     ],
+     [
+      "McDunnough Sr",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057"
+     ],
+     [
+      "Smith-Jones",
+      "Jason",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-0148 use this # for Jane, too"
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      "4356 Blue Street",
+      "OFallon",
+      "MO",
+      "63366",
+      null
+     ]
+    ],
+    "unordered": true
+   }
+  },
+  {
+   "id": "B15-03",
+   "inventory": "FILE:Course/Lab-Solutions/15b-Lab-Scoring-Solutions.sql",
+   "file": "Course/Lab-Solutions/15b-Lab-Scoring-Solutions.sql",
+   "sql": [
+    "WITH MarketingList",
+    "AS",
+    "(",
+    "    SELECT DISTINCT",
+    "        LastName,",
+    "        FirstName,",
+    "        Street,",
+    "        City,",
+    "        State,",
+    "        ZIP,",
+    "        Phone",
+    "    FROM course.Customer",
+    ")",
+    "SELECT",
+    "    M.*",
+    "FROM MarketingList M",
+    "INNER JOIN course.Customer C ON",
+    "    M.LastName IS NOT DISTINCT FROM C.LastName",
+    "    AND M.FirstName IS NOT DISTINCT FROM C.FirstName",
+    "    AND M.Street IS NOT DISTINCT FROM C.Street",
+    "    AND M.ZIP IS NOT DISTINCT FROM C.ZIP",
+    "    AND M.Phone IS NOT DISTINCT FROM C.Phone",
+    "ORDER BY M.LastName, M.FirstName, M.Street, M.City, M.State;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone"
+    ],
+    "rows": [
+     [
+      "Jim",
+      "Lehmer",
+      "123 Main St",
+      "Raton",
+      "NM",
+      null,
+      "575-555-2345"
+     ],
+     [
+      "Jones",
+      "Steve",
+      "Box 11, Rural Route HH",
+      "Podunk",
+      "MI",
+      "48624",
+      "906 555 3840"
+     ],
+     [
+      "McDunnough",
+      "Edwina",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "555-2057"
+     ],
+     [
+      "McDunnough",
+      "Herb",
+      "897 Sandy Lane",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2094"
+     ],
+     [
+      "McDunnough Sr",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "480-555-2057"
+     ],
+     [
+      "McDunnough, Jr.",
+      "Herbert",
+      "897 Sandy Ln",
+      "Tempe",
+      "AZ",
+      "85281",
+      "(480) 555-2094"
+     ],
+     [
+      "Smith",
+      "John",
+      "One Apple Park Way",
+      "Cupertino",
+      "CA",
+      "95014",
+      "(408) 555-9812"
+     ],
+     [
+      "Smith",
+      "Jon",
+      "2345 Broadway Ave",
+      "New York",
+      "NY",
+      "10024",
+      "212-555-5648"
+     ],
+     [
+      "Smith Jones",
+      "Jane",
+      "4356 Blue Street",
+      "OFallon",
+      "MO",
+      "63366",
+      null
+     ],
+     [
+      "Smith-Jones",
+      "Jason",
+      "4356 Blue St",
+      "O'Fallon",
+      "MO",
+      "63366",
+      "618-555-0148 use this # for Jane, too"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B15-04",
+   "inventory": "FILE:Course/Lab-Solutions/15b-Lab-Scoring-Solutions.sql",
+   "file": "Course/Lab-Solutions/15b-Lab-Scoring-Solutions.sql",
+   "sql": [
+    "WITH MarketingList",
+    "AS",
+    "(",
+    "    SELECT DISTINCT",
+    "        LastName,",
+    "        FirstName,",
+    "        Street,",
+    "        City,",
+    "        State,",
+    "        ZIP,",
+    "        Phone",
+    "    FROM course.Customer",
+    "),",
+    "FullMatch",
+    "AS",
+    "(",
+    "    SELECT M.*",
+    "    FROM MarketingList M",
+    "    INNER JOIN course.Customer C ON",
+    "        M.LastName IS NOT DISTINCT FROM C.LastName",
+    "        AND M.FirstName IS NOT DISTINCT FROM C.FirstName",
+    "        AND M.Street IS NOT DISTINCT FROM C.Street",
+    "        AND M.City IS NOT DISTINCT FROM C.City",
+    "        AND M.State IS NOT DISTINCT FROM C.State",
+    "        AND M.ZIP IS NOT DISTINCT FROM C.ZIP",
+    "        AND M.Phone IS NOT DISTINCT FROM C.Phone",
+    "),",
+    "TunedMatch",
+    "AS",
+    "(",
+    "    SELECT M.*",
+    "    FROM MarketingList M",
+    "    INNER JOIN course.Customer C ON",
+    "        M.LastName IS NOT DISTINCT FROM C.LastName",
+    "        AND M.FirstName IS NOT DISTINCT FROM C.FirstName",
+    "        AND M.Street IS NOT DISTINCT FROM C.Street",
+    "        AND M.ZIP IS NOT DISTINCT FROM C.ZIP",
+    "        AND M.Phone IS NOT DISTINCT FROM C.Phone",
+    ")",
+    "SELECT 'only in the full match' AS \"Difference\", * FROM (SELECT * FROM FullMatch EXCEPT ALL SELECT * FROM TunedMatch)",
+    "UNION ALL",
+    "SELECT 'only in the tuned match', * FROM (SELECT * FROM TunedMatch EXCEPT ALL SELECT * FROM FullMatch);"
+   ],
+   "expect": {
+    "columns": [
+     "Difference",
+     "LastName",
+     "FirstName",
+     "Street",
+     "City",
+     "State",
+     "ZIP",
+     "Phone"
+    ],
+    "rows": [],
+    "unordered": true
+   }
+  }
+ ]
+}

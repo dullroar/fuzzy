@@ -1,0 +1,20 @@
+/*
+h1 {
+    page-break-before: right;
+}
+*/
+h2, h3, h4 {
+    page-break-after: avoid;
+}
+
+pre, blockquote {
+    page-break-inside: avoid;
+}
+
+/*
+   Blanking out the URL in the _config.yml and
+   doing this still doesn't quite get it removed.
+*/
+i.fas.fa-rocket {
+    display: none;
+}

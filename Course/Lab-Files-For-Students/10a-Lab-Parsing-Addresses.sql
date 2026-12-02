@@ -1,0 +1,31 @@
+-- Run me when: you do the parsing addresses lab. Run Course/Lab-Files-For-Students/00-Setup-Scripts.sql first
+-- (from the repository root). Write your answers below the exercise, and run them in DuckDB.
+-- DuckDB has strpos(text, part) for CHARINDEX, reverse(text) for REVERSE, substring(text, start, length)
+-- for SUBSTRING, and try_cast(x AS INTEGER) (NULL, not an error, when x is not a number) in place of ISNUMERIC.
+-- Text compare in DuckDB is case sensitive.
+
+-- Ultimately I think normalization and truncation are the way
+-- to go for matching on street addresses. But sometimes you have
+-- to enhance the data for data quality purposes. There are vendors
+-- that do a great job at this - if you can afford them, USE THEM.
+-- However, sometimes you are getting one-offs or are working on
+-- a project that doesn't have a large budget for such things. We
+-- don't have to be victims, and can still make our data better!
+-- Consider the following:
+SELECT Street FROM course.Customer ORDER BY Street;
+
+-- EXERCISE 1:
+-- 1. Convert words for all digits ("One", "Two", etc.) to their numeric form.
+--    Change a whole word only: "Stone" is not "St1".
+-- 2. Extract the following columns from the street addresses - you can use
+--    CAST to get the data types:
+--    a. StreetNumber INT - e.g. 123
+--    b. StreetName VARCHAR - e.g., Main
+--    c. StreetType VARCHAR - e.g., St (this should be normalized to standard abbreviations)
+-- 3. Create a report showing the following:
+--    a. The original address (as it is in the table, before step 1), plus:
+--    b. The above three columns with appropriate values, or:
+--    b. NULL for those three columns and an error message if the address didn't convert.
+-- CHECK: 10 rows. The columns are the original address, StreetNumber, StreetName, StreetType and
+-- ErrorMessage. Exactly 1 row has an error message, and its StreetNumber, StreetName and StreetType are NULL.
+-- The street type of every other row is one of Ave, Ln, St or Way.

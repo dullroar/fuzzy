@@ -1,0 +1,738 @@
+{
+ "chapter": "09",
+ "notebook": "09-Orthogonal-Data.ipynb",
+ "setup": [],
+ "cases": [
+  {
+   "id": "NB09-C002",
+   "inventory": "NB09-C002",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.CustomerTable;",
+    "DROP TABLE IF EXISTS staging.ImportTable;"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB09-C005",
+   "inventory": "NB09-C005",
+   "sql": [
+    "/*",
+    "   Our customer table.",
+    "*/",
+    "CREATE TABLE staging.CustomerTable",
+    "(",
+    "    CustomerId INTEGER NOT NULL,",
+    "    LastName   VARCHAR NULL,",
+    "    FirstName  VARCHAR NULL,",
+    "    MiddleName VARCHAR NULL,",
+    "    DOB        DATE NULL",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB09-C006",
+   "inventory": "NB09-C006",
+   "sql": [
+    "/*",
+    "   Populate a customer record.",
+    "*/",
+    "INSERT INTO staging.CustomerTable (CustomerId, LastName, FirstName, DOB)",
+    "    VALUES (123, 'Snedley', 'Mortimer', '1990-04-01');"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB09-C008",
+   "inventory": "NB09-C008",
+   "sql": [
+    "/*",
+    "   The table of data we get back from the vendor.",
+    "*/",
+    "CREATE TABLE staging.ImportTable",
+    "(",
+    "    LastName       VARCHAR NULL,",
+    "    FirstName      VARCHAR NULL,",
+    "    /*",
+    "       The total our customer bought from the partner.",
+    "       DECIMAL(19, 4) is the DuckDB form of MONEY.",
+    "    */",
+    "    TotalPurchased DECIMAL(19, 4) NULL,",
+    "    /*",
+    "       The partner sends us back our customer id here.",
+    "    */",
+    "    CustomField1   VARCHAR NULL",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB09-C009",
+   "inventory": "NB09-C009",
+   "sql": [
+    "/*",
+    "   Here is the record we received from the vendor.",
+    "*/",
+    "INSERT INTO staging.ImportTable (LastName, FirstName, TotalPurchased, CustomField1)",
+    "    VALUES ('Snedley', 'Mortimer', 3459.00, '123');"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB09-C011",
+   "inventory": "NB09-C011",
+   "sql": [
+    "/*",
+    "   Test the incoming data to see if we have any matches on key.",
+    "*/",
+    "SELECT",
+    "    C.CustomerId     AS \"Customer Id\",",
+    "    C.LastName       AS \"Last Name\",",
+    "    C.FirstName      AS \"First Name\",",
+    "    I.TotalPurchased AS \"Total Purchased\",",
+    "    CASE WHEN I.CustomField1 IS NOT NULL THEN 'Yes'",
+    "        ELSE 'No' END AS \"Did We Match on Key?\"",
+    "FROM staging.CustomerTable C",
+    "LEFT JOIN staging.ImportTable I ON",
+    "    /*",
+    "       Using CustomField1 as join key. Quite common pattern.",
+    "       DuckDB, like SQL Server, converts the VARCHAR to a number.",
+    "    */",
+    "    C.CustomerId = I.CustomField1;"
+   ],
+   "expect": {
+    "columns": ["Customer Id", "Last Name", "First Name", "Total Purchased", "Did We Match on Key?"],
+    "rows": [[123, "Snedley", "Mortimer", 3459.0, "Yes"]]
+   }
+  },
+  {
+   "id": "NB09-C011-bad",
+   "inventory": "NB09-C011",
+   "sql": [
+    "/*",
+    "   The vendor sends back a key that is not a number.",
+    "   The implicit conversion fails, and the whole join fails with it.",
+    "*/",
+    "SELECT C.CustomerId, I.CustomField1",
+    "FROM staging.CustomerTable C",
+    "LEFT JOIN (SELECT 'ABC' AS CustomField1) I ON",
+    "    C.CustomerId = I.CustomField1;"
+   ],
+   "expect": {"error": "Could not convert string"}
+  },
+  {
+   "id": "NB09-C011-safe",
+   "inventory": "NB09-C011",
+   "sql": [
+    "/*",
+    "   try_cast gives NULL for text that is not a number, so the join",
+    "   finds no match instead of failing.",
+    "*/",
+    "SELECT C.CustomerId, I.CustomField1,",
+    "    CASE WHEN I.CustomField1 IS NOT NULL THEN 'Yes' ELSE 'No' END AS \"Did We Match on Key?\"",
+    "FROM staging.CustomerTable C",
+    "LEFT JOIN (SELECT 'ABC' AS CustomField1) I ON",
+    "    C.CustomerId = try_cast(I.CustomField1 AS INTEGER);"
+   ],
+   "expect": {
+    "columns": ["CustomerId", "CustomField1", "Did We Match on Key?"],
+    "rows": [[123, null, "No"]]
+   }
+  },
+  {
+   "id": "NB09-C014-B2",
+   "inventory": "NB09-C014-B2",
+   "sql": [
+    "/*",
+    "   Remove the email address from CustomField3 and keep the nickname.",
+    "   The email can be first, last or alone. Test the email-first case",
+    "   before the general comma case.",
+    "*/",
+    "WITH ImportData AS",
+    "(",
+    "    SELECT * FROM (VALUES",
+    "        (CAST(NULL AS VARCHAR)),",
+    "        ('Mort'),",
+    "        ('Mort,mortimer.snedley@example.com'),",
+    "        ('mortimer.snedley@example.com'),",
+    "        ('mortimer.snedley@example.com,Mort')",
+    "    ) AS t(CustomField3)",
+    ")",
+    "SELECT",
+    "    CustomField3,",
+    "    CASE",
+    "        WHEN CustomField3 IS NULL THEN NULL",
+    "        /*",
+    "           An email alone has no nickname.",
+    "        */",
+    "        WHEN instr(CustomField3, ',') = 0",
+    "            THEN CASE WHEN instr(CustomField3, '@') > 0 THEN NULL ELSE CustomField3 END",
+    "        /*",
+    "           Email first: the nickname is what follows the comma.",
+    "        */",
+    "        WHEN instr(CustomField3, '@') > 0",
+    "            AND instr(CustomField3, '@') < instr(CustomField3, ',')",
+    "            THEN right(CustomField3, length(CustomField3) - instr(CustomField3, ','))",
+    "        /*",
+    "           Email after the comma: the nickname is what precedes it.",
+    "        */",
+    "        WHEN instr(CustomField3, '@') > instr(CustomField3, ',')",
+    "            THEN left(CustomField3, instr(CustomField3, ',') - 1)",
+    "        /*",
+    "           Should be just a nickname otherwise.",
+    "        */",
+    "        ELSE CustomField3",
+    "    END AS \"Transformed CustomField3\"",
+    "FROM ImportData;"
+   ],
+   "expect": {
+    "columns": ["CustomField3", "Transformed CustomField3"],
+    "rows": [
+     [null, null],
+     ["Mort", "Mort"],
+     ["Mort,mortimer.snedley@example.com", "Mort"],
+     ["mortimer.snedley@example.com", null],
+     ["mortimer.snedley@example.com,Mort", "Mort"]
+    ]
+   }
+  },
+  {
+   "id": "NB09-C014-B2-original",
+   "inventory": "NB09-C014-B2",
+   "sql": [
+    "/*",
+    "   The query as printed in the text, with only the missing comma",
+    "   after ',' restored. It gives the wrong answer for the last two rows.",
+    "*/",
+    "WITH ImportData AS",
+    "(",
+    "    SELECT * FROM (VALUES",
+    "        (CAST(NULL AS VARCHAR)),",
+    "        ('Mort'),",
+    "        ('Mort,mortimer.snedley@example.com'),",
+    "        ('mortimer.snedley@example.com'),",
+    "        ('mortimer.snedley@example.com,Mort')",
+    "    ) AS t(CustomField3)",
+    ")",
+    "SELECT",
+    "    CustomField3,",
+    "    CASE",
+    "        WHEN CustomField3 IS NULL THEN NULL",
+    "        WHEN instr(CustomField3, ',') > 0",
+    "            THEN left(CustomField3, instr(CustomField3, ',') - 1)",
+    "        WHEN instr(CustomField3, ',') > 0",
+    "            AND instr(CustomField3, '@') > 0",
+    "            AND instr(CustomField3, ',') > instr(CustomField3, '@')",
+    "            THEN right(CustomField3, instr(CustomField3, ',') + 1)",
+    "        ELSE CustomField3",
+    "    END AS \"Transformed CustomField3\"",
+    "FROM ImportData;"
+   ],
+   "expect": {
+    "columns": ["CustomField3", "Transformed CustomField3"],
+    "rows": [
+     [null, null],
+     ["Mort", "Mort"],
+     ["Mort,mortimer.snedley@example.com", "Mort"],
+     ["mortimer.snedley@example.com", "mortimer.snedley@example.com"],
+     ["mortimer.snedley@example.com,Mort", "mortimer.snedley@example.com"]
+    ]
+   }
+  },
+  {
+   "id": "NB09-C015",
+   "inventory": "NB09-C015",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.CustomerTable;",
+    "DROP TABLE IF EXISTS staging.ImportTable;"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB09-C018",
+   "inventory": "NB09-C018",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.CustomFields;"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB09-C020",
+   "inventory": "NB09-C020",
+   "sql": [
+    "CREATE TABLE staging.CustomFields",
+    "(",
+    "    CustomField3 VARCHAR NULL",
+    ");"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB09-C021",
+   "inventory": "NB09-C021",
+   "sql": [
+    "INSERT INTO staging.CustomFields VALUES",
+    "    (NULL),",
+    "    ('Mort'),",
+    "    ('Mort,mortimer.snedley@example.com'),",
+    "    ('mortimer.snedley@example.com'),",
+    "    ('mortimer.snedley@example.com,Mort'),",
+    "    ('Mort,Blanche'),",
+    "    ('Mort,mortimer.snedley@example.com,Blanche'),",
+    "    ('mortimer.snedley@example.com,Blanche'),",
+    "    ('mortimer.snedley@example.com,Blanche,Mort');"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[9]]}
+  },
+  {
+   "id": "NB09-C023",
+   "inventory": "NB09-C023",
+   "sql": [
+    "SELECT",
+    "    CustomField3,",
+    "    CASE",
+    "        /*",
+    "           If NULL no worries.",
+    "        */",
+    "        WHEN CustomField3 IS NULL THEN 'No Email Found'",
+    "        /*",
+    "           If no @ in string, no email address found.",
+    "        */",
+    "        WHEN instr(CustomField3, '@') = 0 THEN 'No Email Found'",
+    "        /*",
+    "           If @ and no comma, then only email address in string.",
+    "        */",
+    "        WHEN instr(CustomField3, '@') > 0",
+    "            AND instr(CustomField3, ',') = 0",
+    "            THEN CustomField3",
+    "        /*",
+    "           If the email is first on the left, grab it.",
+    "        */",
+    "        WHEN instr(CustomField3, '@') > 0",
+    "            AND instr(CustomField3, ',') > instr(CustomField3, '@')",
+    "            THEN left(CustomField3, instr(CustomField3, ',') - 1)",
+    "        /*",
+    "          If email is in the middle, then hold on!",
+    "        */",
+    "        WHEN instr(CustomField3, ',') > 0",
+    "            AND instr(right(CustomField3, length(CustomField3) -",
+    "                            instr(CustomField3, ',')), '@') >",
+    "                instr(CustomField3, ',')",
+    "            AND instr(right(CustomField3, length(CustomField3) -",
+    "                            instr(CustomField3, ',')), '@') <",
+    "                instr(right(CustomField3, length(CustomField3) -",
+    "                            instr(CustomField3, ',')), ',')",
+    "            THEN substr(CustomField3,",
+    "                        instr(CustomField3, ',') + 1,",
+    "                        instr(right(CustomField3, length(CustomField3) -",
+    "                                    instr(CustomField3, ',')), ',') - 1)",
+    "        /*",
+    "           If the email is last on the right, grab it.",
+    "        */",
+    "        WHEN instr(CustomField3, ',') > 0",
+    "            AND instr(CustomField3, '@') > instr(CustomField3, ',')",
+    "            THEN right(CustomField3, length(CustomField3) - instr(CustomField3, ','))",
+    "        ELSE 'No Email Found'",
+    "    END AS \"Email?\"",
+    "FROM staging.CustomFields;"
+   ],
+   "expect": {
+    "columns": ["CustomField3", "Email?"],
+    "rows": [
+     [null, "No Email Found"],
+     ["Mort", "No Email Found"],
+     ["Mort,mortimer.snedley@example.com", "mortimer.snedley@example.com"],
+     ["mortimer.snedley@example.com", "mortimer.snedley@example.com"],
+     ["mortimer.snedley@example.com,Mort", "mortimer.snedley@example.com"],
+     ["Mort,Blanche", "No Email Found"],
+     ["Mort,mortimer.snedley@example.com,Blanche", "mortimer.snedley@example.com"],
+     ["mortimer.snedley@example.com,Blanche", "mortimer.snedley@example.com"],
+     ["mortimer.snedley@example.com,Blanche,Mort", "mortimer.snedley@example.com"]
+    ]
+   }
+  },
+  {
+   "id": "NB09-C023-split",
+   "inventory": "NB09-C023",
+   "sql": [
+    "/*",
+    "   The same answer with no position arithmetic:",
+    "   split on the comma, keep the parts that have an @, take the first.",
+    "*/",
+    "SELECT",
+    "    CustomField3,",
+    "    coalesce(",
+    "        list_filter(string_split(CustomField3, ','), lambda part: contains(part, '@'))[1],",
+    "        'No Email Found'",
+    "    ) AS \"Email?\"",
+    "FROM staging.CustomFields;"
+   ],
+   "expect": {
+    "columns": ["CustomField3", "Email?"],
+    "rows": [
+     [null, "No Email Found"],
+     ["Mort", "No Email Found"],
+     ["Mort,mortimer.snedley@example.com", "mortimer.snedley@example.com"],
+     ["mortimer.snedley@example.com", "mortimer.snedley@example.com"],
+     ["mortimer.snedley@example.com,Mort", "mortimer.snedley@example.com"],
+     ["Mort,Blanche", "No Email Found"],
+     ["Mort,mortimer.snedley@example.com,Blanche", "mortimer.snedley@example.com"],
+     ["mortimer.snedley@example.com,Blanche", "mortimer.snedley@example.com"],
+     ["mortimer.snedley@example.com,Blanche,Mort", "mortimer.snedley@example.com"]
+    ]
+   }
+  },
+  {
+   "id": "NB09-C026",
+   "inventory": "NB09-C026",
+   "sql": [
+    "/*",
+    "   The following only works well with precisely two commas.",
+    "*/",
+    "WITH v AS (SELECT 'First,Second,Third' AS ThreeThings)",
+    "SELECT",
+    "    left(ThreeThings, instr(ThreeThings, ',') - 1)         AS \"1st\",",
+    "    substr",
+    "    (",
+    "        ThreeThings,",
+    "        instr(ThreeThings, ',') + 1,",
+    "        length(ThreeThings) -",
+    "            instr(ThreeThings, ',') -",
+    "            instr(reverse(ThreeThings), ',')",
+    "    )                                                      AS \"2nd\",",
+    "    right(ThreeThings, instr(reverse(ThreeThings), ',') - 1) AS \"3rd\"",
+    "FROM v;"
+   ],
+   "expect": {"columns": ["1st", "2nd", "3rd"], "rows": [["First", "Second", "Third"]]}
+  },
+  {
+   "id": "NB09-C026-split",
+   "inventory": "NB09-C026",
+   "sql": [
+    "/*",
+    "   split_part does the same, and it also works with four commas.",
+    "*/",
+    "WITH v AS (SELECT 'First,Second,Third' AS ThreeThings)",
+    "SELECT",
+    "    split_part(ThreeThings, ',', 1)  AS \"1st\",",
+    "    split_part(ThreeThings, ',', 2)  AS \"2nd\",",
+    "    split_part(ThreeThings, ',', -1) AS \"3rd\",",
+    "    split_part(ThreeThings, ',', 4)  AS \"4th (none)\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["1st", "2nd", "3rd", "4th (none)"],
+    "rows": [["First", "Second", "Third", ""]]
+   }
+  },
+  {
+   "id": "NB09-C028-B1",
+   "inventory": "NB09-C028-B1",
+   "sql": [
+    "/*",
+    "   Windows paths. Take the suffix with the REVERSE trick.",
+    "*/",
+    "WITH Paths AS",
+    "(",
+    "    SELECT * FROM (VALUES",
+    "        ('C:\\Users\\reader\\Sandbox\\FooCorp.SampleSolution\\Foo.MyApp.config'),",
+    "        ('C:\\Users\\reader\\Sandbox\\FooCorp.SampleSolution\\Foo.MyApp.cs'),",
+    "        ('C:\\Users\\reader\\Sandbox\\FooCorp.SampleSolution\\Foo.MyApp.csproj'),",
+    "        ('C:\\Users\\reader\\Sandbox\\FooCorp.SampleSolution\\Foo.MyApp.dtsx'),",
+    "        ('C:\\Users\\reader\\Sandbox\\FooCorp.SampleSolution\\Foo.MyApp.sln'),",
+    "        ('C:\\Users\\reader\\Sandbox\\FooCorp.SampleSolution\\Foo.MyApp.sql')",
+    "    ) AS t(FilePath)",
+    ")",
+    "SELECT",
+    "    right(FilePath, instr(reverse(FilePath), '.') - 1) AS Suffix",
+    "FROM Paths;"
+   ],
+   "expect": {
+    "columns": ["Suffix"],
+    "rows": [["config"], ["cs"], ["csproj"], ["dtsx"], ["sln"], ["sql"]]
+   }
+  },
+  {
+   "id": "NB09-C028-B2",
+   "inventory": "NB09-C028-B2",
+   "sql": [
+    "/*",
+    "   Linux paths. Use split_part with a negative position: the last piece.",
+    "*/",
+    "WITH Paths AS",
+    "(",
+    "    SELECT * FROM (VALUES",
+    "        ('/home/reader/Sandbox/FooCorp.SampleSolution/Foo.MyApp.config'),",
+    "        ('/home/reader/Sandbox/FooCorp.SampleSolution/Foo.MyApp.cs'),",
+    "        ('/home/reader/Sandbox/FooCorp.SampleSolution/Foo.MyApp.csproj'),",
+    "        ('/home/reader/Sandbox/FooCorp.SampleSolution/Foo.MyApp.dtsx'),",
+    "        ('/home/reader/Sandbox/FooCorp.SampleSolution/Foo.MyApp.sln'),",
+    "        ('/home/reader/Sandbox/FooCorp.SampleSolution/Foo.MyApp.sql')",
+    "    ) AS t(FilePath)",
+    ")",
+    "SELECT",
+    "    split_part(FilePath, '.', -1) AS Suffix",
+    "FROM Paths;"
+   ],
+   "expect": {
+    "columns": ["Suffix"],
+    "rows": [["config"], ["cs"], ["csproj"], ["dtsx"], ["sln"], ["sql"]]
+   }
+  },
+  {
+   "id": "NB09-C029",
+   "inventory": "NB09-C029",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.CustomFields;"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB09-C031-B1",
+   "inventory": "NB09-C031-B1",
+   "sql": [
+    "/*",
+    "   Four values in one 16-character field, split on the space.",
+    "*/",
+    "WITH v AS (SELECT '1234 9876 06 A' AS UserDefined)",
+    "SELECT",
+    "    split_part(UserDefined, ' ', 1) AS \"Issuing Bank\",",
+    "    split_part(UserDefined, ' ', 2) AS \"Servicing Bank\",",
+    "    split_part(UserDefined, ' ', 3) AS \"Loan Code 1\",",
+    "    split_part(UserDefined, ' ', 4) AS \"Loan Code 2\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Issuing Bank", "Servicing Bank", "Loan Code 1", "Loan Code 2"],
+    "rows": [["1234", "9876", "06", "A"]]
+   }
+  },
+  {
+   "id": "NB09-C031-B2",
+   "inventory": "NB09-C031-B2",
+   "sql": [
+    "/*",
+    "   The assumed format: street_address,city,state,zip",
+    "*/",
+    "WITH v AS (SELECT '123 Main,Pleasantville,IL,62366' AS address)",
+    "SELECT",
+    "    split_part(address, ',', 1) AS street_address,",
+    "    split_part(address, ',', 2) AS city,",
+    "    split_part(address, ',', 3) AS state,",
+    "    split_part(address, ',', 4) AS zip",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["street_address", "city", "state", "zip"],
+    "rows": [["123 Main", "Pleasantville", "IL", "62366"]]
+   }
+  },
+  {
+   "id": "NB09-C032",
+   "inventory": "NB09-C032",
+   "sql": [
+    "WITH v AS (SELECT '4 Kohler Memorial Dr, Brooklyn, NY 11230' AS FullAddress)",
+    "SELECT",
+    "    /*",
+    "       Street is easy.",
+    "    */",
+    "    left",
+    "    (",
+    "        FullAddress,",
+    "        instr(FullAddress, ', ') - 1",
+    "    )                                                       AS \"Street Address\",",
+    "    /*",
+    "       City is hardest - grab the string between the",
+    "       the first comma we found above and the next.",
+    "       Take the function calls apart \"from the inside out.\"",
+    "    */",
+    "    left",
+    "    (",
+    "        /*",
+    "           The remainder after grabbing street address.",
+    "        */",
+    "        right",
+    "        (",
+    "            FullAddress, length(FullAddress) - instr(FullAddress, ', ') - 1",
+    "        ),",
+    "        /*",
+    "           How much of it comprises city (the land between the two commas).",
+    "        */",
+    "        length",
+    "        (",
+    "            right",
+    "            (",
+    "                FullAddress,",
+    "                length(FullAddress) -",
+    "                instr(FullAddress, ', ') - 1",
+    "            )",
+    "        ) -",
+    "        instr",
+    "        (",
+    "            right",
+    "            (",
+    "                 FullAddress,",
+    "                 length(FullAddress) -",
+    "                 instr(FullAddress, ', ')",
+    "             ),",
+    "            ', '",
+    "        )",
+    "    )                                                       AS \"City\",",
+    "    /*",
+    "       State is the first two characters of the rightmost eight -",
+    "       ZIP code and the intervening space take up the other six.",
+    "    */",
+    "    left(right(FullAddress, 8), 2)                          AS \"State\",",
+    "    /*",
+    "       ZIP is easiest.",
+    "    */",
+    "    right(FullAddress, 5)                                   AS \"ZIP Code\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Street Address", "City", "State", "ZIP Code"],
+    "rows": [["4 Kohler Memorial Dr", "Brooklyn", "NY", "11230"]]
+   }
+  },
+  {
+   "id": "NB09-C032-split",
+   "inventory": "NB09-C032",
+   "sql": [
+    "/*",
+    "   Split on ', ' first, then split the last piece on the space.",
+    "*/",
+    "WITH v AS (SELECT '4 Kohler Memorial Dr, Brooklyn, NY 11230' AS FullAddress)",
+    "SELECT",
+    "    split_part(FullAddress, ', ', 1)                    AS \"Street Address\",",
+    "    split_part(FullAddress, ', ', 2)                    AS \"City\",",
+    "    split_part(split_part(FullAddress, ', ', 3), ' ', 1) AS \"State\",",
+    "    split_part(split_part(FullAddress, ', ', 3), ' ', 2) AS \"ZIP Code\"",
+    "FROM v;"
+   ],
+   "expect": {
+    "columns": ["Street Address", "City", "State", "ZIP Code"],
+    "rows": [["4 Kohler Memorial Dr", "Brooklyn", "NY", "11230"]]
+   }
+  },
+  {
+   "id": "NB09-C035",
+   "inventory": "NB09-C035",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.FullAddress;",
+    "DROP TABLE IF EXISTS staging.GetStreetAddress;",
+    "DROP TABLE IF EXISTS staging.GetCity;",
+    "DROP TABLE IF EXISTS staging.GetTheRest;"
+   ],
+   "expect": {"row_count": 0}
+  },
+  {
+   "id": "NB09-C040",
+   "inventory": "NB09-C040",
+   "sql": [
+    "/*",
+    "   DuckDB has no SELECT ... INTO. CREATE TABLE ... AS does the same.",
+    "*/",
+    "CREATE TABLE staging.FullAddress AS",
+    "SELECT '4 Kohler Memorial Dr, Brooklyn, NY 11230' AS FullAddress;"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB09-C042",
+   "inventory": "NB09-C042",
+   "sql": [
+    "CREATE TABLE staging.GetStreetAddress AS",
+    "SELECT",
+    "    left(FullAddress, instr(FullAddress, ', ') - 1) AS \"Street Address\",",
+    "    right",
+    "    (",
+    "        FullAddress,",
+    "        length(FullAddress) - instr(FullAddress, ', ') - 1",
+    "    ) AS Remainder",
+    "FROM staging.FullAddress;"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB09-C044",
+   "inventory": "NB09-C044",
+   "sql": [
+    "CREATE TABLE staging.GetCity AS",
+    "SELECT",
+    "    \"Street Address\",",
+    "    left(Remainder, instr(Remainder, ', ') - 1) AS City,",
+    "    right",
+    "    (",
+    "        Remainder,",
+    "        length(Remainder) - instr(Remainder, ', ') - 1",
+    "    ) AS Remainder",
+    "FROM staging.GetStreetAddress;"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB09-C046",
+   "inventory": "NB09-C046",
+   "sql": [
+    "CREATE TABLE staging.GetTheRest AS",
+    "SELECT",
+    "    \"Street Address\",",
+    "    City,",
+    "    left(Remainder, instr(Remainder, ' ') - 1) AS State,",
+    "    right",
+    "    (",
+    "        Remainder,",
+    "        length(Remainder) - instr(Remainder, ' ')",
+    "    ) AS ZIP",
+    "FROM staging.GetCity;"
+   ],
+   "expect": {"columns": ["Count"], "rows": [[1]]}
+  },
+  {
+   "id": "NB09-C048",
+   "inventory": "NB09-C048",
+   "sql": [
+    "SELECT",
+    "    \"Street Address\",",
+    "    City,",
+    "    State,",
+    "    ZIP",
+    "FROM staging.GetTheRest;"
+   ],
+   "expect": {
+    "columns": ["Street Address", "City", "State", "ZIP"],
+    "rows": [["4 Kohler Memorial Dr", "Brooklyn", "NY", "11230"]]
+   }
+  },
+  {
+   "id": "NB09-C048-comma",
+   "inventory": "NB09-C048",
+   "sql": [
+    "/*",
+    "   The text warns that a comma without a following space throws it all off.",
+    "   Run the first stage on such an address: instr finds no ', ', so left()",
+    "   gets a length of -1 and drops one character.",
+    "*/",
+    "SELECT",
+    "    instr('4 Kohler Memorial Dr,Brooklyn,NY 11230', ', ')       AS \"Position of ', '\",",
+    "    left('4 Kohler Memorial Dr,Brooklyn,NY 11230',",
+    "         instr('4 Kohler Memorial Dr,Brooklyn,NY 11230', ', ') - 1) AS \"Street Address\";"
+   ],
+   "expect": {
+    "columns": ["Position of ', '", "Street Address"],
+    "rows": [[0, "4 Kohler Memorial Dr,Brooklyn,NY 1123"]]
+   }
+  },
+  {
+   "id": "NB09-C051",
+   "inventory": "NB09-C051",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.FullAddress;",
+    "DROP TABLE IF EXISTS staging.GetStreetAddress;",
+    "DROP TABLE IF EXISTS staging.GetCity;",
+    "DROP TABLE IF EXISTS staging.GetTheRest;"
+   ],
+   "expect": {"row_count": 0}
+  }
+ ]
+}

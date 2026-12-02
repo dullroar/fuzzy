@@ -1,0 +1,265 @@
+{
+ "chapter": "08",
+ "setup": [
+  "CREATE OR REPLACE MACRO space_like() AS array_to_string(list_transform([9, 10, 11, 12, 13, 32, 133, 160, 5760, 6158, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279], lambda x: chr(x)), '')"
+ ],
+ "cases": [
+  {
+   "id": "SG08-TRACE-EQ",
+   "inventory": "NB08-C003",
+   "sql": [
+    "SELECT '''' || C.first_name || '''' AS customer, '''' || P.first_name || '''' AS incoming, C.first_name = P.first_name AS same",
+    "FROM crm.Customer C, read_csv('study-guides/cases/08/incoming_edit.csv', all_varchar = true) P",
+    "WHERE C.id = 427 AND P.incoming_id = '7';"
+   ],
+   "expect": {"columns": ["customer", "incoming", "same"], "rows": [["'Mortimer'", "'\tMortimer'", false]]}
+  },
+  {
+   "id": "SG08-TRACE-LEN",
+   "inventory": "NB08-C003",
+   "sql": [
+    "SELECT length(C.first_name) AS customer_length, length(P.first_name) AS incoming_length",
+    "FROM crm.Customer C, read_csv('study-guides/cases/08/incoming_edit.csv', all_varchar = true) P",
+    "WHERE C.id = 427 AND P.incoming_id = '7';"
+   ],
+   "expect": {"columns": ["customer_length", "incoming_length"], "rows": [[8, 9]]}
+  },
+  {
+   "id": "SG08-TRACE-CODE",
+   "inventory": "NB08-C003",
+   "sql": [
+    "SELECT unicode(C.first_name) AS customer_first, unicode(P.first_name) AS incoming_first",
+    "FROM crm.Customer C, read_csv('study-guides/cases/08/incoming_edit.csv', all_varchar = true) P",
+    "WHERE C.id = 427 AND P.incoming_id = '7';"
+   ],
+   "expect": {"columns": ["customer_first", "incoming_first"], "rows": [[77, 9]]}
+  },
+  {
+   "id": "SG08-TRACE-TRIM",
+   "inventory": "NB08-C003",
+   "sql": [
+    "SELECT length(trim(P.first_name)) AS length_after, C.first_name = trim(P.first_name) AS same",
+    "FROM crm.Customer C, read_csv('study-guides/cases/08/incoming_edit.csv', all_varchar = true) P",
+    "WHERE C.id = 427 AND P.incoming_id = '7';"
+   ],
+   "expect": {"columns": ["length_after", "same"], "rows": [[9, false]]}
+  },
+  {
+   "id": "SG08-TRACE-FIX",
+   "inventory": "NB08-C006",
+   "sql": [
+    "SELECT '''' || trim(translate(P.first_name, chr(9), ' ')) || '''' AS cleaned,",
+    "       length(trim(translate(P.first_name, chr(9), ' '))) AS length_after,",
+    "       C.first_name = trim(translate(P.first_name, chr(9), ' ')) AS same",
+    "FROM crm.Customer C, read_csv('study-guides/cases/08/incoming_edit.csv', all_varchar = true) P",
+    "WHERE C.id = 427 AND P.incoming_id = '7';"
+   ],
+   "expect": {"columns": ["cleaned", "length_after", "same"], "rows": [["'Mortimer'", 8, true]]}
+  },
+  {
+   "id": "SG08-TRACE-DECISION",
+   "inventory": "NB08-C006",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN read_csv('study-guides/cases/08/incoming_edit.csv', all_varchar = true) P",
+    "  ON C.first_name = trim(translate(P.first_name, chr(9), ' ')) AND C.last_name = P.last_name",
+    "WHERE C.id = 427 AND P.incoming_id = '7';"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[1]]}
+  },
+  {
+   "id": "SG08-COUNT-STRICT",
+   "inventory": "NB08-C003",
+   "sql": [
+    "WITH d(incoming_id, first_name, last_name) AS (VALUES",
+    "    (6, 'Blan' || chr(8203) || 'che', 'Snedley'),",
+    "    (7, chr(9) || 'Mortimer', 'Snedley'),",
+    "    (8, chr(8195) || 'Mortimer', 'Snedley'),",
+    "    (9, chr(160) || 'Mortimer', 'Snedley'),",
+    "    (10, 'Mortimer', 'Snedley, Jr.'))",
+    "SELECT COUNT(*) AS pairs FROM crm.Customer C JOIN d P",
+    "  ON C.first_name = P.first_name AND C.last_name = P.last_name;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[1]]}
+  },
+  {
+   "id": "SG08-COUNT-TRIM",
+   "inventory": "NB08-C003",
+   "sql": [
+    "WITH d(incoming_id, first_name, last_name) AS (VALUES",
+    "    (6, 'Blan' || chr(8203) || 'che', 'Snedley'),",
+    "    (7, chr(9) || 'Mortimer', 'Snedley'),",
+    "    (8, chr(8195) || 'Mortimer', 'Snedley'),",
+    "    (9, chr(160) || 'Mortimer', 'Snedley'),",
+    "    (10, 'Mortimer', 'Snedley, Jr.'))",
+    "SELECT COUNT(*) AS pairs FROM crm.Customer C JOIN d P",
+    "  ON C.first_name = trim(P.first_name) AND C.last_name = trim(P.last_name);"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[7]]}
+  },
+  {
+   "id": "SG08-COUNT-TRANSLATE",
+   "inventory": "NB08-C012",
+   "sql": [
+    "WITH d(incoming_id, first_name, last_name) AS (VALUES",
+    "    (6, 'Blan' || chr(8203) || 'che', 'Snedley'),",
+    "    (7, chr(9) || 'Mortimer', 'Snedley'),",
+    "    (8, chr(8195) || 'Mortimer', 'Snedley'),",
+    "    (9, chr(160) || 'Mortimer', 'Snedley'),",
+    "    (10, 'Mortimer', 'Snedley, Jr.'))",
+    "SELECT COUNT(*) AS pairs FROM crm.Customer C JOIN d P",
+    "  ON C.first_name = trim(translate(P.first_name, space_like(), repeat(' ', 31)))",
+    " AND C.last_name = trim(translate(P.last_name, space_like(), repeat(' ', 31)));"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[10]]}
+  },
+  {
+   "id": "SG08-COUNT-SPACES",
+   "inventory": "NB08-C012",
+   "sql": [
+    "WITH d(incoming_id, first_name, last_name) AS (VALUES",
+    "    (6, 'Blan' || chr(8203) || 'che', 'Snedley'),",
+    "    (7, chr(9) || 'Mortimer', 'Snedley'),",
+    "    (8, chr(8195) || 'Mortimer', 'Snedley'),",
+    "    (9, chr(160) || 'Mortimer', 'Snedley'),",
+    "    (10, 'Mortimer', 'Snedley, Jr.'))",
+    "SELECT COUNT(*) AS pairs FROM crm.Customer C JOIN d P",
+    "  ON replace(translate(C.first_name, space_like(), repeat(' ', 31)), ' ', '') = replace(translate(P.first_name, space_like(), repeat(' ', 31)), ' ', '')",
+    " AND replace(translate(C.last_name, space_like(), repeat(' ', 31)), ' ', '') = replace(translate(P.last_name, space_like(), repeat(' ', 31)), ' ', '');"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[11]]}
+  },
+  {
+   "id": "SG08-EX1-KINDS",
+   "inventory": "NB08-C003",
+   "sql": [
+    "SELECT Input, length(s) AS \"Length\", length(trim(s)) AS \"Length After TRIM\"",
+    "FROM (VALUES",
+    "    ('line feed',   chr(10)    || 'Mortimer'),",
+    "    ('next line',   chr(133)   || 'Mortimer'),",
+    "    ('ideographic', chr(12288) || 'Mortimer'),",
+    "    ('narrow nbsp', chr(8239)  || 'Mortimer'),",
+    "    ('word joiner', chr(8288)  || 'Mortimer'),",
+    "    ('BOM',         chr(65279) || 'Mortimer')",
+    ") AS t(Input, s);"
+   ],
+   "expect": {"columns": ["Input", "Length", "Length After TRIM"], "rows": [["line feed", 9, 9], ["next line", 9, 9], ["ideographic", 9, 8], ["narrow nbsp", 9, 8], ["word joiner", 9, 9], ["BOM", 9, 9]]}
+  },
+  {
+   "id": "SG08-EX2-STRICT",
+   "inventory": "NB08-C003",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN read_csv('study-guides/cases/08/incoming_edit.csv', all_varchar = true) P",
+    "  ON C.first_name = P.first_name AND C.last_name = P.last_name;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[2]]}
+  },
+  {
+   "id": "SG08-EX2-FIX",
+   "inventory": "NB08-C006",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN read_csv('study-guides/cases/08/incoming_edit.csv', all_varchar = true) P",
+    "  ON C.first_name = trim(translate(P.first_name, chr(9), ' ')) AND C.last_name = P.last_name;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[5]]}
+  },
+  {
+   "id": "SG08-EX3-APOS",
+   "inventory": "NB08-C022",
+   "sql": [
+    "WITH v AS (SELECT 'O''Connor' AS straight, 'O' || chr(8217) || 'Connor' AS curly)",
+    "SELECT straight = curly AS plain,",
+    "       straight = curly COLLATE NOACCENT AS noaccent,",
+    "       straight = curly COLLATE NOCASE AS nocase,",
+    "       straight = replace(curly, chr(8217), '''') AS repaired",
+    "FROM v;"
+   ],
+   "expect": {"columns": ["plain", "noaccent", "nocase", "repaired"], "rows": [[false, false, false, true]]}
+  },
+  {
+   "id": "SG08-EX4-ZERO",
+   "inventory": "NB08-C001-F1",
+   "sql": [
+    "SELECT left(PostalCode, 5) AS zip5,",
+    "       CAST(CAST(left(PostalCode, 5) AS BIGINT) AS VARCHAR) AS after_number,",
+    "       left(PostalCode, 5) = CAST(CAST(left(PostalCode, 5) AS BIGINT) AS VARCHAR) AS still_equal",
+    "FROM read_csv('data/import_customers.csv', all_varchar = true)",
+    "WHERE LastName = 'Brideau';"
+   ],
+   "expect": {"columns": ["zip5", "after_number", "still_equal"], "rows": [["07009", "7009", false]]}
+  },
+  {
+   "id": "SG08-EX5-NULLSTR",
+   "inventory": "NB08-C001-B1",
+   "sql": [
+    "SELECT",
+    "    (SELECT count(*) FROM read_csv('data/import_customers.csv', all_varchar = true) WHERE PostalCode IS NULL) AS real_nulls,",
+    "    (SELECT count(*) FROM read_csv('data/import_customers.csv', all_varchar = true) WHERE PostalCode = 'NULL') AS text_null,",
+    "    (SELECT count(*) FROM read_csv('data/import_customers.csv', all_varchar = true, nullstr = 'NULL') WHERE PostalCode IS NULL) AS with_nullstr;"
+   ],
+   "expect": {"columns": ["real_nulls", "text_null", "with_nullstr"], "rows": [[0, 3, 3]]}
+  },
+  {
+   "id": "SG08-FM-TRIM",
+   "inventory": "NB08-C012",
+   "sql": [
+    "SELECT count(*) AS code_points, count(*) FILTER (WHERE length(trim(chr(x))) = 0) AS removed_by_trim",
+    "FROM (SELECT unnest([9, 10, 11, 12, 13, 32, 133, 160, 5760, 6158, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279]) AS x);"
+   ],
+   "expect": {"columns": ["code_points", "removed_by_trim"], "rows": [[31, 17]]}
+  },
+  {
+   "id": "SG08-FM-NULLTEXT",
+   "inventory": "NB08-C001-B1",
+   "sql": [
+    "SELECT count(*) FILTER (WHERE LastName IS NULL) AS real_nulls,",
+    "       count(*) FILTER (WHERE LastName = 'NULL') AS text_null,",
+    "       count(*) FILTER (WHERE LastName = 'NULL' AND FirstName = 'NULL') AS both_names",
+    "FROM read_csv('data/import_customers.csv', all_varchar = true);"
+   ],
+   "expect": {"columns": ["real_nulls", "text_null", "both_names"], "rows": [[0, 3, 3]]}
+  },
+  {
+   "id": "SG08-FM-COLLATION",
+   "inventory": "NB08-C022",
+   "sql": [
+    "SELECT 'Snedley' = 'SNEDLEY' AS binary_default,",
+    "       'Snedley' COLLATE NOCASE = 'SNEDLEY' AS nocase,",
+    "       'Garcia' COLLATE NOCASE = 'García' AS nocase_accent;"
+   ],
+   "expect": {"columns": ["binary_default", "nocase", "nocase_accent"], "rows": [[false, true, false]]}
+  },
+  {
+   "id": "SG08-FM-CLASH",
+   "inventory": "NB08-C038",
+   "sql": [
+    "SELECT 'Snedley' COLLATE NOACCENT = 'SNEDLEY' COLLATE NOCASE AS same;"
+   ],
+   "expect": {"error": "different collation"}
+  },
+  {
+   "id": "SG08-FM-SPACES",
+   "inventory": "NB08-C012",
+   "sql": [
+    "SELECT replace('Garcia Lopez', ' ', '') AS stripped,",
+    "       replace('Garcia Lopez', ' ', '') = replace('Garcia Lo pez', ' ', '') AS joined_to_other_spelling;"
+   ],
+   "expect": {"columns": ["stripped", "joined_to_other_spelling"], "rows": [["GarciaLopez", true]]}
+  },
+  {
+   "id": "SG08-FM-CLEAN",
+   "inventory": "NB08-C001-B1",
+   "sql": [
+    "SELECT count(*) AS rows_in_file,",
+    "       count(*) FILTER (WHERE regexp_matches(coalesce(LastName, '') || coalesce(FirstName, '') || coalesce(Address1, '') || coalesce(PostalCode, '') || coalesce(MobilePhone, ''), '[^ -~]')) AS rows_with_odd_characters",
+    "FROM read_csv('data/import_customers.csv', all_varchar = true);"
+   ],
+   "expect": {"columns": ["rows_in_file", "rows_with_odd_characters"], "rows": [[34, 0]]}
+  }
+ ]
+}

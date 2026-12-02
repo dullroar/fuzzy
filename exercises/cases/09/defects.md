@@ -1,0 +1,13 @@
+# Defects found in chapter 09 (Orthogonal Data)
+
+One row for each confirmed defect or dialect difference. A passing case is a regression case: it fails if the defect returns.
+
+| Inventory ID | Original location | Failing input | Expected behavior | Passing case |
+| --- | --- | --- | --- | --- |
+| NB09-C014-B2 | cell 14, fenced `SELECT` that removes the email from `CustomField3` | The query has a missing comma in `CHARINDEX(',' CustomField3)`, so it does not run. With the comma restored, the first branch tests only for a comma and also takes the rows with the email first. The input `mortimer.snedley@example.com,Mort` gives the email, not the nickname. The input `mortimer.snedley@example.com` has no comma and reaches `ELSE`, so it also gives the email. The `RIGHT(..., CHARINDEX(',', ...) + 1)` branch can never run, and its length is wrong. | The nickname stays, and an email alone gives `NULL`. | `NB09-C014-B2-original` records the wrong results of the printed query. `NB09-C014-B2` gives the nickname for all five inputs. |
+| NB09-C011 | cell 11 (dialect difference) | The text says SQL Server converts the `VARCHAR` key to a number. DuckDB also converts it, but a key that is not a number stops the whole join with a conversion error. | The reader sees the conversion and the cost of a bad key, and a safe form. | `NB09-C011` matches the key. `NB09-C011-bad` expects `Could not convert string`. `NB09-C011-safe` uses `try_cast` and finds no match. |
+| NB09-C008, NB09-C009 | cells 8 and 9 (dialect difference) | `MONEY` and the text `'$3459.00'` do not exist in DuckDB. | The total is a number in a `DECIMAL(19, 4)` column. | `NB09-C008` and `NB09-C009` create and load the table. `NB09-C011` shows `3459.0`. |
+| NB09-C021 | cell 21 (dialect difference) | Nine `INSERT` statements without a separator. | One `INSERT` with nine rows, including a real `NULL`. | `NB09-C021` expects nine rows. `NB09-C023` returns nine answers. |
+| NB09-C040, NB09-C042, NB09-C044, NB09-C046 | cells 40 to 46 (dialect difference) | `SELECT ... INTO` does not exist in DuckDB. | Each stage is a table. | The cases use `CREATE TABLE ... AS SELECT`. `NB09-C048` gives the four address parts. |
+| NB09-C048 | cell 50, prose after the staging tables | The text warns that a comma without a following space throws the parse off, but nothing shows it. In DuckDB `instr` gives `0`, `left(text, -1)` drops one character, and no error shows. | The reader sees the silent wrong result. | `NB09-C048-comma`. |
+| NB09-C032 | cell 32, `PATINDEX('%, %', ...)` (dialect difference) | `PATINDEX` takes a pattern. `instr(text, ', ')` takes plain text and has no wildcards. | The same four parts. | `NB09-C032` (literal port) and `NB09-C032-split` (`split_part`). |

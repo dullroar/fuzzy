@@ -1,0 +1,380 @@
+{
+ "chapter": "14",
+ "notebook": "14-Data-Model.ipynb",
+ "setup": [],
+ "cases": [
+  {
+   "id": "NB14-C002",
+   "inventory": "NB14-C002",
+   "sql": [
+    "SELECT *",
+    "FROM crm.Customer",
+    "ORDER BY id",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "id",
+     "first_name",
+     "last_name",
+     "company_name",
+     "address",
+     "city",
+     "county",
+     "state",
+     "zip",
+     "country",
+     "phone1",
+     "phone2",
+     "email",
+     "web_address"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "NB14-C005",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT *",
+    "FROM crm.NormalizedCustomer",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Company",
+     "Address1",
+     "City",
+     "County",
+     "State",
+     "PostalCode",
+     "country",
+     "MobilePhone",
+     "HomePhone",
+     "Email",
+     "Web"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "NB14-C008",
+   "inventory": "NB14-C008",
+   "sql": [
+    "SELECT *",
+    "FROM dbo.PotentialMatches",
+    "ORDER BY incoming_id",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "incoming_id",
+     "first_name",
+     "last_name",
+     "company_name",
+     "address",
+     "city",
+     "county",
+     "state",
+     "zip",
+     "country",
+     "phone1",
+     "phone2",
+     "email",
+     "web_address"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "NB14-C011",
+   "inventory": "NB14-C011",
+   "sql": [
+    "SELECT *",
+    "FROM crm.CustomerCountByState",
+    "ORDER BY Total DESC, State",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "Total"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "NB14-C014",
+   "inventory": "NB14-C014",
+   "sql": [
+    "SELECT *",
+    "FROM ref.PostalAbbreviations",
+    "ORDER BY FIPS",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "StateOrProvince",
+     "FIPS",
+     "Abbreviation"
+    ],
+    "row_count": 10
+   }
+  },
+  {
+   "id": "NB14-C002-objects",
+   "inventory": "NB14-C002",
+   "sql": [
+    "-- The documented objects, as the live database lists them.",
+    "SELECT table_schema || '.' || table_name AS object, table_type",
+    "FROM information_schema.tables",
+    "WHERE (table_schema, table_name) IN",
+    "    (('crm', 'Customer'), ('crm', 'NormalizedCustomer'), ('dbo', 'PotentialMatches'),",
+    "     ('crm', 'CustomerCountByState'), ('ref', 'PostalAbbreviations'))",
+    "ORDER BY object;"
+   ],
+   "expect": {
+    "columns": [
+     "object",
+     "table_type"
+    ],
+    "rows": [
+     [
+      "crm.Customer",
+      "BASE TABLE"
+     ],
+     [
+      "crm.CustomerCountByState",
+      "VIEW"
+     ],
+     [
+      "crm.NormalizedCustomer",
+      "VIEW"
+     ],
+     [
+      "dbo.PotentialMatches",
+      "BASE TABLE"
+     ],
+     [
+      "ref.PostalAbbreviations",
+      "BASE TABLE"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB14-Customer-columns",
+   "inventory": "NB14-C002",
+   "sql": [
+    "-- The columns of crm.Customer, in order.",
+    "SELECT string_agg(column_name, ', ' ORDER BY ordinal_position) AS columns",
+    "FROM information_schema.columns",
+    "WHERE table_schema = 'crm' AND table_name = 'Customer';"
+   ],
+   "expect": {
+    "columns": [
+     "columns"
+    ],
+    "rows": [
+     [
+      "id, first_name, last_name, company_name, address, city, county, state, zip, country, phone1, phone2, email, web_address"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB14-NormalizedCustomer-columns",
+   "inventory": "NB14-C002",
+   "sql": [
+    "-- The columns of crm.NormalizedCustomer, in order.",
+    "SELECT string_agg(column_name, ', ' ORDER BY ordinal_position) AS columns",
+    "FROM information_schema.columns",
+    "WHERE table_schema = 'crm' AND table_name = 'NormalizedCustomer';"
+   ],
+   "expect": {
+    "columns": [
+     "columns"
+    ],
+    "rows": [
+     [
+      "LastName, FirstName, Company, Address1, City, County, State, PostalCode, country, MobilePhone, HomePhone, Email, Web"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB14-PotentialMatches-columns",
+   "inventory": "NB14-C002",
+   "sql": [
+    "-- The columns of dbo.PotentialMatches, in order.",
+    "SELECT string_agg(column_name, ', ' ORDER BY ordinal_position) AS columns",
+    "FROM information_schema.columns",
+    "WHERE table_schema = 'dbo' AND table_name = 'PotentialMatches';"
+   ],
+   "expect": {
+    "columns": [
+     "columns"
+    ],
+    "rows": [
+     [
+      "incoming_id, first_name, last_name, company_name, address, city, county, state, zip, country, phone1, phone2, email, web_address"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB14-CustomerCountByState-columns",
+   "inventory": "NB14-C002",
+   "sql": [
+    "-- The columns of crm.CustomerCountByState, in order.",
+    "SELECT string_agg(column_name, ', ' ORDER BY ordinal_position) AS columns",
+    "FROM information_schema.columns",
+    "WHERE table_schema = 'crm' AND table_name = 'CustomerCountByState';"
+   ],
+   "expect": {
+    "columns": [
+     "columns"
+    ],
+    "rows": [
+     [
+      "State, Total"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB14-PostalAbbreviations-columns",
+   "inventory": "NB14-C002",
+   "sql": [
+    "-- The columns of ref.PostalAbbreviations, in order.",
+    "SELECT string_agg(column_name, ', ' ORDER BY ordinal_position) AS columns",
+    "FROM information_schema.columns",
+    "WHERE table_schema = 'ref' AND table_name = 'PostalAbbreviations';"
+   ],
+   "expect": {
+    "columns": [
+     "columns"
+    ],
+    "rows": [
+     [
+      "StateOrProvince, FIPS, Abbreviation"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB14-counts",
+   "inventory": "NB14-C002",
+   "sql": [
+    "-- Rows in each documented object.",
+    "SELECT 'crm.Customer' AS object, count(*) AS total FROM crm.Customer",
+    "UNION ALL SELECT 'crm.NormalizedCustomer', count(*) FROM crm.NormalizedCustomer",
+    "UNION ALL SELECT 'dbo.PotentialMatches', count(*) FROM dbo.PotentialMatches",
+    "UNION ALL SELECT 'crm.CustomerCountByState', count(*) FROM crm.CustomerCountByState",
+    "UNION ALL SELECT 'ref.PostalAbbreviations', count(*) FROM ref.PostalAbbreviations",
+    "ORDER BY object;"
+   ],
+   "expect": {
+    "columns": [
+     "object",
+     "total"
+    ],
+    "rows": [
+     [
+      "crm.Customer",
+      508
+     ],
+     [
+      "crm.CustomerCountByState",
+      51
+     ],
+     [
+      "crm.NormalizedCustomer",
+      508
+     ],
+     [
+      "dbo.PotentialMatches",
+      34
+     ],
+     [
+      "ref.PostalAbbreviations",
+      51
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB14-C006-phone",
+   "inventory": "NB14-C006",
+   "sql": [
+    "-- NormalizedCustomer renames columns and keeps only digits in phone numbers.",
+    "SELECT C.phone2 AS raw_phone, N.HomePhone AS clean_phone",
+    "FROM crm.Customer AS C",
+    "JOIN crm.NormalizedCustomer AS N",
+    "    ON N.Company IS NOT DISTINCT FROM C.company_name AND N.Address1 = C.address",
+    "WHERE C.id = 1;"
+   ],
+   "expect": {
+    "columns": [
+     "raw_phone",
+     "clean_phone"
+    ],
+    "rows": [
+     [
+      "573-555-3256",
+      "5735553256"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB14-C012-zero",
+   "inventory": "NB14-C012",
+   "sql": [
+    "-- The view lists every state code, including codes with no customers.",
+    "SELECT State FROM crm.CustomerCountByState WHERE Total = 0 ORDER BY State;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "AL"
+     ],
+     [
+      "DE"
+     ],
+     [
+      "VT"
+     ],
+     [
+      "WV"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB14-C012-top",
+   "inventory": "NB14-C012",
+   "sql": [
+    "SELECT State, Total FROM crm.CustomerCountByState ORDER BY Total DESC, State LIMIT 3;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "CA",
+      72
+     ],
+     [
+      "NJ",
+      52
+     ],
+     [
+      "NY",
+      46
+     ]
+    ]
+   }
+  }
+ ]
+}

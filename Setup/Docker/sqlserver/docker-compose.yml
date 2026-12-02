@@ -1,0 +1,25 @@
+version: "3.1"
+services:
+  jupyter:
+    container_name: fuzzy-jupyter-sqlserver
+    build:
+      dockerfile: Dockerfile
+    volumes:
+      - ./:/home/jovyan/
+    ports:
+      - 8890:8888
+  db:
+    container_name: fuzzy-sqlserver
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    command: /bin/bash ./entrypoint.sh
+    ports:
+      - "1434:1433"
+    environment:
+      MSSQL_SA_PASSWORD: "CHANGE_ME"
+      ACCEPT_EULA: "Y"
+    volumes:
+      - ./dbdata:/var/opt/mssql/data
+      - ./docker-entrypoint.sh:/entrypoint.sh
+      - ./docker-db-init.sh:/db-init.sh
+      - ./sqlserver-backup.sql:/db-init.sql
+

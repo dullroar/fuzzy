@@ -1,0 +1,280 @@
+{
+ "chapter": "13",
+ "setup": [
+  "CREATE OR REPLACE MACRO sg_esc(s) AS replace(coalesce(s, ''), '''', '''''')",
+  "CREATE OR REPLACE MACRO sg_odd(s) AS (length(s) - length(replace(s, '''', ''))) % 2 = 1",
+  "CREATE OR REPLACE MACRO sg_full(l, f, c) AS '(''' || sg_esc(l) || ''', ''' || sg_esc(f) || ''', ''' || sg_esc(c) || ''')'",
+  "CREATE OR REPLACE MACRO sg_part(l, f, c) AS '(''' || sg_esc(l) || ''', ''' || coalesce(f, '') || ''', ''' || coalesce(c, '') || ''')'",
+  "CREATE SCHEMA IF NOT EXISTS impact",
+  "CREATE OR REPLACE TABLE impact.CodeArtifacts (FileName VARCHAR, FilePath VARCHAR, FileContents VARCHAR)",
+  "INSERT INTO impact.CodeArtifacts VALUES ('SalesDataLayer.cs', '/Apps/Sales/DataLayer.Gateway.cs', 'SELECT * FROM crm.Customer'), ('SalesLogicLayer.cs', '/Apps/Sales/LogicLayer.Controller.cs', 'Nothing to see here, folks!'), ('SalesPresentationLayer.cs', '/Apps/Sales/PresentationLayer.ViewModel.cs', 'Nothing to see here, folks!'), ('SalesReport.rdl', '/Reports/Sales/SalesReport.rdl', 'SELECT * FROM Customer'), ('CustomerIntegration,dtsx', '/Integrations/SSIS/CustomerIntegration.dtsx', 'SELECT * FROM crm.[Customer]; SELECT * FROM [crm].[NormalizedCustomer]'), ('InventoryIntegration,dtsx', '/Integrations/SSIS/InventoryIntegration.dtsx', 'SELECT * FROM [prod].[Inventory]'), ('MarketingIntegration,dtsx', '/Integrations/SSIS/MarketingIntegration.dtsx', 'SELECT * FROM crm.Customer; SELECT * FROM crm.NormalizedCustomer'), ('InventoryDataLayer.cs', '/Apps/Inventory/DataLayer.Gateway.cs', 'Nothing to see here, folks!'), ('InventoryLogicLayer.cs', '/Apps/Inventory/LogicLayer.Controller.cs', 'Nothing to see here, folks!'), ('InventoryPresentationLayer.cs', '/Apps/Inventory/PresentationLayer.ViewModel.cs', 'Nothing to see here, folks!'), ('InventoryReport.rdl', '/Reports/Inventory/InventoryReport.rdl', 'Nothing to see here, folks!'), ('MarketingDataLayer.cs', '/Apps/Marketing/DataLayer.Gateway.cs', 'SELECT * FROM crm.Customer'), ('MarketingLogicLayer.cs', '/Apps/Marketing/LogicLayerController.cs', 'Nothing to see here, folks!'), ('MarketingPresentationLayer.cs', '/Apps/Marketing/PresentationLayer.ViewModel.cs', 'Nothing to see here, folks!'), ('web.config', '/Apps/Marketing/web.config', 'SELECT * FROM Customer -- It''s always Marketing!'), ('MarketingReport.rdl', '/Reports/Marketing/MarketingReport.rdl', 'SELECT * FROM Customer; SELECT * FROM ref.PostalAbbreviations; SELECT * FROM crm.CustomerCountByState'), ('crm.NormalizedCustomer.View.sql', '/DDL/CRMDatabase/crm.NormalizedCustomer.View.sql', 'SELECT * FROM crm.Customer')",
+  "CREATE OR REPLACE TABLE impact.CodeArtifactHits (SearchTerm VARCHAR NOT NULL, FileName VARCHAR, FilePath VARCHAR)"
+ ],
+ "cases": [
+  {
+   "id": "SG13-TRACE-RAW",
+   "inventory": "NB13-C039",
+   "sql": [
+    "SELECT id, last_name, length(last_name) - length(replace(last_name, '''', '')) AS quotes",
+    "FROM crm.Customer WHERE id = 329;"
+   ],
+   "expect": {"columns": ["id", "last_name", "quotes"], "rows": [[329, "O'Connor", 1]]}
+  },
+  {
+   "id": "SG13-TRACE-UNESC",
+   "inventory": "NB13-C039",
+   "sql": [
+    "WITH g AS (SELECT 'VALUES(''' || last_name || ''')' AS s FROM crm.Customer WHERE id = 329)",
+    "SELECT s, length(s) - length(replace(s, '''', '')) AS quotes, NOT sg_odd(s) AS balanced FROM g;"
+   ],
+   "expect": {"columns": ["s", "quotes", "balanced"], "rows": [["VALUES('O'Connor')", 3, false]]}
+  },
+  {
+   "id": "SG13-TRACE-REPLACE",
+   "inventory": "NB13-C039",
+   "sql": [
+    "SELECT replace(last_name, '''', '''''') AS doubled FROM crm.Customer WHERE id = 329;"
+   ],
+   "expect": {"columns": ["doubled"], "rows": [["O''Connor"]]}
+  },
+  {
+   "id": "SG13-TRACE-ESC",
+   "inventory": "NB13-C039",
+   "sql": [
+    "WITH g AS (SELECT 'VALUES(''' || replace(last_name, '''', '''''') || ''')' AS s FROM crm.Customer WHERE id = 329)",
+    "SELECT s, length(s) - length(replace(s, '''', '')) AS quotes, NOT sg_odd(s) AS balanced FROM g;"
+   ],
+   "expect": {"columns": ["s", "quotes", "balanced"], "rows": [["VALUES('O''Connor')", 4, true]]}
+  },
+  {
+   "id": "SG13-TRACE-COMPANY",
+   "inventory": "NB13-C039",
+   "sql": [
+    "SELECT",
+    "    company_name IS NULL                      AS raw_is_null,",
+    "    coalesce(company_name, '')                AS coalesced,",
+    "    ('x' || company_name) IS NULL             AS concat_is_null",
+    "FROM crm.Customer WHERE id = 329;"
+   ],
+   "expect": {"columns": ["raw_is_null", "coalesced", "concat_is_null"], "rows": [[true, "", true]]}
+  },
+  {
+   "id": "SG13-TRACE-STATEMENT",
+   "inventory": "NB13-C039",
+   "sql": [
+    "SELECT 'INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES' || sg_full(last_name, first_name, company_name) AS SQL",
+    "FROM crm.Customer WHERE id = 329;"
+   ],
+   "expect": {"columns": ["SQL"], "rows": [["INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('O''Connor', 'Kaitlyn', '')"]]}
+  },
+  {
+   "id": "SG13-TRACE-ROUNDTRIP",
+   "inventory": "NB13-C039",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.CodeGeneratingDemo (LastName VARCHAR, FirstName VARCHAR, Company VARCHAR);",
+    "INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('O''Connor', 'Kaitlyn', '');",
+    "SELECT count(*) AS stored, max(LastName) AS last_name, max(LastName) = (SELECT last_name FROM crm.Customer WHERE id = 329) AS same_as_source",
+    "FROM staging.CodeGeneratingDemo;"
+   ],
+   "expect": {"columns": ["stored", "last_name", "same_as_source"], "rows": [[1, "O'Connor", true]]}
+  },
+  {
+   "id": "SG13-TRACE-UNESC-RUN",
+   "inventory": "NB13-C039",
+   "sql": [
+    "CREATE OR REPLACE TABLE staging.CodeGeneratingDemo (LastName VARCHAR, FirstName VARCHAR, Company VARCHAR);",
+    "INSERT INTO staging.CodeGeneratingDemo (LastName, FirstName, Company) VALUES('O'Connor', 'Kaitlyn', '');"
+   ],
+   "expect": {"error": "unterminated string literal"}
+  },
+  {
+   "id": "SG13-COUNT-HAND",
+   "inventory": "NB13-C071",
+   "sql": [
+    "SELECT count(*) AS hits, count(DISTINCT FilePath) AS artifacts",
+    "FROM impact.CodeArtifacts WHERE FileContents LIKE '%Customer%';"
+   ],
+   "expect": {"columns": ["hits", "artifacts"], "rows": [[8, 8]]}
+  },
+  {
+   "id": "SG13-COUNT-GEN",
+   "inventory": "NB13-C071",
+   "sql": [
+    "INSERT INTO impact.CodeArtifactHits SELECT 'Customer' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%Customer%' ESCAPE '\\';",
+    "INSERT INTO impact.CodeArtifactHits SELECT 'CustomerCountByState' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%CustomerCountByState%' ESCAPE '\\';",
+    "INSERT INTO impact.CodeArtifactHits SELECT 'NormalizedCustomer' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%NormalizedCustomer%' ESCAPE '\\';",
+    "INSERT INTO impact.CodeArtifactHits SELECT 'PostalAbbreviations' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%PostalAbbreviations%' ESCAPE '\\';",
+    "INSERT INTO impact.CodeArtifactHits SELECT 'PotentialMatches' AS SearchTerm, FileName, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%PotentialMatches%' ESCAPE '\\';",
+    "SELECT",
+    "    (SELECT count(*) FROM impact.CodeArtifactHits)                      AS hits,",
+    "    (SELECT count(DISTINCT FilePath) FROM impact.CodeArtifactHits)      AS artifacts,",
+    "    (SELECT count(DISTINCT SearchTerm) FROM impact.CodeArtifactHits)    AS terms_with_a_hit,",
+    "    (SELECT count(*) FROM information_schema.tables",
+    "      WHERE table_schema NOT IN ('staging', 'course', 'impact') AND table_type IN ('BASE TABLE', 'VIEW')) AS objects_searched;"
+   ],
+   "expect": {"columns": ["hits", "artifacts", "terms_with_a_hit", "objects_searched"], "rows": [[12, 8, 4, 5]]}
+  },
+  {
+   "id": "SG13-COUNT-SUBSTR",
+   "inventory": "NB13-C068",
+   "sql": [
+    "-- Artifacts that hit '%Customer%' only because of a longer name that contains it.",
+    "SELECT count(*) AS only_in_longer_names",
+    "FROM impact.CodeArtifacts",
+    "WHERE FileContents LIKE '%Customer%'",
+    "  AND replace(replace(FileContents, 'NormalizedCustomer', ''), 'CustomerCountByState', '') NOT LIKE '%Customer%';"
+   ],
+   "expect": {"columns": ["only_in_longer_names"], "rows": [[0]]}
+  },
+  {
+   "id": "SG13-EX1-ORIG",
+   "inventory": "NB13-C039",
+   "sql": [
+    "-- Generator that escapes only the last name, over the rows that the CSV was copied from.",
+    "SELECT",
+    "    count(*) FILTER (WHERE sg_odd(sg_part(last_name, first_name, company_name))) AS partial_broken,",
+    "    count(*) FILTER (WHERE sg_odd(sg_full(last_name, first_name, company_name))) AS full_broken",
+    "FROM crm.Customer WHERE id IN (3, 4, 329, 428);"
+   ],
+   "expect": {"columns": ["partial_broken", "full_broken"], "rows": [[0, 0]]}
+  },
+  {
+   "id": "SG13-EX1-EDIT",
+   "inventory": "NB13-C039",
+   "sql": [
+    "-- The same two generators over the edited copy of the rows.",
+    "WITH src AS (SELECT * FROM read_csv('study-guides/cases/13/names_edit.csv', all_varchar = true))",
+    "SELECT",
+    "    count(*)                                                                      AS row_count,",
+    "    count(*) FILTER (WHERE sg_odd(sg_part(last_name, first_name, company_name))) AS partial_broken,",
+    "    count(*) FILTER (WHERE sg_odd(sg_full(last_name, first_name, company_name))) AS full_broken",
+    "FROM src;"
+   ],
+   "expect": {"columns": ["row_count", "partial_broken", "full_broken"], "rows": [[4, 1, 0]]}
+  },
+  {
+   "id": "SG13-EX2-NULLS",
+   "inventory": "NB13-C039",
+   "sql": [
+    "-- Statements that come out NULL, over all customers, for three versions of the generator.",
+    "SELECT",
+    "    count(*) FILTER (WHERE ('(''' || last_name || ''', ''' || first_name || ''', ''' || company_name || ''')') IS NULL) AS no_coalesce,",
+    "    count(*) FILTER (WHERE ('(''' || last_name || ''', ''' || first_name || ''', ''' || coalesce(company_name, '') || ''')') IS NULL) AS company_only,",
+    "    count(*) FILTER (WHERE sg_full(last_name, first_name, company_name) IS NULL) AS all_three",
+    "FROM crm.Customer;"
+   ],
+   "expect": {"columns": ["no_coalesce", "company_only", "all_three"], "rows": [[506, 3, 0]]}
+  },
+  {
+   "id": "SG13-EX3-DISTINCT",
+   "inventory": "NB13-C079",
+   "sql": [
+    "-- Two search terms: the hits, and the artifacts behind them.",
+    "WITH h AS (",
+    "    SELECT 'Customer' AS SearchTerm, FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%Customer%'",
+    "    UNION ALL",
+    "    SELECT 'NormalizedCustomer', FilePath FROM impact.CodeArtifacts WHERE FileContents LIKE '%NormalizedCustomer%'",
+    ")",
+    "SELECT count(*) AS hits, count(DISTINCT FilePath) AS artifacts FROM h;"
+   ],
+   "expect": {"columns": ["hits", "artifacts"], "rows": [[10, 8]]}
+  },
+  {
+   "id": "SG13-EX4-CASE",
+   "inventory": "NB13-C037-B7",
+   "sql": [
+    "WITH h AS (SELECT '<b>One</b> <B>Two</B> <b>Three</b>' AS HTMLText)",
+    "SELECT",
+    "    len(regexp_extract_all(HTMLText, '<b>(.*?)</b>', 1))      AS exact,",
+    "    len(regexp_extract_all(HTMLText, '(?i)<b>(.*?)</b>', 1)) AS ignore_case",
+    "FROM h;"
+   ],
+   "expect": {"columns": ["exact", "ignore_case"], "rows": [[2, 3]]}
+  },
+  {
+   "id": "SG13-EX5-JSONPATH",
+   "inventory": "NB13-C031",
+   "sql": [
+    "WITH j AS (SELECT '{\"customer\": {\"lastName\": \"Snedley\"}}' AS ImportLine)",
+    "SELECT",
+    "    json_extract_string(ImportLine, '$.customer.lastName') AS right_case,",
+    "    json_extract_string(ImportLine, '$.customer.lastname') AS wrong_case",
+    "FROM j;"
+   ],
+   "expect": {"columns": ["right_case", "wrong_case"], "rows": [["Snedley", null]]}
+  },
+  {
+   "id": "SG13-FM-QUOTE",
+   "inventory": "NB13-C039",
+   "sql": [
+    "-- Customers whose generated VALUES text has an odd number of quotes.",
+    "SELECT",
+    "    count(*) FILTER (WHERE sg_odd('VALUES(''' || coalesce(last_name, '') || ''')'))      AS unescaped_broken,",
+    "    count(*) FILTER (WHERE sg_odd('VALUES(''' || sg_esc(last_name) || ''')'))            AS escaped_broken",
+    "FROM crm.Customer;"
+   ],
+   "expect": {"columns": ["unescaped_broken", "escaped_broken"], "rows": [[1, 0]]}
+  },
+  {
+   "id": "SG13-FM-NULL",
+   "inventory": "NB13-C039",
+   "sql": [
+    "SELECT ('a' || NULL) IS NULL AS pipe_is_null, concat('a', NULL) AS concat_result;"
+   ],
+   "expect": {"columns": ["pipe_is_null", "concat_result"], "rows": [[true, "a"]]}
+  },
+  {
+   "id": "SG13-FM-UNDERSCORE",
+   "inventory": "NB13-C068",
+   "sql": [
+    "SELECT",
+    "    'SELECT * FROM OrderXItems' LIKE '%Order_Items%'                AS wildcard_hit,",
+    "    'SELECT * FROM OrderXItems' LIKE '%Order\\_Items%' ESCAPE '\\'  AS escaped_hit;"
+   ],
+   "expect": {"columns": ["wildcard_hit", "escaped_hit"], "rows": [[true, false]]}
+  },
+  {
+   "id": "SG13-FM-XML",
+   "inventory": "NB13-C013",
+   "sql": [
+    "WITH x AS (SELECT '<Customer><LastName>Snedley &amp; Sons</LastName><LastName>Other</LastName></Customer>' AS ImportLine)",
+    "SELECT",
+    "    regexp_extract(ImportLine, '<LastName>(.*?)</LastName>', 1)                              AS first_only,",
+    "    len(regexp_extract_all(ImportLine, '<LastName>(.*?)</LastName>', 1))                     AS node_count,",
+    "    regexp_extract(ImportLine, '<MiddleName>(.*?)</MiddleName>', 1)                          AS missing_raw,",
+    "    nullif(regexp_extract(ImportLine, '<MiddleName>(.*?)</MiddleName>', 1), '')              AS missing_nullif",
+    "FROM x;"
+   ],
+   "expect": {"columns": ["first_only", "node_count", "missing_raw", "missing_nullif"], "rows": [["Snedley &amp; Sons", 2, "", null]]}
+  },
+  {
+   "id": "SG13-FM-JSON-MISSING",
+   "inventory": "NB13-C031",
+   "sql": [
+    "WITH j AS (SELECT '{\"customer\": {\"lastName\": \"Snedley\"}}' AS ImportLine)",
+    "SELECT",
+    "    json_extract_string(ImportLine, '$.customer.middleName') AS missing_path,",
+    "    json_valid('{\"customer\": ')                              AS broken_is_json",
+    "FROM j;"
+   ],
+   "expect": {"columns": ["missing_path", "broken_is_json"], "rows": [[null, false]]}
+  },
+  {
+   "id": "SG13-FM-JSON-ERROR",
+   "inventory": "NB13-C031",
+   "sql": ["SELECT json_extract_string('{\"customer\": ', '$.customer.lastName') AS LastName;"],
+   "expect": {"error": "json"}
+  },
+  {
+   "id": "SG13-FM-COMMA",
+   "inventory": "NB13-C059",
+   "sql": [
+    "SELECT",
+    "    count(*) FILTER (WHERE right(FileName, length('.dtsx')) = '.dtsx') AS by_file_name,",
+    "    count(*) FILTER (WHERE right(FilePath, length('.dtsx')) = '.dtsx') AS by_file_path",
+    "FROM impact.CodeArtifacts;"
+   ],
+   "expect": {"columns": ["by_file_name", "by_file_path"], "rows": [[0, 3]]}
+  }
+ ]
+}

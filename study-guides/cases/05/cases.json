@@ -1,0 +1,248 @@
+{
+ "chapter": "05",
+ "setup": [],
+ "cases": [
+  {
+   "id": "SG05-TRACE-EQ",
+   "inventory": "NB05-C002",
+   "sql": [
+    "SELECT C.email AS customer, P.email AS incoming, C.email = P.email AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 228 AND P.incoming_id = 19;"
+   ],
+   "expect": {"columns": ["customer", "incoming", "same"], "rows": [["dkines@example.com", "dkines@examplecom", false]]}
+  },
+  {
+   "id": "SG05-TRACE-PARTS",
+   "inventory": "NB05-C005",
+   "sql": [
+    "SELECT strpos(P.email, '@') AS at_position, strpos(P.email, '.') AS dot_position,",
+    "       0 IN (strpos(P.email, '@'), strpos(P.email, '.')) AS flagged_invalid",
+    "FROM dbo.PotentialMatches P",
+    "WHERE P.incoming_id = 19;"
+   ],
+   "expect": {"columns": ["at_position", "dot_position", "flagged_invalid"], "rows": [[7, 0, true]]}
+  },
+  {
+   "id": "SG05-TRACE-STRIP",
+   "inventory": "NB05-C002",
+   "sql": [
+    "SELECT replace(C.email, '.', '') AS customer_stripped, replace(P.email, '.', '') AS incoming_stripped,",
+    "       replace(C.email, '.', '') = replace(P.email, '.', '') AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 228 AND P.incoming_id = 19;"
+   ],
+   "expect": {"columns": ["customer_stripped", "incoming_stripped", "same"], "rows": [["dkines@examplecom", "dkines@examplecom", true]]}
+  },
+  {
+   "id": "SG05-TRACE-LOCAL",
+   "inventory": "NB05-C002",
+   "sql": [
+    "SELECT replace(split_part(C.email, '@', 1), '.', '') || '@' || split_part(C.email, '@', 2) AS customer_local,",
+    "       replace(split_part(P.email, '@', 1), '.', '') || '@' || split_part(P.email, '@', 2) AS incoming_local,",
+    "       replace(split_part(C.email, '@', 1), '.', '') || '@' || split_part(C.email, '@', 2)",
+    "         = replace(split_part(P.email, '@', 1), '.', '') || '@' || split_part(P.email, '@', 2) AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 228 AND P.incoming_id = 19;"
+   ],
+   "expect": {"columns": ["customer_local", "incoming_local", "same"], "rows": [["dkines@example.com", "dkines@examplecom", false]]}
+  },
+  {
+   "id": "SG05-TRACE-DECISION",
+   "inventory": "NB05-C008",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN dbo.PotentialMatches P ON replace(C.email, '.', '') = replace(P.email, '.', '')",
+    "WHERE C.id = 228 AND P.incoming_id = 19",
+    "  AND 0 NOT IN (strpos(P.email, '@'), strpos(P.email, '.'));"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[0]]}
+  },
+  {
+   "id": "SG05-TRACE-NOVALID",
+   "inventory": "NB05-C002",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "JOIN dbo.PotentialMatches P ON replace(C.email, '.', '') = replace(P.email, '.', '')",
+    "WHERE C.id = 228 AND P.incoming_id = 19;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[1]]}
+  },
+  {
+   "id": "SG05-COUNT-STRICT",
+   "inventory": "NB05-C002",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.NormalizedCustomer C",
+    "JOIN dbo.PotentialMatches P ON C.Email = P.email;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[38]]}
+  },
+  {
+   "id": "SG05-COUNT-STRIP",
+   "inventory": "NB05-C002",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.NormalizedCustomer C",
+    "JOIN dbo.PotentialMatches P ON replace(C.Email, '.', '') = replace(P.email, '.', '');"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[39]]}
+  },
+  {
+   "id": "SG05-COUNT-STRIP-VALID",
+   "inventory": "NB05-C008",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.NormalizedCustomer C",
+    "JOIN dbo.PotentialMatches P ON replace(C.Email, '.', '') = replace(P.email, '.', '')",
+    "WHERE 0 NOT IN (strpos(P.email, '@'), strpos(P.email, '.'));"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[38]]}
+  },
+  {
+   "id": "SG05-COUNT-LOCAL",
+   "inventory": "NB05-C002",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.NormalizedCustomer C",
+    "JOIN dbo.PotentialMatches P",
+    "  ON replace(split_part(C.Email, '@', 1), '.', '') || '@' || split_part(C.Email, '@', 2)",
+    "   = replace(split_part(P.email, '@', 1), '.', '') || '@' || split_part(P.email, '@', 2);"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[38]]}
+  },
+  {
+   "id": "SG05-COUNT-LOWTRIM",
+   "inventory": "NB05-C011",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.NormalizedCustomer C",
+    "JOIN dbo.PotentialMatches P ON lower(trim(C.Email)) = lower(trim(P.email));"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[38]]}
+  },
+  {
+   "id": "SG05-COUNT-GAIN",
+   "inventory": "NB05-C008",
+   "sql": [
+    "SELECT COUNT(*) AS pairs_strict_misses",
+    "FROM crm.NormalizedCustomer C",
+    "JOIN dbo.PotentialMatches P ON replace(C.Email, '.', '') = replace(P.email, '.', '')",
+    "WHERE 0 NOT IN (strpos(P.email, '@'), strpos(P.email, '.'))",
+    "  AND C.Email <> P.email;"
+   ],
+   "expect": {"columns": ["pairs_strict_misses"], "rows": [[0]]}
+  },
+  {
+   "id": "SG05-EX1-EDIT",
+   "inventory": "NB05-C011",
+   "sql": [
+    "SELECT P.incoming_id,",
+    "       (SELECT COUNT(*) FROM crm.NormalizedCustomer C WHERE C.Email = P.email) AS strict,",
+    "       (SELECT COUNT(*) FROM crm.NormalizedCustomer C WHERE replace(C.Email, '.', '') = replace(P.email, '.', '')) AS no_periods,",
+    "       (SELECT COUNT(*) FROM crm.NormalizedCustomer C WHERE lower(trim(C.Email)) = lower(trim(P.email))) AS lower_trim",
+    "FROM read_csv('study-guides/cases/05/incoming_edit.csv', all_varchar = true) P",
+    "WHERE P.incoming_id IN ('6', '7', '8')",
+    "ORDER BY P.incoming_id;"
+   ],
+   "expect": {"columns": ["incoming_id", "strict", "no_periods", "lower_trim"], "rows": [["6", 0, 4, 0], ["7", 0, 0, 4], ["8", 0, 0, 4]]}
+  },
+  {
+   "id": "SG05-EX2-DOMAIN",
+   "inventory": "NB05-C002",
+   "sql": [
+    "SELECT P.incoming_id,",
+    "       (SELECT COUNT(*) FROM crm.NormalizedCustomer C WHERE C.Email = P.email) AS strict,",
+    "       (SELECT COUNT(*) FROM crm.NormalizedCustomer C WHERE replace(C.Email, '.', '') = replace(P.email, '.', '')) AS no_periods,",
+    "       (SELECT COUNT(*) FROM crm.NormalizedCustomer C",
+    "         WHERE replace(split_part(C.Email, '@', 1), '.', '') || '@' || split_part(C.Email, '@', 2)",
+    "             = replace(split_part(P.email, '@', 1), '.', '') || '@' || split_part(P.email, '@', 2)) AS local_part",
+    "FROM read_csv('study-guides/cases/05/incoming_edit.csv', all_varchar = true) P",
+    "WHERE P.incoming_id IN ('19', '35')",
+    "ORDER BY P.incoming_id;"
+   ],
+   "expect": {"columns": ["incoming_id", "strict", "no_periods", "local_part"], "rows": [["19", 0, 1, 0], ["35", 0, 1, 1]]}
+  },
+  {
+   "id": "SG05-EX3-NULL",
+   "inventory": "NB05-C005-missing",
+   "sql": [
+    "SELECT P.incoming_id, P.email,",
+    "       0 IN (strpos(P.email, '@'), strpos(P.email, '.')) AS flagged_invalid",
+    "FROM read_csv('study-guides/cases/05/incoming_edit.csv', all_varchar = true) P",
+    "WHERE P.incoming_id IN ('19', '40', '41')",
+    "ORDER BY P.incoming_id;"
+   ],
+   "expect": {"columns": ["incoming_id", "email", "flagged_invalid"], "rows": [["19", "dkines@examplecom", true], ["40", null, null], ["41", "lee.example.test", true]]}
+  },
+  {
+   "id": "SG05-EX4-IN",
+   "inventory": "NB05-C014-null",
+   "sql": [
+    "SELECT 'a@x.test' IN ('a@x.test', CAST(NULL AS VARCHAR)) AS found,",
+    "       'b@x.test' IN ('a@x.test', CAST(NULL AS VARCHAR)) AS not_found,",
+    "       'b@x.test' NOT IN ('a@x.test', CAST(NULL AS VARCHAR)) AS not_in;"
+   ],
+   "expect": {"columns": ["found", "not_found", "not_in"], "rows": [[true, null, null]]}
+  },
+  {
+   "id": "SG05-FM-DOMAIN",
+   "inventory": "NB05-C002-domain",
+   "sql": [
+    "SELECT replace('dana@example.test', '.', '') = replace('dana@exampletest', '.', '') AS equal_without_periods,",
+    "       'dana@example.test' = 'dana@exampletest' AS equal_as_typed;"
+   ],
+   "expect": {"columns": ["equal_without_periods", "equal_as_typed"], "rows": [[true, false]]}
+  },
+  {
+   "id": "SG05-FM-NULL",
+   "inventory": "NB05-C005-missing",
+   "sql": [
+    "SELECT strpos(CAST(NULL AS VARCHAR), '@') AS position,",
+    "       0 IN (strpos(CAST(NULL AS VARCHAR), '@'), strpos(CAST(NULL AS VARCHAR), '.')) AS flagged_invalid;"
+   ],
+   "expect": {"columns": ["position", "flagged_invalid"], "rows": [[null, null]]}
+  },
+  {
+   "id": "SG05-FM-PERIODS",
+   "inventory": "NB05-C002-gmail",
+   "sql": [
+    "SELECT 'sam.lee@example.test' = 'samlee@example.test' AS equal_as_typed,",
+    "       replace('sam.lee@example.test', '.', '') = replace('samlee@example.test', '.', '') AS equal_without_periods;"
+   ],
+   "expect": {"columns": ["equal_as_typed", "equal_without_periods"], "rows": [[false, true]]}
+  },
+  {
+   "id": "SG05-FM-CASE",
+   "inventory": "NB05-C011-variants",
+   "sql": [
+    "SELECT 'Pat.Lee@Example.test' = 'pat.lee@example.test' AS equal_as_typed,",
+    "       lower('Pat.Lee@Example.test') = 'pat.lee@example.test' AS equal_lowered;"
+   ],
+   "expect": {"columns": ["equal_as_typed", "equal_lowered"], "rows": [[false, true]]}
+  },
+  {
+   "id": "SG05-FM-INVALID",
+   "inventory": "NB05-C005",
+   "sql": [
+    "SELECT COUNT(*) AS invalid_incoming",
+    "FROM dbo.PotentialMatches",
+    "WHERE 0 IN (strpos(email, '@'), strpos(email, '.'));"
+   ],
+   "expect": {"columns": ["invalid_incoming"], "rows": [[1]]}
+  },
+  {
+   "id": "SG05-FM-FANOUT",
+   "inventory": "NB05-C002",
+   "sql": [
+    "SELECT (SELECT COUNT(*) FROM crm.NormalizedCustomer WHERE Email = 'mortimer.snedley@example.com') AS customers,",
+    "       (SELECT COUNT(*) FROM dbo.PotentialMatches WHERE email = 'mortimer.snedley@example.com') AS incoming,",
+    "       (SELECT COUNT(*) FROM crm.NormalizedCustomer C JOIN dbo.PotentialMatches P ON C.Email = P.email",
+    "         WHERE C.Email = 'mortimer.snedley@example.com') AS pairs;"
+   ],
+   "expect": {"columns": ["customers", "incoming", "pairs"], "rows": [[4, 4, 16]]}
+  }
+ ]
+}

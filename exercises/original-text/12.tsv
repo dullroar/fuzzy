@@ -1,0 +1,2 @@
+paragraph	sha	class	reason
+Much better! There are only 27 rows in the *staging.NormalizedImport* table	83a7a9c223a2	defect	The text said 67% perfect matches. The data gives 19 of 27 import rows, which is 70% (NB12-C067-imports).

@@ -1,0 +1,3 @@
+paragraph	sha	class	reason
+``` Windows example paths (Foo.MyApp files)	7aace2ce3b03	defect	R7b: the example Windows path named a real person; it now uses the name reader (NB09-C028-B1).
+``` Linux example paths (Foo.MyApp files)	5c49efd06561	defect	R7b: the example Linux path named a real person; it now uses the name reader, a home directory that exists in the container (NB09-C028-B2).

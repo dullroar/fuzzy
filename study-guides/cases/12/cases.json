@@ -1,0 +1,391 @@
+{
+ "chapter": "12",
+ "setup": [
+  "CREATE OR REPLACE MACRO sg_norm(s) AS REPLACE(TRANSLATE(s, '.,-''()[]`', '         '), ' ', '')",
+  "CREATE OR REPLACE MACRO sg_phone(s) AS REPLACE(TRANSLATE(s, '-()', '   '), ' ', '')",
+  "CREATE OR REPLACE TABLE staging.PossibleData AS SELECT * FROM dbo.PotentialMatches WHERE state IN (SELECT Abbreviation FROM ref.PostalAbbreviations) AND 0 NOT IN (strpos(email, '@'), strpos(email, '.'))",
+  "CREATE OR REPLACE TABLE staging.NormalizedCustomer AS SELECT id CustomerId, sg_norm(last_name) LastName, LEFT(first_name, 1) FirstName, sg_norm(company_name) Company, LEFT(sg_norm(address), 10) Address1, LEFT(zip, 5) PostalCode, sg_phone(phone1) MobilePhone, sg_phone(phone2) HomePhone, email Email FROM crm.Customer",
+  "CREATE OR REPLACE TABLE staging.NormalizedImport AS SELECT incoming_id ImportId, sg_norm(last_name) LastName, LEFT(first_name, 1) FirstName, sg_norm(company_name) Company, LEFT(sg_norm(address), 10) Address1, LEFT(zip, 5) PostalCode, sg_phone(phone1) MobilePhone, sg_phone(phone2) HomePhone, email Email FROM staging.PossibleData",
+  "CREATE OR REPLACE TABLE staging.ScoredPairs AS SELECT I.ImportId, C.CustomerId, CASE WHEN C.LastName = I.LastName THEN 1 ELSE 0 END + CASE WHEN C.FirstName = I.FirstName THEN 1 ELSE 0 END + CASE WHEN C.Company = I.Company THEN 1 ELSE 0 END + CASE WHEN C.Address1 = I.Address1 THEN 1 ELSE 0 END + CASE WHEN C.PostalCode = I.PostalCode THEN 1 ELSE 0 END + CASE WHEN C.MobilePhone IN (I.MobilePhone, I.HomePhone) THEN 1 ELSE 0 END + CASE WHEN C.HomePhone IN (I.MobilePhone, I.HomePhone) THEN 1 ELSE 0 END + CASE WHEN C.Email = I.Email THEN 1 ELSE 0 END AS Score FROM staging.NormalizedCustomer C INNER JOIN staging.NormalizedImport I ON ((COALESCE(C.LastName, '') = COALESCE(I.LastName, '') AND COALESCE(C.FirstName, '') = COALESCE(I.FirstName, '')) OR COALESCE(C.Company, '') = COALESCE(I.Company, '')) AND ((COALESCE(C.Address1, '') = COALESCE(I.Address1, '') AND COALESCE(C.PostalCode, '') = COALESCE(I.PostalCode, '')) OR COALESCE(C.MobilePhone, '') IN (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, '')) OR COALESCE(C.HomePhone, '') IN (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, '')) OR COALESCE(C.Email, '') = COALESCE(I.Email, ''))"
+ ],
+ "cases": [
+  {
+   "id": "SG12-TRACE-ADDR-RAW",
+   "inventory": "NB12-C027",
+   "sql": [
+    "SELECT C.address AS customer_address, P.address AS import_address, C.address = P.address AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8;"
+   ],
+   "expect": {"columns": ["customer_address", "import_address", "same"], "rows": [["443 Arroyo Rd", "443 Arroyo Road", false]]}
+  },
+  {
+   "id": "SG12-TRACE-ADDR",
+   "inventory": "NB12-C048",
+   "sql": [
+    "SELECT LEFT(sg_norm(C.address), 10) AS customer_address, LEFT(sg_norm(P.address), 10) AS import_address,",
+    "       LEFT(sg_norm(C.address), 10) = LEFT(sg_norm(P.address), 10) AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8;"
+   ],
+   "expect": {"columns": ["customer_address", "import_address", "same"], "rows": [["443ArroyoR", "443ArroyoR", true]]}
+  },
+  {
+   "id": "SG12-TRACE-ZIP",
+   "inventory": "NB12-C030",
+   "sql": [
+    "SELECT C.zip AS customer_zip, P.zip AS import_zip, C.zip = P.zip AS raw_same,",
+    "       LEFT(C.zip, 5) AS customer_left, LEFT(P.zip, 5) AS import_left, LEFT(C.zip, 5) = LEFT(P.zip, 5) AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8;"
+   ],
+   "expect": {"columns": ["customer_zip", "import_zip", "raw_same", "customer_left", "import_left", "same"], "rows": [["87740", "87740-0956", false, "87740", "87740", true]]}
+  },
+  {
+   "id": "SG12-TRACE-COMPANY",
+   "inventory": "NB12-C048",
+   "sql": [
+    "SELECT C.company_name AS customer_company, sg_norm(C.company_name) AS customer_after, sg_norm(P.company_name) AS import_after,",
+    "       sg_norm(C.company_name) = sg_norm(P.company_name) AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8;"
+   ],
+   "expect": {"columns": ["customer_company", "customer_after", "import_after", "same"], "rows": [["Mortimer Snedley Estate", "MortimerSnedleyEstate", "MortimerSnedleyEstate", true]]}
+  },
+  {
+   "id": "SG12-TRACE-NAME",
+   "inventory": "NB12-C048",
+   "sql": [
+    "SELECT sg_norm(C.last_name) AS customer_last, sg_norm(P.last_name) AS import_last, sg_norm(C.last_name) = sg_norm(P.last_name) AS last_same,",
+    "       LEFT(C.first_name, 1) AS customer_initial, LEFT(P.first_name, 1) AS import_initial, LEFT(C.first_name, 1) = LEFT(P.first_name, 1) AS initial_same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8;"
+   ],
+   "expect": {"columns": ["customer_last", "import_last", "last_same", "customer_initial", "import_initial", "initial_same"], "rows": [["Snedley", "Snedley", true, "M", "M", true]]}
+  },
+  {
+   "id": "SG12-TRACE-PHONE",
+   "inventory": "NB12-C048",
+   "sql": [
+    "SELECT C.phone1 AS customer_raw, sg_phone(C.phone1) AS customer_after, sg_phone(P.phone1) AS import_after,",
+    "       sg_phone(C.phone1) IN (sg_phone(P.phone1), sg_phone(P.phone2)) AS mobile_found",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8;"
+   ],
+   "expect": {"columns": ["customer_raw", "customer_after", "import_after", "mobile_found"], "rows": [["575-555-0956", "5755550956", "5755550956", true]]}
+  },
+  {
+   "id": "SG12-TRACE-EMAIL",
+   "inventory": "NB12-C027",
+   "sql": [
+    "SELECT C.email AS customer_email, P.email AS import_email, C.email = P.email AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8;"
+   ],
+   "expect": {"columns": ["customer_email", "import_email", "same"], "rows": [["mortimer.snedley@example.com", "mortimer.snedley@example.com", true]]}
+  },
+  {
+   "id": "SG12-TRACE-SCORE",
+   "inventory": "NB12-V-known",
+   "sql": [
+    "SELECT ImportId, CustomerId, Score FROM staging.ScoredPairs WHERE ImportId = 8 AND CustomerId = 428;"
+   ],
+   "expect": {"columns": ["ImportId", "CustomerId", "Score"], "rows": [[8, 428, 8]]}
+  },
+  {
+   "id": "SG12-TRACE-DECISION",
+   "inventory": "NB12-V-verdict",
+   "sql": [
+    "SELECT MAX(Score) AS best_score,",
+    "       COUNT(*) FILTER (WHERE Score = (SELECT MAX(Score) FROM staging.ScoredPairs WHERE ImportId = 8)) AS tied,",
+    "       COUNT(*) AS candidates",
+    "FROM staging.ScoredPairs WHERE ImportId = 8;"
+   ],
+   "expect": {"columns": ["best_score", "tied", "candidates"], "rows": [[8, 1, 3]]}
+  },
+  {
+   "id": "SG12-COUNT-STRICT",
+   "inventory": "NB12-C014",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "        C.first_name = P.first_name AND C.last_name = P.last_name AND C.company_name = P.company_name",
+    "    AND C.address = P.address AND C.zip = P.zip AND C.phone1 = P.phone1 AND C.phone2 = P.phone2 AND C.email = P.email;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[0]]}
+  },
+  {
+   "id": "SG12-COUNT-OR",
+   "inventory": "NB12-C021",
+   "sql": [
+    "SELECT COUNT(*) AS pairs, (SELECT COUNT(*) FROM crm.Customer) * (SELECT COUNT(*) FROM dbo.PotentialMatches) AS every_pair",
+    "FROM crm.Customer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "        COALESCE(C.first_name, '') = COALESCE(P.first_name, '') OR COALESCE(C.last_name, '') = COALESCE(P.last_name, '')",
+    "    OR COALESCE(C.company_name, '') = COALESCE(P.company_name, '') OR COALESCE(C.address, '') = COALESCE(P.address, '')",
+    "    OR COALESCE(C.zip, '') = COALESCE(P.zip, '') OR COALESCE(C.phone1, '') = COALESCE(P.phone1, '')",
+    "    OR COALESCE(C.phone2, '') = COALESCE(P.phone2, '') OR COALESCE(C.email, '') = COALESCE(P.email, '');"
+   ],
+   "expect": {"columns": ["pairs", "every_pair"], "rows": [[13131, 17272]]}
+  },
+  {
+   "id": "SG12-COUNT-LIGHT",
+   "inventory": "NB12-C024",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "        LEFT(C.first_name, 1) = LEFT(P.first_name, 1)",
+    "    AND TRANSLATE(C.last_name, '.,', '  ') = TRANSLATE(P.last_name, '.,', '  ')",
+    "    AND REPLACE(C.company_name, 'L.L.C.', 'LLC') = REPLACE(P.company_name, 'L.L.C.', 'LLC')",
+    "    AND LEFT(C.address, 10) = LEFT(P.address, 10)",
+    "    AND LEFT(C.zip, 5) = LEFT(P.zip, 5)",
+    "    AND REPLACE(C.phone1, '-', '') = REPLACE(P.phone1, '-', '')",
+    "    AND REPLACE(C.phone2, '-', '') = REPLACE(P.phone2, '-', '')",
+    "    AND C.email = P.email;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[1]]}
+  },
+  {
+   "id": "SG12-COUNT-NORM",
+   "inventory": "NB12-C067-imports",
+   "sql": [
+    "SELECT COUNT(*) AS pairs, COUNT(DISTINCT I.ImportId) AS import_rows, (SELECT COUNT(*) FROM staging.NormalizedImport) AS scored_rows",
+    "FROM staging.NormalizedCustomer C",
+    "INNER JOIN staging.NormalizedImport I ON",
+    "        COALESCE(C.FirstName, '') = COALESCE(I.FirstName, '')",
+    "    AND COALESCE(C.LastName, '') = COALESCE(I.LastName, '')",
+    "    AND COALESCE(C.Company, '') = COALESCE(I.Company, '')",
+    "    AND COALESCE(C.Address1, '') = COALESCE(I.Address1, '')",
+    "    AND COALESCE(C.PostalCode, '') = COALESCE(I.PostalCode, '')",
+    "    AND (COALESCE(C.MobilePhone, '') IN (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, ''))",
+    "        OR COALESCE(C.HomePhone, '') IN (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, '')))",
+    "    AND COALESCE(C.Email, '') = COALESCE(I.Email, '');"
+   ],
+   "expect": {"columns": ["pairs", "import_rows", "scored_rows"], "rows": [[19, 19, 27]]}
+  },
+  {
+   "id": "SG12-COUNT-SCORE",
+   "inventory": "NB12-V-summary",
+   "sql": [
+    "WITH Best AS (",
+    "    SELECT ImportId, MAX(Score) AS BestScore,",
+    "           COUNT(*) FILTER (WHERE Score = (SELECT MAX(S2.Score) FROM staging.ScoredPairs S2 WHERE S2.ImportId = S.ImportId)) AS Tied",
+    "    FROM staging.ScoredPairs S GROUP BY ImportId)",
+    "SELECT",
+    "    COUNT(*) FILTER (WHERE N.ImportId IS NULL) AS filtered_out,",
+    "    COUNT(*) FILTER (WHERE N.ImportId IS NOT NULL AND B.BestScore >= 7 AND B.Tied = 1) AS clear_match,",
+    "    COUNT(*) FILTER (WHERE N.ImportId IS NOT NULL AND B.Tied > 1) AS tie,",
+    "    COUNT(*) FILTER (WHERE N.ImportId IS NOT NULL AND NOT (B.BestScore >= 7 AND B.Tied = 1) AND B.Tied = 1) AS weak",
+    "FROM dbo.PotentialMatches P",
+    "LEFT JOIN staging.NormalizedImport N ON N.ImportId = P.incoming_id",
+    "LEFT JOIN Best B ON B.ImportId = P.incoming_id;"
+   ],
+   "expect": {"columns": ["filtered_out", "clear_match", "tie", "weak"], "rows": [[7, 15, 1, 11]]}
+  },
+  {
+   "id": "SG12-EX1-LEFT13",
+   "inventory": "NB12-C024",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM crm.Customer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "        LEFT(C.first_name, 1) = LEFT(P.first_name, 1)",
+    "    AND TRANSLATE(C.last_name, '.,', '  ') = TRANSLATE(P.last_name, '.,', '  ')",
+    "    AND REPLACE(C.company_name, 'L.L.C.', 'LLC') = REPLACE(P.company_name, 'L.L.C.', 'LLC')",
+    "    AND LEFT(C.address, 13) = LEFT(P.address, 13)",
+    "    AND LEFT(C.zip, 5) = LEFT(P.zip, 5)",
+    "    AND REPLACE(C.phone1, '-', '') = REPLACE(P.phone1, '-', '')",
+    "    AND REPLACE(C.phone2, '-', '') = REPLACE(P.phone2, '-', '')",
+    "    AND C.email = P.email;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[0]]}
+  },
+  {
+   "id": "SG12-EX2-ORIG",
+   "inventory": "NB12-C067",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM staging.NormalizedCustomer C",
+    "INNER JOIN staging.NormalizedImport I ON",
+    "        COALESCE(C.FirstName, '') = COALESCE(I.FirstName, '')",
+    "    AND COALESCE(C.LastName, '') = COALESCE(I.LastName, '')",
+    "    AND COALESCE(C.Company, '') = COALESCE(I.Company, '')",
+    "    AND COALESCE(C.Address1, '') = COALESCE(I.Address1, '')",
+    "    AND COALESCE(C.PostalCode, '') = COALESCE(I.PostalCode, '')",
+    "    AND (COALESCE(C.MobilePhone, '') IN (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, ''))",
+    "        OR COALESCE(C.HomePhone, '') IN (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, '')))",
+    "    AND COALESCE(C.Email, '') = COALESCE(I.Email, '')",
+    "WHERE I.ImportId IN (7, 8);"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[2]]}
+  },
+  {
+   "id": "SG12-EX2-EDIT",
+   "inventory": "NB12-C067",
+   "sql": [
+    "WITH I AS (",
+    "    SELECT incoming_id::INTEGER AS ImportId, sg_norm(last_name) AS LastName, LEFT(first_name, 1) AS FirstName,",
+    "           sg_norm(company_name) AS Company, LEFT(sg_norm(address), 10) AS Address1, LEFT(zip, 5) AS PostalCode,",
+    "           sg_phone(phone1) AS MobilePhone, sg_phone(phone2) AS HomePhone, email AS Email",
+    "    FROM read_csv('study-guides/cases/12/incoming_edit.csv', all_varchar = true))",
+    "SELECT COUNT(*) AS pairs",
+    "FROM staging.NormalizedCustomer C",
+    "INNER JOIN I ON",
+    "        COALESCE(C.FirstName, '') = COALESCE(I.FirstName, '')",
+    "    AND COALESCE(C.LastName, '') = COALESCE(I.LastName, '')",
+    "    AND COALESCE(C.Company, '') = COALESCE(I.Company, '')",
+    "    AND COALESCE(C.Address1, '') = COALESCE(I.Address1, '')",
+    "    AND COALESCE(C.PostalCode, '') = COALESCE(I.PostalCode, '')",
+    "    AND (COALESCE(C.MobilePhone, '') IN (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, ''))",
+    "        OR COALESCE(C.HomePhone, '') IN (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, '')))",
+    "    AND COALESCE(C.Email, '') = COALESCE(I.Email, '');"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[1]]}
+  },
+  {
+   "id": "SG12-EX2-SCORE",
+   "inventory": "NB12-V-pairs",
+   "sql": [
+    "WITH I AS (",
+    "    SELECT incoming_id::INTEGER AS ImportId, sg_norm(last_name) AS LastName, LEFT(first_name, 1) AS FirstName,",
+    "           sg_norm(company_name) AS Company, LEFT(sg_norm(address), 10) AS Address1, LEFT(zip, 5) AS PostalCode,",
+    "           sg_phone(phone1) AS MobilePhone, sg_phone(phone2) AS HomePhone, email AS Email",
+    "    FROM read_csv('study-guides/cases/12/incoming_edit.csv', all_varchar = true))",
+    "SELECT I.ImportId, C.CustomerId,",
+    "       CASE WHEN C.LastName = I.LastName THEN 1 ELSE 0 END",
+    "     + CASE WHEN C.FirstName = I.FirstName THEN 1 ELSE 0 END",
+    "     + CASE WHEN C.Company = I.Company THEN 1 ELSE 0 END",
+    "     + CASE WHEN C.Address1 = I.Address1 THEN 1 ELSE 0 END",
+    "     + CASE WHEN C.PostalCode = I.PostalCode THEN 1 ELSE 0 END",
+    "     + CASE WHEN C.MobilePhone IN (I.MobilePhone, I.HomePhone) THEN 1 ELSE 0 END",
+    "     + CASE WHEN C.HomePhone IN (I.MobilePhone, I.HomePhone) THEN 1 ELSE 0 END",
+    "     + CASE WHEN C.Email = I.Email THEN 1 ELSE 0 END AS Score",
+    "FROM staging.NormalizedCustomer C, I",
+    "WHERE I.ImportId = 8 AND C.CustomerId = 428;"
+   ],
+   "expect": {"columns": ["ImportId", "CustomerId", "Score"], "rows": [[8, 428, 7]]}
+  },
+  {
+   "id": "SG12-EX3-ZIP",
+   "inventory": "NB12-C067-imports",
+   "sql": [
+    "SELECT COUNT(*) AS pairs",
+    "FROM staging.NormalizedCustomer C",
+    "INNER JOIN crm.Customer RC ON RC.id = C.CustomerId",
+    "INNER JOIN staging.NormalizedImport I ON",
+    "        COALESCE(C.FirstName, '') = COALESCE(I.FirstName, '')",
+    "    AND COALESCE(C.LastName, '') = COALESCE(I.LastName, '')",
+    "    AND COALESCE(C.Company, '') = COALESCE(I.Company, '')",
+    "    AND COALESCE(C.Address1, '') = COALESCE(I.Address1, '')",
+    "INNER JOIN staging.PossibleData P ON P.incoming_id = I.ImportId",
+    "    AND COALESCE(RC.zip, '') = COALESCE(P.zip, '')",
+    "    AND (COALESCE(C.MobilePhone, '') IN (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, ''))",
+    "        OR COALESCE(C.HomePhone, '') IN (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, '')))",
+    "    AND COALESCE(C.Email, '') = COALESCE(I.Email, '');"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[0]]}
+  },
+  {
+   "id": "SG12-EX4-NULLS",
+   "inventory": "NB12-C059",
+   "sql": [
+    "SELECT",
+    "  (SELECT COUNT(*) FROM staging.NormalizedCustomer C INNER JOIN staging.NormalizedImport I ON",
+    "        C.FirstName = I.FirstName AND C.LastName = I.LastName AND C.Company = I.Company",
+    "    AND C.Address1 = I.Address1 AND C.PostalCode = I.PostalCode",
+    "    AND (C.MobilePhone IN (I.MobilePhone, I.HomePhone) OR C.HomePhone IN (I.MobilePhone, I.HomePhone))",
+    "    AND C.Email = I.Email) AS plain_pairs,",
+    "  (SELECT COUNT(*) FROM staging.NormalizedCustomer C INNER JOIN staging.NormalizedImport I ON",
+    "        C.FirstName = I.FirstName AND C.LastName = I.LastName",
+    "    AND COALESCE(C.Company, '') = COALESCE(I.Company, '')",
+    "    AND C.Address1 = I.Address1 AND C.PostalCode = I.PostalCode",
+    "    AND (C.MobilePhone IN (I.MobilePhone, I.HomePhone) OR C.HomePhone IN (I.MobilePhone, I.HomePhone))",
+    "    AND C.Email = I.Email) AS company_only_pairs;"
+   ],
+   "expect": {"columns": ["plain_pairs", "company_only_pairs"], "rows": [[1, 19]]}
+  },
+  {
+   "id": "SG12-EX5-FIXED",
+   "inventory": "NB12-C042-total",
+   "sql": [
+    "SELECT",
+    "  COUNT(*) FILTER (WHERE COALESCE(state, '') NOT IN (SELECT Abbreviation FROM ref.PostalAbbreviations)",
+    "                      OR COALESCE(strpos(email, '@'), 0) = 0 OR COALESCE(strpos(email, '.'), 0) = 0) AS impossible,",
+    "  COUNT(*) FILTER (WHERE NOT (COALESCE(state, '') NOT IN (SELECT Abbreviation FROM ref.PostalAbbreviations)",
+    "                      OR COALESCE(strpos(email, '@'), 0) = 0 OR COALESCE(strpos(email, '.'), 0) = 0)) AS possible",
+    "FROM dbo.PotentialMatches;"
+   ],
+   "expect": {"columns": ["impossible", "possible"], "rows": [[7, 27]]}
+  },
+  {
+   "id": "SG12-FM-NULL",
+   "inventory": "NB12-C064",
+   "sql": [
+    "SELECT (NULL = NULL) IS NULL AS equal_is_null, (NULL IN (1, 2)) IS NULL AS in_is_null, (NULL NOT IN (1, 2)) IS NULL AS not_in_is_null;"
+   ],
+   "expect": {"columns": ["equal_is_null", "in_is_null", "not_in_is_null"], "rows": [[true, true, true]]}
+  },
+  {
+   "id": "SG12-FM-LOST",
+   "inventory": "NB12-C042-lost",
+   "sql": [
+    "SELECT incoming_id FROM dbo.PotentialMatches",
+    "WHERE incoming_id NOT IN (SELECT incoming_id FROM staging.PossibleData)",
+    "  AND incoming_id NOT IN (SELECT incoming_id FROM dbo.PotentialMatches",
+    "                         WHERE state NOT IN (SELECT Abbreviation FROM ref.PostalAbbreviations)",
+    "                            OR 0 IN (strpos(email, '@'), strpos(email, '.')))",
+    "ORDER BY 1;"
+   ],
+   "expect": {"columns": ["incoming_id"], "rows": [[1], [2], [3], [9], [11]]}
+  },
+  {
+   "id": "SG12-FM-STRPOS",
+   "inventory": "NB12-C036",
+   "sql": [
+    "SELECT strpos('no-at-sign', '@') AS missing, strpos(NULL, '@') IS NULL AS null_input;"
+   ],
+   "expect": {"columns": ["missing", "null_input"], "rows": [[0, true]]}
+  },
+  {
+   "id": "SG12-FM-TIE",
+   "inventory": "NB12-V-ambiguous",
+   "sql": [
+    "SELECT ImportId, CustomerId, Score FROM staging.ScoredPairs",
+    "WHERE ImportId = 7 AND Score = 7 ORDER BY CustomerId;"
+   ],
+   "expect": {"columns": ["ImportId", "CustomerId", "Score"], "rows": [[7, 427, 7], [7, 428, 7]]}
+  },
+  {
+   "id": "SG12-FM-DUP",
+   "inventory": "NB12-C067",
+   "sql": [
+    "SELECT I.ImportId, C.CustomerId",
+    "FROM staging.NormalizedCustomer C",
+    "INNER JOIN staging.NormalizedImport I ON",
+    "        COALESCE(C.FirstName, '') = COALESCE(I.FirstName, '')",
+    "    AND COALESCE(C.LastName, '') = COALESCE(I.LastName, '')",
+    "    AND COALESCE(C.Company, '') = COALESCE(I.Company, '')",
+    "    AND COALESCE(C.Address1, '') = COALESCE(I.Address1, '')",
+    "    AND COALESCE(C.PostalCode, '') = COALESCE(I.PostalCode, '')",
+    "    AND (COALESCE(C.MobilePhone, '') IN (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, ''))",
+    "        OR COALESCE(C.HomePhone, '') IN (COALESCE(I.MobilePhone, ''), COALESCE(I.HomePhone, '')))",
+    "    AND COALESCE(C.Email, '') = COALESCE(I.Email, '')",
+    "WHERE C.CustomerId = 329 ORDER BY I.ImportId;"
+   ],
+   "expect": {"columns": ["ImportId", "CustomerId"], "rows": [[5, 329], [31, 329]]}
+  },
+  {
+   "id": "SG12-FM-FILTER",
+   "inventory": "NB12-V-unmatched",
+   "sql": [
+    "SELECT P.incoming_id,",
+    "       (SELECT COUNT(*) FROM staging.NormalizedImport N WHERE N.ImportId = P.incoming_id) AS scored_rows,",
+    "       (SELECT COUNT(*) FROM staging.ScoredPairs S WHERE S.ImportId = P.incoming_id) AS candidates",
+    "FROM dbo.PotentialMatches P WHERE P.incoming_id = 34;"
+   ],
+   "expect": {"columns": ["incoming_id", "scored_rows", "candidates"], "rows": [[34, 0, 0]]}
+  }
+ ]
+}

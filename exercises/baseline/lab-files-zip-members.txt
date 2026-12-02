@@ -1,0 +1,12 @@
+Lab-Files-For-Students/00-Setup-Scripts.sql
+Lab-Files-For-Students/02a-Lab-SELECT-and-CTEs.sql
+Lab-Files-For-Students/04a-Lab-CASE-and-JOIN-.sql
+Lab-Files-For-Students/08a-Lab-SQL-Functions.sql
+Lab-Files-For-Students/09a-Lab-Parsing-Names.sql
+Lab-Files-For-Students/10a-Lab-Parsing-Addresses.sql
+Lab-Files-For-Students/11a-Lab-Parsing-Phone-Numbers.sql
+Lab-Files-For-Students/12a-Lab-COLLATE.sql
+Lab-Files-For-Students/14a-Lab-Orthogonal-Data.sql
+Lab-Files-For-Students/15a-Lab-Scoring.sql
+Lab-Files-For-Students/16a-Lab-JSON.sql
+Lab-Files-For-Students/17d-Lab-Generating SQL.sql

@@ -1,0 +1,324 @@
+{
+ "chapter": "01",
+ "notebook": "01-A-SELECT-Review.ipynb",
+ "setup": [],
+ "cases": [
+  {
+   "id": "SG01-TRACE-NULLS",
+   "inventory": "NB01-C055",
+   "sql": [
+    "-- Trace step 1 and 2: the last name of customer 1 and of incoming row 1.",
+    "SELECT c.last_name AS customer_last_name, p.last_name AS incoming_last_name",
+    "FROM crm.Customer c, dbo.PotentialMatches p",
+    "WHERE c.id = 1 AND p.incoming_id = 1;"
+   ],
+   "expect": {"columns": ["customer_last_name", "incoming_last_name"], "rows": [[null, null]]}
+  },
+  {
+   "id": "SG01-TRACE-EQ",
+   "inventory": "NB01-C055",
+   "sql": [
+    "-- Trace step 3: what does = say about NULL and NULL? A NULL is not a TRUE.",
+    "SELECT (c.last_name = p.last_name) AS equal_by_equals",
+    "FROM crm.Customer c, dbo.PotentialMatches p",
+    "WHERE c.id = 1 AND p.incoming_id = 1;"
+   ],
+   "expect": {"columns": ["equal_by_equals"], "rows": [[null]]}
+  },
+  {
+   "id": "SG01-TRACE-ON",
+   "inventory": "NB01-C055",
+   "sql": [
+    "-- Trace step 4: the join with = keeps a pair only if the ON clause is TRUE.",
+    "SELECT COUNT(*) AS pairs_kept",
+    "FROM crm.Customer c",
+    "INNER JOIN dbo.PotentialMatches p",
+    "    ON c.last_name = p.last_name AND c.first_name = p.first_name",
+    "WHERE c.id = 1 AND p.incoming_id = 1;"
+   ],
+   "expect": {"columns": ["pairs_kept"], "rows": [[0]]}
+  },
+  {
+   "id": "SG01-TRACE-NDF",
+   "inventory": "NB01-C061-FIX",
+   "sql": [
+    "-- Trace step 5: IS NOT DISTINCT FROM treats two NULLs as the same value.",
+    "SELECT (c.last_name IS NOT DISTINCT FROM p.last_name",
+    "        AND c.first_name IS NOT DISTINCT FROM p.first_name) AS equal_by_not_distinct",
+    "FROM crm.Customer c, dbo.PotentialMatches p",
+    "WHERE c.id = 1 AND p.incoming_id = 1;"
+   ],
+   "expect": {"columns": ["equal_by_not_distinct"], "rows": [[true]]}
+  },
+  {
+   "id": "SG01-TRACE-CANDIDATES",
+   "inventory": "NB01-C061-FIX",
+   "sql": [
+    "-- Trace step 6: which customers does incoming row 1 match on the two names alone?",
+    "SELECT c.id",
+    "FROM crm.Customer c",
+    "INNER JOIN dbo.PotentialMatches p",
+    "    ON c.last_name IS NOT DISTINCT FROM p.last_name",
+    "   AND c.first_name IS NOT DISTINCT FROM p.first_name",
+    "WHERE p.incoming_id = 1",
+    "ORDER BY c.id;"
+   ],
+   "expect": {"columns": ["id"], "rows": [[1], [2], [3]]}
+  },
+  {
+   "id": "SG01-TRACE-COMPANY",
+   "inventory": "NB01-C061-FIX",
+   "sql": [
+    "-- Trace step 7: add the company name to the join. One candidate is left.",
+    "SELECT c.id",
+    "FROM crm.Customer c",
+    "INNER JOIN dbo.PotentialMatches p",
+    "    ON c.last_name IS NOT DISTINCT FROM p.last_name",
+    "   AND c.first_name IS NOT DISTINCT FROM p.first_name",
+    "   AND c.company_name IS NOT DISTINCT FROM p.company_name",
+    "WHERE p.incoming_id = 1",
+    "ORDER BY c.id;"
+   ],
+   "expect": {"columns": ["id"], "rows": [[1]]}
+  },
+  {
+   "id": "SG01-SC1-CANDIDATES",
+   "inventory": "NB01-C061-FIX",
+   "sql": [
+    "-- Self-check 1: customers that incoming row 3 matches on the two names alone.",
+    "SELECT COUNT(*) AS candidates,",
+    "       COUNT(*) FILTER (WHERE c.last_name IS NULL AND p.last_name IS NULL) AS both_null",
+    "FROM crm.Customer c",
+    "INNER JOIN dbo.PotentialMatches p",
+    "    ON c.last_name IS NOT DISTINCT FROM p.last_name",
+    "   AND c.first_name IS NOT DISTINCT FROM p.first_name",
+    "WHERE p.incoming_id = 3;"
+   ],
+   "expect": {"columns": ["candidates", "both_null"], "rows": [[3, 3]]}
+  },
+  {
+   "id": "SG01-COUNT-EQ",
+   "inventory": "NB01-C055",
+   "sql": [
+    "-- Design 1: join on the two names with =. Pairs kept, and pairs where the last name is NULL.",
+    "SELECT COUNT(*) AS pairs, COUNT(*) FILTER (WHERE p.last_name IS NULL) AS null_name_pairs",
+    "FROM dbo.PotentialMatches p",
+    "INNER JOIN crm.Customer c",
+    "    ON p.last_name = c.last_name AND p.first_name = c.first_name;"
+   ],
+   "expect": {"columns": ["pairs", "null_name_pairs"], "rows": [[32, 0]]}
+  },
+  {
+   "id": "SG01-COUNT-NDF",
+   "inventory": "NB01-C061-FIX",
+   "sql": [
+    "-- Design 2: join on the two names with IS NOT DISTINCT FROM.",
+    "SELECT COUNT(*) AS pairs, COUNT(*) FILTER (WHERE p.last_name IS NULL) AS null_name_pairs",
+    "FROM dbo.PotentialMatches p",
+    "INNER JOIN crm.Customer c",
+    "    ON p.last_name IS NOT DISTINCT FROM c.last_name",
+    "   AND p.first_name IS NOT DISTINCT FROM c.first_name;"
+   ],
+   "expect": {"columns": ["pairs", "null_name_pairs"], "rows": [[41, 9]]}
+  },
+  {
+   "id": "SG01-COUNT-NDF-FALSE",
+   "inventory": "NB01-C061-FIX",
+   "sql": [
+    "-- Of the nine NULL-name pairs of design 2, how many name two different companies?",
+    "SELECT",
+    "    COUNT(*) FILTER (WHERE p.company_name IS NOT DISTINCT FROM c.company_name) AS same_company,",
+    "    COUNT(*) FILTER (WHERE p.company_name IS DISTINCT FROM c.company_name) AS other_company",
+    "FROM dbo.PotentialMatches p",
+    "INNER JOIN crm.Customer c",
+    "    ON p.last_name IS NOT DISTINCT FROM c.last_name",
+    "   AND p.first_name IS NOT DISTINCT FROM c.first_name",
+    "WHERE p.last_name IS NULL;"
+   ],
+   "expect": {"columns": ["same_company", "other_company"], "rows": [[3, 6]]}
+  },
+  {
+   "id": "SG01-COUNT-NDF-COMPANY",
+   "inventory": "NB01-C061-FIX",
+   "sql": [
+    "-- Design 2 with the company name added to the join.",
+    "SELECT",
+    "    COUNT(*) AS pairs,",
+    "    COUNT(*) FILTER (WHERE p.last_name IS NULL) AS null_name_pairs,",
+    "    COUNT(*) FILTER (WHERE p.last_name IS NOT NULL) AS named_pairs",
+    "FROM dbo.PotentialMatches p",
+    "INNER JOIN crm.Customer c",
+    "    ON p.last_name IS NOT DISTINCT FROM c.last_name",
+    "   AND p.first_name IS NOT DISTINCT FROM c.first_name",
+    "   AND p.company_name IS NOT DISTINCT FROM c.company_name;"
+   ],
+   "expect": {"columns": ["pairs", "null_name_pairs", "named_pairs"], "rows": [[27, 3, 24]]}
+  },
+  {
+   "id": "SG01-EX1-TIE",
+   "inventory": "NB01-C005-FIX",
+   "sql": [
+    "-- Exercise 1: ORDER BY state and id has no ties. These ten ids are the same on every run.",
+    "SELECT id, state",
+    "FROM crm.Customer",
+    "ORDER BY state, id",
+    "LIMIT 10;"
+   ],
+   "expect": {"columns": ["id", "state"], "rows": [[68, "AK"], [136, "AK"], [161, "AK"], [230, "AK"], [342, "AK"], [486, "AK"], [105, "AR"], [46, "AZ"], [129, "AZ"], [219, "AZ"]]}
+  },
+  {
+   "id": "SG01-EX1-AZ",
+   "inventory": "NB01-C005-TIE",
+   "sql": [
+    "-- Exercise 1: with id as the tie-breaker, which AZ customers does the LIMIT keep?",
+    "SELECT id",
+    "FROM",
+    "(",
+    "    SELECT id, state FROM crm.Customer ORDER BY state, id LIMIT 10",
+    ") T",
+    "WHERE state = 'AZ'",
+    "ORDER BY id;"
+   ],
+   "expect": {"columns": ["id"], "rows": [[46], [129], [219]]}
+  },
+  {
+   "id": "SG01-EX2-EDITED",
+   "inventory": "NB01-C061-FIX",
+   "sql": [
+    "-- Exercise 2: the three company rows, with the last name of id 2 changed to Foo.",
+    "-- Pairs of the name-only join of design 2 that come from these three rows.",
+    "SELECT COUNT(*) AS pairs",
+    "FROM dbo.PotentialMatches p",
+    "INNER JOIN read_csv('study-guides/cases/01/edited_customers.csv', header = true, all_varchar = true) c",
+    "    ON p.last_name IS NOT DISTINCT FROM c.last_name",
+    "   AND p.first_name IS NOT DISTINCT FROM c.first_name;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[6]]}
+  },
+  {
+   "id": "SG01-EX2-TOTAL",
+   "inventory": "NB01-C061-FIX",
+   "sql": [
+    "-- Exercise 2: the whole customer table with the edited rows in place of ids 1 to 3.",
+    "WITH edited AS",
+    "(",
+    "    SELECT CAST(id AS INTEGER) AS id, first_name, last_name, company_name",
+    "    FROM read_csv('study-guides/cases/01/edited_customers.csv', header = true, all_varchar = true)",
+    "    UNION ALL",
+    "    SELECT id, first_name, last_name, company_name FROM crm.Customer WHERE id > 3",
+    ")",
+    "SELECT COUNT(*) AS pairs, COUNT(*) FILTER (WHERE p.last_name IS NULL) AS null_name_pairs",
+    "FROM dbo.PotentialMatches p",
+    "INNER JOIN edited c",
+    "    ON p.last_name IS NOT DISTINCT FROM c.last_name",
+    "   AND p.first_name IS NOT DISTINCT FROM c.first_name;"
+   ],
+   "expect": {"columns": ["pairs", "null_name_pairs"], "rows": [[38, 6]]}
+  },
+  {
+   "id": "SG01-EX3-PAIRS",
+   "inventory": "NB01-C061-FIX",
+   "sql": [
+    "-- Exercise 3: the NULL-name pairs that survive when the company name joins too.",
+    "SELECT p.incoming_id, c.id",
+    "FROM dbo.PotentialMatches p",
+    "INNER JOIN crm.Customer c",
+    "    ON p.last_name IS NOT DISTINCT FROM c.last_name",
+    "   AND p.first_name IS NOT DISTINCT FROM c.first_name",
+    "   AND p.company_name IS NOT DISTINCT FROM c.company_name",
+    "WHERE p.last_name IS NULL",
+    "ORDER BY p.incoming_id, c.id;"
+   ],
+   "expect": {"columns": ["incoming_id", "id"], "rows": [[1, 1], [2, 2], [3, 3]]}
+  },
+  {
+   "id": "SG01-EX4-NULLS-FIRST",
+   "inventory": "NB01-C002-ORD",
+   "sql": [
+    "-- Exercise 4: NULLS FIRST puts the three company rows on top. id breaks the ties.",
+    "SELECT id, last_name",
+    "FROM crm.Customer",
+    "ORDER BY last_name NULLS FIRST, id",
+    "LIMIT 4;"
+   ],
+   "expect": {"columns": ["id", "last_name"], "rows": [[1, null], [2, null], [3, null], [4, "Abdallah"]]}
+  },
+  {
+   "id": "SG01-EX4-DEFAULT",
+   "inventory": "NB01-C002-ORD",
+   "sql": [
+    "-- Exercise 4: the same query with no NULLS clause.",
+    "SELECT id, last_name",
+    "FROM crm.Customer",
+    "ORDER BY last_name, id",
+    "LIMIT 4;"
+   ],
+   "expect": {"columns": ["id", "last_name"], "rows": [[4, "Abdallah"], [5, "Acey"], [6, "Acuff"], [7, "Adkin"]]}
+  },
+  {
+   "id": "SG01-FM-LIMIT-COUNT",
+   "inventory": "NB01-C002",
+   "sql": [
+    "-- Claim 1: a LIMIT without ORDER BY promises ten rows. It does not promise which ten.",
+    "SELECT COUNT(*) AS rows_returned",
+    "FROM (SELECT * FROM crm.CustomerCountByState LIMIT 10) T;"
+   ],
+   "expect": {"columns": ["rows_returned"], "rows": [[10]]}
+  },
+  {
+   "id": "SG01-FM-TIE",
+   "inventory": "NB01-C005-TIE",
+   "sql": [
+    "-- Claim 2: ORDER BY state alone ties. How many AZ customers did the LIMIT keep, and how many exist?",
+    "SELECT",
+    "    COUNT(*) AS kept,",
+    "    (SELECT COUNT(*) FROM crm.Customer WHERE state = 'AZ') AS in_table",
+    "FROM (SELECT state FROM crm.Customer ORDER BY state LIMIT 10) T",
+    "WHERE state = 'AZ';"
+   ],
+   "expect": {"columns": ["kept", "in_table"], "rows": [[3, 9]]}
+  },
+  {
+   "id": "SG01-FM-NULL-EQ",
+   "inventory": "NB01-C055",
+   "sql": [
+    "-- Claim 3: NULL = NULL is NULL, and IS NOT DISTINCT FROM says TRUE.",
+    "SELECT (NULL = NULL) AS by_equals, (NULL IS NOT DISTINCT FROM NULL) AS by_not_distinct;"
+   ],
+   "expect": {"columns": ["by_equals", "by_not_distinct"], "rows": [[null, true]]}
+  },
+  {
+   "id": "SG01-FM-NULL-ORDER",
+   "inventory": "NB01-C002-ORD",
+   "sql": [
+    "-- Claim 4: DuckDB sorts NULL last. Is the first row NULL when the sort is ascending? Descending?",
+    "SELECT",
+    "    (SELECT last_name IS NULL FROM (SELECT last_name FROM crm.Customer ORDER BY last_name LIMIT 1) A) AS first_is_null_asc,",
+    "    (SELECT last_name IS NULL FROM (SELECT last_name FROM crm.Customer ORDER BY last_name DESC LIMIT 1) D) AS first_is_null_desc;"
+   ],
+   "expect": {"columns": ["first_is_null_asc", "first_is_null_desc"], "rows": [[false, false]]}
+  },
+  {
+   "id": "SG01-FM-THREE-NULLS",
+   "inventory": "NB01-C061-NULLS",
+   "sql": [
+    "-- Claim 5: how many customers have no last name, no first name, or a company name instead?",
+    "SELECT",
+    "    COUNT(*) FILTER (WHERE last_name IS NULL) AS no_last_name,",
+    "    COUNT(*) FILTER (WHERE first_name IS NULL) AS no_first_name,",
+    "    COUNT(*) FILTER (WHERE last_name IS NULL AND first_name IS NULL AND company_name IS NOT NULL) AS company_only",
+    "FROM crm.Customer;"
+   ],
+   "expect": {"columns": ["no_last_name", "no_first_name", "company_only"], "rows": [[3, 3, 3]]}
+  },
+  {
+   "id": "SG01-FM-ANSI-NULLS",
+   "inventory": "NB01-C058",
+   "sql": [
+    "-- Claim 6: DuckDB has no ANSI_NULLS setting.",
+    "SET ANSI_NULLS OFF;"
+   ],
+   "expect": {"error": "syntax error"}
+  }
+ ]
+}

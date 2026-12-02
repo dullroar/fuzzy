@@ -1,0 +1,778 @@
+{
+ "chapter": "04",
+ "notebook": "04-Location-Location-Location.ipynb",
+ "setup": [
+  "CREATE OR REPLACE MACRO replace_ci(s, find, repl) AS\n    regexp_replace(s, find, repl, 'gi')"
+ ],
+ "cases": [
+  {
+   "id": "NB04-C003",
+   "inventory": "NB04-C003",
+   "sql": [
+    "SELECT",
+    "    /*",
+    "       The following \"10\" is obviously tunable to better fit your needs.",
+    "    */",
+    "    LEFT(Address1, 10) AS \"Only Compare 1st Part\"",
+    "FROM crm.NormalizedCustomer",
+    "ORDER BY LEFT(Address1, 10)",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "1 Central "
+     ],
+     [
+      "1 Century "
+     ],
+     [
+      "1 Commerce"
+     ],
+     [
+      "1 Garfield"
+     ],
+     [
+      "1 Huntwood"
+     ],
+     [
+      "1 Midway R"
+     ],
+     [
+      "1 N Harlem"
+     ],
+     [
+      "1 N San Sa"
+     ],
+     [
+      "1 Rancho D"
+     ],
+     [
+      "1 S Pine S"
+     ]
+    ],
+    "columns": [
+     "Only Compare 1st Part"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C006",
+   "inventory": "NB04-C006",
+   "sql": [
+    "SELECT",
+    "    LEFT(Address1, 10) AS \"Part of Address to Compare\"",
+    "FROM crm.NormalizedCustomer",
+    "ORDER BY LEFT(Address1, 10) DESC -- Let's see what's at the \"bottom\"",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "99586 Main"
+     ],
+     [
+      "9939 N 14t"
+     ],
+     [
+      "99385 Char"
+     ],
+     [
+      "993 Washin"
+     ],
+     [
+      "992 Civic "
+     ],
+     [
+      "99 Tank Fa"
+     ],
+     [
+      "99 5th Ave"
+     ],
+     [
+      "98839 Hawt"
+     ],
+     [
+      "987 Main S"
+     ],
+     [
+      "985 E 6th "
+     ]
+    ],
+    "columns": [
+     "Part of Address to Compare"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C009",
+   "inventory": "NB04-C009",
+   "sql": [
+    "WITH Street2 AS",
+    "(",
+    "    SELECT",
+    "        'Suite 500' AS Production,",
+    "        'Ste 500'   AS Incoming",
+    ")",
+    "SELECT",
+    "    Production AS \"Production Street2\",",
+    "    Incoming   AS \"Incoming Data\",",
+    "    /*",
+    "       The following shows the kind of normalization you can do to",
+    "       attempt to always being comparing \"apples to apples\" on both",
+    "       sides. You can add as many REPLACEs as you need. Ugh.",
+    "       Pay attention to the \"column names\" in each clause to keep",
+    "       clear what's going on.",
+    "    */",
+    "    REPLACE",
+    "    (",
+    "        REPLACE",
+    "        (",
+    "            REPLACE(Production, 'Suite', 'Ste'),",
+    "            'P.O. Box', 'Box'",
+    "        ),",
+    "        'Apartment', 'Apt'",
+    "    ) AS \"Normalized Street2\",",
+    "    REPLACE",
+    "    (",
+    "        REPLACE",
+    "        (",
+    "            REPLACE(Incoming, 'Suite', 'Ste'),",
+    "            'P.O. Box', 'Box'",
+    "        ),",
+    "        'Apartment', 'Apt'",
+    "    ) AS \"Normalized Incoming\",",
+    "    CASE",
+    "        WHEN",
+    "    REPLACE",
+    "    (",
+    "        REPLACE",
+    "        (",
+    "            REPLACE(Production, 'Suite', 'Ste'),",
+    "            'P.O. Box', 'Box'",
+    "        ),",
+    "        'Apartment', 'Apt'",
+    "    )",
+    "            =",
+    "    REPLACE",
+    "    (",
+    "        REPLACE",
+    "        (",
+    "            REPLACE(Incoming, 'Suite', 'Ste'),",
+    "            'P.O. Box', 'Box'",
+    "        ),",
+    "        'Apartment', 'Apt'",
+    "    )",
+    "        THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do They Match?\"",
+    "FROM Street2;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "Suite 500",
+      "Ste 500",
+      "Ste 500",
+      "Ste 500",
+      "Match!"
+     ]
+    ],
+    "columns": [
+     "Production Street2",
+     "Incoming Data",
+     "Normalized Street2",
+     "Normalized Incoming",
+     "Do They Match?"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C012",
+   "inventory": "NB04-C012",
+   "sql": [
+    "SELECT",
+    "    Address1",
+    "FROM crm.NormalizedCustomer",
+    "WHERE",
+    "       Address1 ILIKE '%Road%'",
+    "    OR Address1 ILIKE '%South%'",
+    "    OR Address1 ILIKE '%State%'",
+    "ORDER BY Address1;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "1 State Route 27"
+     ],
+     [
+      "1844 Southern Blvd"
+     ],
+     [
+      "3 State Route 35 S"
+     ],
+     [
+      "3273 State St"
+     ],
+     [
+      "33 State St"
+     ],
+     [
+      "366 South Dr"
+     ],
+     [
+      "51120 State Route 18"
+     ],
+     [
+      "5384 Southwyck Blvd"
+     ],
+     [
+      "6 S Broadway St"
+     ],
+     [
+      "72 Southern Blvd"
+     ],
+     [
+      "721 Interstate 45 S"
+     ],
+     [
+      "73 Southern Blvd"
+     ],
+     [
+      "73 State Road 434 E"
+     ],
+     [
+      "83 County Road 437 #8581"
+     ],
+     [
+      "85092 Southern Blvd"
+     ],
+     [
+      "868 State St #38"
+     ],
+     [
+      "8728 S Broad St"
+     ],
+     [
+      "9 State Highway 57 #22"
+     ],
+     [
+      "92 Broadway"
+     ]
+    ],
+    "columns": [
+     "Address1"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C012-CS",
+   "inventory": "NB04-C012",
+   "sql": [
+    "SELECT",
+    "    COUNT(*) AS \"Case-Sensitive LIKE\"",
+    "FROM crm.NormalizedCustomer",
+    "WHERE",
+    "       Address1 LIKE '%Road%'",
+    "    OR Address1 LIKE '%South%'",
+    "    OR Address1 LIKE '%State%';"
+   ],
+   "expect": {
+    "rows": [
+     [
+      15
+     ]
+    ],
+    "columns": [
+     "Case-Sensitive LIKE"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C015",
+   "inventory": "NB04-C015",
+   "sql": [
+    "SELECT",
+    "    replace_ci",
+    "    (",
+    "        replace_ci",
+    "        (",
+    "            replace_ci",
+    "            (",
+    "                replace_ci(Address1, 'Highway', 'Hwy'),",
+    "                'Road', 'Rd'",
+    "            ),",
+    "            'South', 'S'",
+    "        ),",
+    "        'State', 'St'",
+    "    ) AS \"Naive Normalization - Ooops!\"",
+    "FROM crm.NormalizedCustomer",
+    "WHERE",
+    "       Address1 ILIKE '%Road%'",
+    "    OR Address1 ILIKE '%South%'",
+    "    OR Address1 ILIKE '%State%'",
+    "ORDER BY Address1;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "1 St Route 27"
+     ],
+     [
+      "1844 Sern Blvd"
+     ],
+     [
+      "3 St Route 35 S"
+     ],
+     [
+      "3273 St St"
+     ],
+     [
+      "33 St St"
+     ],
+     [
+      "366 S Dr"
+     ],
+     [
+      "51120 St Route 18"
+     ],
+     [
+      "5384 Swyck Blvd"
+     ],
+     [
+      "6 S BRdway St"
+     ],
+     [
+      "72 Sern Blvd"
+     ],
+     [
+      "721 InterSt 45 S"
+     ],
+     [
+      "73 Sern Blvd"
+     ],
+     [
+      "73 St Rd 434 E"
+     ],
+     [
+      "83 County Rd 437 #8581"
+     ],
+     [
+      "85092 Sern Blvd"
+     ],
+     [
+      "868 St St #38"
+     ],
+     [
+      "8728 S BRd St"
+     ],
+     [
+      "9 St Hwy 57 #22"
+     ],
+     [
+      "92 BRdway"
+     ]
+    ],
+    "columns": [
+     "Naive Normalization - Ooops!"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C018",
+   "inventory": "NB04-C018",
+   "sql": [
+    "SELECT",
+    "    replace_ci(",
+    "    replace_ci(",
+    "    replace_ci(",
+    "    replace_ci(",
+    "    replace_ci(",
+    "    replace_ci(",
+    "    replace_ci(",
+    "    replace_ci(",
+    "    replace_ci(",
+    "    replace_ci(",
+    "    replace_ci(",
+    "    replace_ci(",
+    "        /*",
+    "           For each keyword, always start with the one",
+    "           surrounded by spaces on both sides.",
+    "        */",
+    "        Address1, ' Highway ', ' Hwy '),",
+    "                  ' Highway', ' Hwy'),",
+    "                  'Highway ', 'Hwy '),",
+    "                  ' Road ', ' Rd '),",
+    "                  ' Road', ' Rd'),",
+    "                  'Road ', 'Rd '),",
+    "                  ' South ', ' S '),",
+    "                  ' South', ' S'),",
+    "                  'South ', 'S '),",
+    "                  ' State ', ' St '),",
+    "                  ' State', ' St'),",
+    "                  'State ', 'St ') AS \"Better? - Still Ooops!\"",
+    "FROM crm.NormalizedCustomer",
+    "WHERE",
+    "       Address1 ILIKE '%Road%'",
+    "    OR Address1 ILIKE '%South%'",
+    "    OR Address1 ILIKE '%State%'",
+    "ORDER BY Address1;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "1 St Route 27"
+     ],
+     [
+      "1844 Sern Blvd"
+     ],
+     [
+      "3 St Route 35 S"
+     ],
+     [
+      "3273 St St"
+     ],
+     [
+      "33 St St"
+     ],
+     [
+      "366 S Dr"
+     ],
+     [
+      "51120 St Route 18"
+     ],
+     [
+      "5384 Swyck Blvd"
+     ],
+     [
+      "6 S Broadway St"
+     ],
+     [
+      "72 Sern Blvd"
+     ],
+     [
+      "721 InterSt 45 S"
+     ],
+     [
+      "73 Sern Blvd"
+     ],
+     [
+      "73 St Rd 434 E"
+     ],
+     [
+      "83 County Rd 437 #8581"
+     ],
+     [
+      "85092 Sern Blvd"
+     ],
+     [
+      "868 St St #38"
+     ],
+     [
+      "8728 S BRd St"
+     ],
+     [
+      "9 St Hwy 57 #22"
+     ],
+     [
+      "92 Broadway"
+     ]
+    ],
+    "columns": [
+     "Better? - Still Ooops!"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C025",
+   "inventory": "NB04-C025",
+   "sql": [
+    "SELECT",
+    "    COUNT(*) AS \"# Matched\"",
+    "FROM crm.NormalizedCustomer C",
+    "LEFT OUTER JOIN dbo.PotentialMatches P ON",
+    "    LEFT(C.PostalCode, 5) = LEFT(P.zip, 5)",
+    "    AND C.Address1 = P.address",
+    "WHERE",
+    "        C.LastName = P.last_name",
+    "    AND C.FirstName = P.first_name",
+    "    AND C.LastName = 'Snedley'",
+    "    AND C.Address1 IS NOT NULL",
+    "    AND P.address IS NOT NULL;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      0
+     ]
+    ],
+    "columns": [
+     "# Matched"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C028",
+   "inventory": "NB04-C028",
+   "sql": [
+    "SELECT",
+    "    COUNT(*) AS \"# Matched\"",
+    "FROM crm.NormalizedCustomer C",
+    "LEFT OUTER JOIN dbo.PotentialMatches P ON",
+    "    LEFT(C.PostalCode, 5) = LEFT(P.zip, 5)",
+    "    AND LEFT(C.Address1, 10) = LEFT(P.address, 10)",
+    "WHERE",
+    "        C.LastName = P.last_name",
+    "    AND C.FirstName = P.first_name",
+    "    AND C.LastName = 'Snedley'",
+    "    AND C.Address1 IS NOT NULL",
+    "    AND P.address IS NOT NULL;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      10
+     ]
+    ],
+    "columns": [
+     "# Matched"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C031",
+   "inventory": "NB04-C031",
+   "sql": [
+    "SELECT",
+    "    COUNT(*) AS \"Same # Matched\"",
+    "FROM crm.NormalizedCustomer C",
+    "LEFT OUTER JOIN dbo.PotentialMatches P ON",
+    "    LEFT(C.PostalCode, 5) = LEFT(P.zip, 5)",
+    "    /*",
+    "       Do we even NEED address at all? Let's comment it out",
+    "       and see what happens to our row count.",
+    "    AND LEFT(C.Address1, 10) = LEFT(P.address, 10)",
+    "    */",
+    "WHERE",
+    "        C.LastName = P.last_name",
+    "    AND C.FirstName = P.first_name",
+    "    AND C.LastName = 'Snedley'",
+    "    AND C.Address1 IS NOT NULL",
+    "    AND P.address IS NOT NULL;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      10
+     ]
+    ],
+    "columns": [
+     "Same # Matched"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C035",
+   "inventory": "NB04-C035",
+   "sql": [
+    "SELECT",
+    "    Country,",
+    "    CASE",
+    "        WHEN Country IN",
+    "        (",
+    "            'United States',",
+    "            'U.S.',",
+    "            'U.S.A.',",
+    "            'US',",
+    "            'USA'",
+    "        ) THEN 'US'",
+    "        ELSE Country",
+    "    END AS \"Normalized Country\"",
+    "FROM crm.Customer",
+    "ORDER BY id",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "U.S.A.",
+      "US"
+     ],
+     [
+      "US",
+      "US"
+     ],
+     [
+      "U.S.",
+      "US"
+     ],
+     [
+      "United States",
+      "US"
+     ],
+     [
+      "USA",
+      "US"
+     ],
+     [
+      "U.S.A.",
+      "US"
+     ],
+     [
+      "US",
+      "US"
+     ],
+     [
+      "U.S.",
+      "US"
+     ],
+     [
+      "United States",
+      "US"
+     ],
+     [
+      "USA",
+      "US"
+     ]
+    ],
+    "columns": [
+     "country",
+     "Normalized Country"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C023-STATE",
+   "inventory": "NB04-C001-B1",
+   "sql": [
+    "SELECT DISTINCT",
+    "    P.state AS \"Incoming State\"",
+    "FROM dbo.PotentialMatches P",
+    "LEFT OUTER JOIN ref.PostalAbbreviations R ON",
+    "    P.state = R.Abbreviation",
+    "WHERE R.Abbreviation IS NULL",
+    "ORDER BY P.state;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "NB"
+     ],
+     [
+      null
+     ]
+    ],
+    "columns": [
+     "Incoming State"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C023-NAME",
+   "inventory": "NB04-C001-B1",
+   "sql": [
+    "SELECT",
+    "    StateOrProvince,",
+    "    Abbreviation",
+    "FROM ref.PostalAbbreviations",
+    "WHERE StateOrProvince IN ('California', 'New Jersey')",
+    "ORDER BY StateOrProvince;"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "California",
+      "CA"
+     ],
+     [
+      "New Jersey",
+      "NJ"
+     ]
+    ],
+    "columns": [
+     "StateOrProvince",
+     "Abbreviation"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C025-ZERO",
+   "inventory": "NB04-C025",
+   "sql": [
+    "SELECT",
+    "    zip AS \"Incoming ZIP\",",
+    "    LEFT(zip, 5) AS \"Five Characters\",",
+    "    CAST(LEFT(zip, 5) AS INTEGER) AS \"Same ZIP As A Number\"",
+    "FROM dbo.PotentialMatches",
+    "WHERE zip LIKE '07009%';"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "07009-3423",
+      "07009",
+      7009
+     ]
+    ],
+    "columns": [
+     "Incoming ZIP",
+     "Five Characters",
+     "Same ZIP As A Number"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C031-LOSS",
+   "inventory": "NB04-C031",
+   "sql": [
+    "SELECT",
+    "    LEFT(zip, 5) AS \"Five Characters\",",
+    "    COUNT(DISTINCT zip) AS \"Different Full Values\",",
+    "    MIN(zip) AS \"First\",",
+    "    MAX(zip) AS \"Last\"",
+    "FROM dbo.PotentialMatches",
+    "WHERE LEFT(zip, 5) = '87740'",
+    "GROUP BY LEFT(zip, 5);"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "87740",
+      2,
+      "87740-0956",
+      "87740-0957"
+     ]
+    ],
+    "columns": [
+     "Five Characters",
+     "Different Full Values",
+     "First",
+     "Last"
+    ]
+   }
+  },
+  {
+   "id": "NB04-C031-CA",
+   "inventory": "NB04-C031",
+   "sql": [
+    "SELECT",
+    "    zip AS \"Incoming Postal Code\",",
+    "    LEFT(zip, 5) AS \"Five Characters\"",
+    "FROM dbo.PotentialMatches",
+    "WHERE state = 'NB';"
+   ],
+   "expect": {
+    "rows": [
+     [
+      "E9E 0B6-6438",
+      "E9E 0"
+     ]
+    ],
+    "columns": [
+     "Incoming Postal Code",
+     "Five Characters"
+    ]
+   }
+  }
+ ]
+}

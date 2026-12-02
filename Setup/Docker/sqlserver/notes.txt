@@ -1,0 +1,33 @@
+--- prerequisite
+install docker
+
+--- clone and start up
+
+git clone https://github.com/dullroar/fuzzy.git
+
+cd fuzzy/Setup/Docker/sqlserver
+
+docker-compose up
+
+--- connect to notebook (change token)
+http://127.0.0.1:8890/?token=<token>
+
+--- run jupyter notebooks
+1. connect to sql server
+2. intro
+3. setup
+4. review
+
+--- backup sql server DB
+start ssms, select fuzzy DB, right click tasks, generate scripts, next,
+next, advanced, type of data to script = schema and data, finish
+
+--- run the SQL scripts in this order
+a. create fake demo data
+b. insert fake demo data
+c. recreate environment
+d. populate potential matches
+
+--- cleanup docker
+docker-compose down
+docker system prune -f --volumes

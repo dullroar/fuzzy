@@ -1,0 +1,241 @@
+{
+ "chapter": "05",
+ "notebook": "05-Email.ipynb",
+ "setup": [],
+ "cases": [
+  {
+   "id": "NB05-C002",
+   "inventory": "NB05-C002",
+   "sql": [
+    "SELECT",
+    "    COUNT(*) AS \"Exact Email Matches\"",
+    "FROM crm.NormalizedCustomer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "    replace(C.Email, '.', '') = replace(P.email, '.', '');"
+   ],
+   "expect": {"columns": ["Exact Email Matches"], "rows": [[39]]}
+  },
+  {
+   "id": "NB05-C002-gmail",
+   "inventory": "NB05-C002",
+   "sql": [
+    "-- Synthetic addresses. Gmail ignores periods in the part before the @. Most software does not.",
+    "WITH V AS (",
+    "    SELECT 'mortimer.snedley@gmail.test' AS A, 'mortimersnedley@gmail.test' AS B",
+    ")",
+    "SELECT",
+    "    A = B                                   AS \"Equal as typed\",",
+    "    replace(A, '.', '') = replace(B, '.', '') AS \"Equal without periods\"",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["Equal as typed", "Equal without periods"], "rows": [[false, true]]}
+  },
+  {
+   "id": "NB05-C002-domain",
+   "inventory": "NB05-C002",
+   "sql": [
+    "-- The trap: removing every period also removes the periods of the domain.",
+    "-- These two addresses name different domains, but they look equal without periods.",
+    "WITH V AS (",
+    "    SELECT 'dana@example.test' AS A, 'dana@exampletest' AS B",
+    ")",
+    "SELECT",
+    "    replace(A, '.', '') = replace(B, '.', '') AS \"Equal without periods\",",
+    "    -- Safer: remove periods only from the part before the @.",
+    "    replace(split_part(A, '@', 1), '.', '') || '@' || split_part(A, '@', 2)",
+    "      = replace(split_part(B, '@', 1), '.', '') || '@' || split_part(B, '@', 2) AS \"Equal, local part only\"",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["Equal without periods", "Equal, local part only"], "rows": [[true, false]]}
+  },
+  {
+   "id": "NB05-C005",
+   "inventory": "NB05-C005",
+   "sql": [
+    "SELECT",
+    "    email AS \"Invalid Address\"",
+    "FROM dbo.PotentialMatches",
+    "WHERE",
+    "    0 IN (strpos(email, '@'), strpos(email, '.'));"
+   ],
+   "expect": {"columns": ["Invalid Address"], "rows": [["dkines@examplecom"]]}
+  },
+  {
+   "id": "NB05-C005-missing",
+   "inventory": "NB05-C005",
+   "sql": [
+    "-- Synthetic addresses with a missing component. strpos gives 0 when the text is not there.",
+    "-- A NULL address gives NULL, not 0, so the test does not report it.",
+    "WITH V(email) AS (",
+    "    VALUES ('lee@example.test'), ('lee.example.test'), ('lee@exampletest'), (NULL), ('')",
+    ")",
+    "SELECT",
+    "    email,",
+    "    0 IN (strpos(email, '@'), strpos(email, '.')) AS \"Flagged invalid\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": ["email", "Flagged invalid"],
+    "unordered": true,
+    "rows": [
+     ["lee@example.test", false],
+     ["lee.example.test", true],
+     ["lee@exampletest", true],
+     [null, null],
+     ["", true]
+    ]
+   }
+  },
+  {
+   "id": "NB05-C008",
+   "inventory": "NB05-C008",
+   "sql": [
+    "SELECT",
+    "    COUNT(*) AS \"Exact Email Matches\"",
+    "FROM crm.NormalizedCustomer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "    replace(C.Email, '.', '') = replace(P.email, '.', '')",
+    "WHERE",
+    "    /*",
+    "       This presumes your customer data is clean and only",
+    "       looks at the import.",
+    "    */",
+    "    0 NOT IN (strpos(P.email, '@'), strpos(P.email, '.'));"
+   ],
+   "expect": {"columns": ["Exact Email Matches"], "rows": [[38]]}
+  },
+  {
+   "id": "NB05-C011",
+   "inventory": "NB05-C011",
+   "sql": [
+    "SELECT",
+    "    COUNT(*) AS \"Exact Email Matches\"",
+    "FROM crm.NormalizedCustomer C",
+    "INNER JOIN dbo.PotentialMatches P ON",
+    "    replace",
+    "    (",
+    "        translate(C.Email, '@.\"<>,', '      '), ' ', ''",
+    "    ) = replace(translate(P.email, '@.\"<>,', '      '), ' ', '')",
+    "WHERE",
+    "    0 NOT IN (strpos(P.email, '@'), strpos(P.email, '.'));"
+   ],
+   "expect": {"columns": ["Exact Email Matches"], "rows": [[38]]}
+  },
+  {
+   "id": "NB05-C011-variants",
+   "inventory": "NB05-C011",
+   "sql": [
+    "-- Synthetic addresses. Each row compares one variation with the stored address",
+    "-- 'pat.lee@example.test' under the rule of the notebook: remove @ . \" < > , and spaces.",
+    "-- Case is not part of that rule, so the third row is not equal. Wrap the text in lower() to change it.",
+    "WITH V(Variation, Address) AS (",
+    "    VALUES",
+    "        ('as stored',        'pat.lee@example.test'),",
+    "        ('angle brackets',   '<pat.lee@example.test>'),",
+    "        ('upper case',       'Pat.Lee@Example.test'),",
+    "        ('padded with space','  pat.lee@example.test '),",
+    "        ('quoted, comma',    '\"pat.lee\",@example.test'),",
+    "        ('missing @',        'pat.lee.example.test'),",
+    "        ('missing address',  NULL)",
+    ")",
+    "SELECT",
+    "    Variation,",
+    "    replace(translate(Address, '@.\"<>,', '      '), ' ', '')",
+    "      = replace(translate('pat.lee@example.test', '@.\"<>,', '      '), ' ', '') AS \"Equal\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": ["Variation", "Equal"],
+    "unordered": true,
+    "rows": [
+     ["as stored", true],
+     ["angle brackets", true],
+     ["upper case", false],
+     ["padded with space", true],
+     ["quoted, comma", true],
+     ["missing @", true],
+     ["missing address", null]
+    ]
+   }
+  },
+  {
+   "id": "NB05-C011-trim",
+   "inventory": "NB05-C011",
+   "sql": [
+    "-- A cheaper rule for case and whitespace only: lower() and trim().",
+    "-- It keeps the punctuation, so it does not equate 'missing @' with the stored address.",
+    "WITH V(Variation, Address) AS (",
+    "    VALUES",
+    "        ('upper case',       'Pat.Lee@Example.test'),",
+    "        ('padded with space','  pat.lee@example.test '),",
+    "        ('inner space',      'pat.lee @example.test'),",
+    "        ('missing @',        'pat.lee.example.test')",
+    ")",
+    "SELECT",
+    "    Variation,",
+    "    lower(trim(Address)) = 'pat.lee@example.test' AS \"Equal\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": ["Variation", "Equal"],
+    "unordered": true,
+    "rows": [
+     ["upper case", true],
+     ["padded with space", true],
+     ["inner space", false],
+     ["missing @", false]
+    ]
+   }
+  },
+  {
+   "id": "NB05-C014",
+   "inventory": "NB05-C014",
+   "sql": [
+    "-- DuckDB has no DECLARE. A WITH clause names the three values instead.",
+    "WITH V AS (",
+    "    SELECT",
+    "        'mortimer.snedley@example.test'     AS HomeEmail,",
+    "        'mortimer.snedley.jr@snedley.test'  AS WorkEmail,",
+    "        'mortimer.snedley.jr@snedley.test'  AS IncomingEmail",
+    ")",
+    "SELECT",
+    "    CASE",
+    "        /*",
+    "           Test incoming against both home and work email columns.",
+    "        */",
+    "        WHEN IncomingEmail IN (HomeEmail, WorkEmail) THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Did The Incoming Email Match?\"",
+    "FROM V;"
+   ],
+   "expect": {"columns": ["Did The Incoming Email Match?"], "rows": [["Match!"]]}
+  },
+  {
+   "id": "NB05-C014-null",
+   "inventory": "NB05-C014",
+   "sql": [
+    "-- A missing work address: IN gives NULL for the missing value, and the CASE takes ELSE.",
+    "-- An incoming address that is in the list still matches.",
+    "WITH V(IncomingEmail) AS (",
+    "    VALUES ('mortimer.snedley@example.test'), ('someone.else@example.test'), (NULL)",
+    ")",
+    "SELECT",
+    "    IncomingEmail,",
+    "    CASE",
+    "        WHEN IncomingEmail IN ('mortimer.snedley@example.test', CAST(NULL AS VARCHAR)) THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Did The Incoming Email Match?\"",
+    "FROM V;"
+   ],
+   "expect": {
+    "columns": ["IncomingEmail", "Did The Incoming Email Match?"],
+    "unordered": true,
+    "rows": [
+     ["mortimer.snedley@example.test", "Match!"],
+     ["someone.else@example.test", "No Match!"],
+     [null, "No Match!"]
+    ]
+   }
+  }
+ ]
+}

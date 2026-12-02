@@ -1,0 +1,5 @@
+*.pdf binary
+*.epub binary
+# Keep the CSV files byte for byte on every system. A lesson counts their bytes,
+# and a Windows checkout must not turn LF into CRLF.
+*.csv -text

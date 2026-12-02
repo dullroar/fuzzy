@@ -1,0 +1,216 @@
+{
+ "chapter": "09",
+ "setup": [
+  "CREATE OR REPLACE VIEW main.pairs AS SELECT P.incoming_id, C.id, C.phone1 = P.phone1 AS ph, C.email = P.email AS em, C.zip = split_part(P.zip, '-', 1) AS zp FROM dbo.PotentialMatches P JOIN crm.Customer C ON C.first_name = P.first_name AND split_part(C.last_name, ',', 1) = split_part(P.last_name, ',', 1)"
+ ],
+ "cases": [
+  {
+   "id": "SG09-TRACE-NAME",
+   "inventory": "NB09-C032-split",
+   "sql": [
+    "SELECT split_part(P.last_name, ',', 1) AS base_last_name, split_part(P.last_name, ',', 1) = C.last_name AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 427 AND P.incoming_id = 10;"
+   ],
+   "expect": {"columns": ["base_last_name", "same"], "rows": [["Snedley", true]]}
+  },
+  {
+   "id": "SG09-TRACE-SUFFIX",
+   "inventory": "NB09-C026-split",
+   "sql": [
+    "SELECT trim(split_part(P.last_name, ',', 2)) AS suffix",
+    "FROM dbo.PotentialMatches P",
+    "WHERE P.incoming_id = 10;"
+   ],
+   "expect": {"columns": ["suffix"], "rows": [["Jr."]]}
+  },
+  {
+   "id": "SG09-TRACE-ZIP",
+   "inventory": "NB09-C032-split",
+   "sql": [
+    "SELECT split_part(P.zip, '-', 1) AS zip5, split_part(P.zip, '-', 1) = C.zip AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 427 AND P.incoming_id = 10;"
+   ],
+   "expect": {"columns": ["zip5", "same"], "rows": [["87740", true]]}
+  },
+  {
+   "id": "SG09-TRACE-EMAIL",
+   "inventory": "NB09-C023-split",
+   "sql": [
+    "SELECT P.email, C.email = P.email AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 427 AND P.incoming_id = 10;"
+   ],
+   "expect": {"columns": ["email", "same"], "rows": [["mortimer.snedley@example.com", true]]}
+  },
+  {
+   "id": "SG09-TRACE-PHONE",
+   "inventory": "NB09-C031-B1",
+   "sql": [
+    "SELECT C.phone1 AS customer_phone, P.phone1 AS incoming_phone, C.phone1 = P.phone1 AS same",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 427 AND P.incoming_id = 10;"
+   ],
+   "expect": {"columns": ["customer_phone", "incoming_phone", "same"], "rows": [["575-555-0956", "575-555-0957", false]]}
+  },
+  {
+   "id": "SG09-TRACE-DECISION",
+   "inventory": "NB09-C011-safe",
+   "sql": [
+    "SELECT (ph::INT + em::INT + zp::INT) AS confirmations,",
+    "       (NOT ph)::INT + (NOT em)::INT + (NOT zp)::INT AS rejections,",
+    "       CASE WHEN coalesce(NOT ph, false) OR coalesce(NOT em, false) OR coalesce(NOT zp, false) THEN 'reject' ELSE 'accept' END AS decision",
+    "FROM main.pairs WHERE incoming_id = 10 AND id = 427;"
+   ],
+   "expect": {"columns": ["confirmations", "rejections", "decision"], "rows": [[2, 1, "reject"]]}
+  },
+  {
+   "id": "SG09-COUNT-NAME",
+   "inventory": "NB09-C032-split",
+   "sql": [
+    "SELECT count(*) AS pairs, count(DISTINCT incoming_id) AS incoming_rows",
+    "FROM main.pairs;"
+   ],
+   "expect": {"columns": ["pairs", "incoming_rows"], "rows": [[44, 26]]}
+  },
+  {
+   "id": "SG09-COUNT-ZIP",
+   "inventory": "NB09-C032-split",
+   "sql": [
+    "SELECT count(*) AS pairs, count(DISTINCT incoming_id) AS incoming_rows",
+    "FROM main.pairs WHERE zp;"
+   ],
+   "expect": {"columns": ["pairs", "incoming_rows"], "rows": [[41, 23]]}
+  },
+  {
+   "id": "SG09-COUNT-NOREJECT",
+   "inventory": "NB09-C011-safe",
+   "sql": [
+    "SELECT count(*) AS pairs, count(DISTINCT incoming_id) AS incoming_rows",
+    "FROM main.pairs",
+    "WHERE NOT (coalesce(NOT ph, false) OR coalesce(NOT em, false) OR coalesce(NOT zp, false));"
+   ],
+   "expect": {"columns": ["pairs", "incoming_rows"], "rows": [[27, 21]]}
+  },
+  {
+   "id": "SG09-COUNT-ALLCONFIRM",
+   "inventory": "NB09-C011-safe",
+   "sql": [
+    "SELECT count(*) AS pairs, count(DISTINCT incoming_id) AS incoming_rows",
+    "FROM main.pairs",
+    "WHERE coalesce(ph, false) AND coalesce(em, false) AND coalesce(zp, false);"
+   ],
+   "expect": {"columns": ["pairs", "incoming_rows"], "rows": [[20, 18]]}
+  },
+  {
+   "id": "SG09-EX1-REJECT",
+   "inventory": "NB09-C031-B1",
+   "sql": [
+    "SELECT id, ph AS phone_same FROM main.pairs WHERE incoming_id = 10 ORDER BY id;"
+   ],
+   "expect": {"columns": ["id", "phone_same"], "rows": [[427, false], [428, false], [429, false], [430, true]]}
+  },
+  {
+   "id": "SG09-EX2-BEFORE",
+   "inventory": "NB09-C031-B1",
+   "sql": [
+    "SELECT id FROM main.pairs",
+    "WHERE incoming_id = 10 AND NOT (coalesce(NOT ph, false) OR coalesce(NOT em, false) OR coalesce(NOT zp, false))",
+    "ORDER BY id;"
+   ],
+   "expect": {"columns": ["id"], "rows": [[430]]}
+  },
+  {
+   "id": "SG09-EX2-AFTER",
+   "inventory": "NB09-C031-B1",
+   "sql": [
+    "SELECT C.id",
+    "FROM read_csv('study-guides/cases/09/incoming_edit.csv', all_varchar = true) P",
+    "JOIN crm.Customer C ON C.first_name = P.first_name AND split_part(C.last_name, ',', 1) = split_part(P.last_name, ',', 1)",
+    "WHERE P.incoming_id = '10'",
+    "  AND NOT (coalesce(NOT (C.phone1 = P.phone1), false) OR coalesce(NOT (C.email = P.email), false) OR coalesce(NOT (C.zip = split_part(P.zip, '-', 1)), false))",
+    "ORDER BY C.id;"
+   ],
+   "expect": {"columns": ["id"], "rows": [[427], [428], [429]]}
+  },
+  {
+   "id": "SG09-EX3-NULL",
+   "inventory": "NB09-C011-safe",
+   "sql": [
+    "SELECT C.email <> P.email AS plain_differs, C.email IS DISTINCT FROM P.email AS distinct_differs",
+    "FROM crm.Customer C, dbo.PotentialMatches P",
+    "WHERE C.id = 429 AND P.incoming_id = 7;"
+   ],
+   "expect": {"columns": ["plain_differs", "distinct_differs"], "rows": [[null, true]]}
+  },
+  {
+   "id": "SG09-EX4-SUFFIX",
+   "inventory": "NB09-C026-split",
+   "sql": [
+    "SELECT incoming_id,",
+    "       '''' || split_part(last_name, ',', 2) || '''' AS piece,",
+    "       length(split_part(last_name, ',', 2)) AS piece_length,",
+    "       length(trim(split_part(last_name, ',', 2))) AS trimmed_length",
+    "FROM dbo.PotentialMatches WHERE incoming_id IN (7, 10) ORDER BY incoming_id;"
+   ],
+   "expect": {"columns": ["incoming_id", "piece", "piece_length", "trimmed_length"], "rows": [[7, "''", 0, 0], [10, "' Jr.'", 4, 3]]}
+  },
+  {
+   "id": "SG09-FM-NULL",
+   "inventory": "NB09-C011-safe",
+   "sql": [
+    "SELECT count(*) FILTER (WHERE em) AS email_confirms,",
+    "       count(*) FILTER (WHERE NOT em) AS email_rejects,",
+    "       count(*) FILTER (WHERE em IS NULL) AS email_silent",
+    "FROM main.pairs;"
+   ],
+   "expect": {"columns": ["email_confirms", "email_rejects", "email_silent"], "rows": [[28, 7, 9]]}
+  },
+  {
+   "id": "SG09-FM-SPLIT",
+   "inventory": "NB09-C026-split",
+   "sql": [
+    "SELECT split_part('Snedley', ',', 2) = '' AS is_empty,",
+    "       split_part('Snedley', ',', 2) IS NULL AS is_null,",
+    "       split_part('Snedley', ',', 2) = split_part('Garcia', ',', 2) AS suffixes_agree;"
+   ],
+   "expect": {"columns": ["is_empty", "is_null", "suffixes_agree"], "rows": [[true, false, true]]}
+  },
+  {
+   "id": "SG09-FM-CAST",
+   "inventory": "NB09-C011-bad",
+   "sql": [
+    "SELECT * FROM (SELECT 123 AS k) A JOIN (SELECT 'ABC' AS k) B ON A.k = B.k;"
+   ],
+   "expect": {"error": "Could not convert string"}
+  },
+  {
+   "id": "SG09-FM-ZIP4",
+   "inventory": "NB09-C032-split",
+   "sql": [
+    "SELECT (SELECT count(*) FROM crm.Customer WHERE contains(zip, '-')) AS customers_with_plus4,",
+    "       (SELECT count(*) FROM dbo.PotentialMatches WHERE contains(zip, '-')) AS incoming_with_plus4;"
+   ],
+   "expect": {"columns": ["customers_with_plus4", "incoming_with_plus4"], "rows": [[0, 31]]}
+  },
+  {
+   "id": "SG09-FM-SHARED",
+   "inventory": "NB09-C031-B1",
+   "sql": [
+    "SELECT count(*) AS customers, count(DISTINCT first_name) AS first_names",
+    "FROM crm.Customer WHERE phone1 = '575-555-0956';"
+   ],
+   "expect": {"columns": ["customers", "first_names"], "rows": [[4, 2]]}
+  },
+  {
+   "id": "SG09-FM-TYPO",
+   "inventory": "NB09-C011-safe",
+   "sql": [
+    "SELECT incoming_id, id, ph, em, zp FROM main.pairs",
+    "WHERE (incoming_id = 17 AND id = 178) OR (incoming_id = 19 AND id = 228) ORDER BY incoming_id;"
+   ],
+   "expect": {"columns": ["incoming_id", "id", "ph", "em", "zp"], "rows": [[17, 178, false, true, true], [19, 228, true, false, true]]}
+  }
+ ]
+}

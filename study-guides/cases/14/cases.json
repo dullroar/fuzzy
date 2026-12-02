@@ -1,0 +1,301 @@
+{
+ "chapter": "14",
+ "setup": [
+  "CREATE OR REPLACE MACRO sg_phone(s) AS REPLACE(TRANSLATE(s, '-()', '   '), ' ', '')"
+ ],
+ "cases": [
+  {
+   "id": "SG14-TRACE-KEY",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'crm' AND table_name = 'NormalizedCustomer' AND lower(column_name) IN ('id', 'customerid', 'incoming_id')) AS key_columns_in_view,",
+    "       (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'crm' AND table_name = 'Customer' AND column_name = 'id') AS key_in_customer,",
+    "       (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'dbo' AND table_name = 'PotentialMatches' AND column_name = 'incoming_id') AS key_in_import;"
+   ],
+   "expect": {"columns": ["key_columns_in_view", "key_in_customer", "key_in_import"], "rows": [[0, 1, 1]]}
+  },
+  {
+   "id": "SG14-TRACE-ZIP",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT C.zip AS customer_zip, N.PostalCode AS view_zip, P.zip AS import_zip, N.PostalCode = P.zip AS same",
+    "FROM crm.Customer C, crm.NormalizedCustomer N, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8",
+    "  AND N.Company = C.company_name AND N.Address1 = C.address;"
+   ],
+   "expect": {"columns": ["customer_zip", "view_zip", "import_zip", "same"], "rows": [["87740", "87740", "87740-0956", false]]}
+  },
+  {
+   "id": "SG14-TRACE-ADDR",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT C.address AS customer_address, N.Address1 AS view_address, P.address AS import_address, N.Address1 = P.address AS same",
+    "FROM crm.Customer C, crm.NormalizedCustomer N, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8",
+    "  AND N.Company = C.company_name AND N.Address1 = C.address;"
+   ],
+   "expect": {"columns": ["customer_address", "view_address", "import_address", "same"], "rows": [["443 Arroyo Rd", "443 Arroyo Rd", "443 Arroyo Road", false]]}
+  },
+  {
+   "id": "SG14-TRACE-PHONE-RAW",
+   "inventory": "NB14-C006",
+   "sql": [
+    "SELECT C.phone1 AS customer_phone, N.MobilePhone AS view_phone, P.phone1 AS import_phone,",
+    "       C.phone1 = P.phone1 AS table_to_table, N.MobilePhone = P.phone1 AS view_to_raw",
+    "FROM crm.Customer C, crm.NormalizedCustomer N, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8",
+    "  AND N.Company = C.company_name AND N.Address1 = C.address;"
+   ],
+   "expect": {"columns": ["customer_phone", "view_phone", "import_phone", "table_to_table", "view_to_raw"], "rows": [["575-555-0956", "5755550956", "575-555-0956", true, false]]}
+  },
+  {
+   "id": "SG14-TRACE-PHONE-CLEAN",
+   "inventory": "NB14-C006",
+   "sql": [
+    "SELECT N.MobilePhone AS view_phone, sg_phone(P.phone1) AS import_clean, N.MobilePhone = sg_phone(P.phone1) AS same",
+    "FROM crm.Customer C, crm.NormalizedCustomer N, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8",
+    "  AND N.Company = C.company_name AND N.Address1 = C.address;"
+   ],
+   "expect": {"columns": ["view_phone", "import_clean", "same"], "rows": [["5755550956", "5755550956", true]]}
+  },
+  {
+   "id": "SG14-TRACE-COMPANY",
+   "inventory": "NB14-C006",
+   "sql": [
+    "SELECT N.Company AS view_company, P.company_name AS import_company, N.Company = P.company_name AS same",
+    "FROM crm.Customer C, crm.NormalizedCustomer N, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8",
+    "  AND N.Company = C.company_name AND N.Address1 = C.address;"
+   ],
+   "expect": {"columns": ["view_company", "import_company", "same"], "rows": [["Mortimer Snedley Estate", "Mortimer Snedley Estate", true]]}
+  },
+  {
+   "id": "SG14-TRACE-EMAIL",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT N.Email AS view_email, P.email AS import_email, N.Email = P.email AS same",
+    "FROM crm.Customer C, crm.NormalizedCustomer N, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8",
+    "  AND N.Company = C.company_name AND N.Address1 = C.address;"
+   ],
+   "expect": {"columns": ["view_email", "import_email", "same"], "rows": [["mortimer.snedley@example.com", "mortimer.snedley@example.com", true]]}
+  },
+  {
+   "id": "SG14-TRACE-SCORE",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT (N.LastName = P.last_name)::INTEGER + (N.FirstName = P.first_name)::INTEGER + (N.Company = P.company_name)::INTEGER",
+    "     + (N.Address1 = P.address)::INTEGER + (N.PostalCode = P.zip)::INTEGER + (N.MobilePhone = sg_phone(P.phone1))::INTEGER",
+    "     + (N.HomePhone = sg_phone(P.phone2))::INTEGER + (N.Email = P.email)::INTEGER AS agreeing_columns",
+    "FROM crm.Customer C, crm.NormalizedCustomer N, dbo.PotentialMatches P",
+    "WHERE C.id = 428 AND P.incoming_id = 8",
+    "  AND N.Company = C.company_name AND N.Address1 = C.address;"
+   ],
+   "expect": {"columns": ["agreeing_columns"], "rows": [[6]]}
+  },
+  {
+   "id": "SG14-COUNT-RAW-PHONE",
+   "inventory": "NB14-C002",
+   "sql": [
+    "SELECT count(*) AS pairs, count(DISTINCT P.incoming_id) AS import_rows",
+    "FROM crm.Customer C JOIN dbo.PotentialMatches P ON C.phone1 = P.phone1;"
+   ],
+   "expect": {"columns": ["pairs", "import_rows"], "rows": [[40, 28]]}
+  },
+  {
+   "id": "SG14-COUNT-VIEW-RAW",
+   "inventory": "NB14-C006",
+   "sql": [
+    "SELECT count(*) AS pairs, count(DISTINCT P.incoming_id) AS import_rows",
+    "FROM crm.NormalizedCustomer N JOIN dbo.PotentialMatches P ON N.MobilePhone = P.phone1;"
+   ],
+   "expect": {"columns": ["pairs", "import_rows"], "rows": [[0, 0]]}
+  },
+  {
+   "id": "SG14-COUNT-VIEW-CLEAN",
+   "inventory": "NB14-C006",
+   "sql": [
+    "SELECT count(*) AS pairs, count(DISTINCT P.incoming_id) AS import_rows",
+    "FROM crm.NormalizedCustomer N JOIN dbo.PotentialMatches P ON N.MobilePhone = sg_phone(P.phone1);"
+   ],
+   "expect": {"columns": ["pairs", "import_rows"], "rows": [[40, 28]]}
+  },
+  {
+   "id": "SG14-COUNT-EMAIL",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT count(*) AS pairs, count(DISTINCT P.incoming_id) AS import_rows",
+    "FROM crm.NormalizedCustomer N JOIN dbo.PotentialMatches P ON N.Email = P.email;"
+   ],
+   "expect": {"columns": ["pairs", "import_rows"], "rows": [[38, 26]]}
+  },
+  {
+   "id": "SG14-COUNT-COMPANY-EQ",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT count(*) AS pairs, count(DISTINCT P.incoming_id) AS import_rows",
+    "FROM crm.NormalizedCustomer N JOIN dbo.PotentialMatches P ON N.Company = P.company_name;"
+   ],
+   "expect": {"columns": ["pairs", "import_rows"], "rows": [[5, 5]]}
+  },
+  {
+   "id": "SG14-COUNT-COMPANY-NDF",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT count(*) AS pairs, count(DISTINCT P.incoming_id) AS import_rows",
+    "FROM crm.NormalizedCustomer N JOIN dbo.PotentialMatches P ON N.Company IS NOT DISTINCT FROM P.company_name;"
+   ],
+   "expect": {"columns": ["pairs", "import_rows"], "rows": [[13083, 31]]}
+  },
+  {
+   "id": "SG14-EX1-ORIG",
+   "inventory": "NB14-C006",
+   "sql": [
+    "SELECT count(*) AS pairs",
+    "FROM crm.NormalizedCustomer N JOIN dbo.PotentialMatches P ON N.MobilePhone = sg_phone(P.phone1)",
+    "WHERE P.incoming_id = 8;"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[4]]}
+  },
+  {
+   "id": "SG14-EX1-EDIT",
+   "inventory": "NB14-C006",
+   "sql": [
+    "SELECT count(*) AS pairs",
+    "FROM crm.NormalizedCustomer N",
+    "JOIN read_csv('study-guides/cases/14/incoming_edit.csv', all_varchar = true) AS P ON N.MobilePhone = sg_phone(P.phone1);"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[0]]}
+  },
+  {
+   "id": "SG14-EX1-PARENS",
+   "inventory": "NB14-C006",
+   "sql": [
+    "SELECT count(*) AS pairs",
+    "FROM crm.NormalizedCustomer N",
+    "WHERE N.MobilePhone = sg_phone('(575) 555-0956');"
+   ],
+   "expect": {"columns": ["pairs"], "rows": [[4]]}
+  },
+  {
+   "id": "SG14-EX2-NDF",
+   "inventory": "NB14-C006",
+   "sql": [
+    "SELECT count(*) AS rows_found",
+    "FROM crm.Customer C JOIN crm.NormalizedCustomer N",
+    "    ON N.Company IS NOT DISTINCT FROM C.company_name AND N.Address1 = C.address",
+    "WHERE C.id = 427;"
+   ],
+   "expect": {"columns": ["rows_found"], "rows": [[3]]}
+  },
+  {
+   "id": "SG14-EX2-EQ",
+   "inventory": "NB14-C006",
+   "sql": [
+    "SELECT count(*) AS rows_found",
+    "FROM crm.Customer C JOIN crm.NormalizedCustomer N",
+    "    ON N.Company = C.company_name AND N.Address1 = C.address",
+    "WHERE C.id = 427;"
+   ],
+   "expect": {"columns": ["rows_found"], "rows": [[0]]}
+  },
+  {
+   "id": "SG14-EX3-NOTIN",
+   "inventory": "NB14-C014",
+   "sql": [
+    "SELECT count(*) AS rows_found",
+    "FROM dbo.PotentialMatches",
+    "WHERE state NOT IN (SELECT Abbreviation FROM ref.PostalAbbreviations);"
+   ],
+   "expect": {"columns": ["rows_found"], "rows": [[1]]}
+  },
+  {
+   "id": "SG14-EX3-NOTEXISTS",
+   "inventory": "NB14-C014",
+   "sql": [
+    "SELECT count(*) AS rows_found",
+    "FROM dbo.PotentialMatches P",
+    "WHERE NOT EXISTS (SELECT 1 FROM ref.PostalAbbreviations A WHERE A.Abbreviation = P.state);"
+   ],
+   "expect": {"columns": ["rows_found"], "rows": [[2]]}
+  },
+  {
+   "id": "SG14-EX4-COUNTRY-RAW",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT count(DISTINCT country) AS spellings FROM crm.NormalizedCustomer;"
+   ],
+   "expect": {"columns": ["spellings"], "rows": [[5]]}
+  },
+  {
+   "id": "SG14-EX4-COUNTRY-CLEAN",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT count(DISTINCT CASE WHEN country IN ('US', 'U.S.', 'U.S.A.', 'USA', 'United States') THEN 'US' ELSE country END) AS countries",
+    "FROM crm.NormalizedCustomer;"
+   ],
+   "expect": {"columns": ["countries"], "rows": [[1]]}
+  },
+  {
+   "id": "SG14-EX5-STATES",
+   "inventory": "NB14-C011",
+   "sql": [
+    "SELECT count(*) AS states_with_fewer_than_3 FROM crm.CustomerCountByState WHERE Total < 3;"
+   ],
+   "expect": {"columns": ["states_with_fewer_than_3"], "rows": [[16]]}
+  },
+  {
+   "id": "SG14-FM-NULLJOIN",
+   "inventory": "NB14-C006",
+   "sql": [
+    "SELECT (SELECT count(*) FROM crm.Customer) AS customers,",
+    "       (SELECT count(*) FROM crm.Customer C JOIN crm.NormalizedCustomer N ON N.Company = C.company_name AND N.Address1 = C.address) AS with_equals,",
+    "       (SELECT count(*) FROM crm.Customer C JOIN crm.NormalizedCustomer N ON N.Company IS NOT DISTINCT FROM C.company_name AND N.Address1 = C.address) AS with_not_distinct;"
+   ],
+   "expect": {"columns": ["customers", "with_equals", "with_not_distinct"], "rows": [[508, 5, 514]]}
+  },
+  {
+   "id": "SG14-FM-NOTIN-NULL",
+   "inventory": "NB14-C014",
+   "sql": [
+    "SELECT NULL NOT IN (SELECT Abbreviation FROM ref.PostalAbbreviations) AS result;"
+   ],
+   "expect": {"columns": ["result"], "rows": [[null]]}
+  },
+  {
+   "id": "SG14-FM-CASE",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT count(LastName) AS upper_camel, count(lastname) AS lower FROM crm.NormalizedCustomer;"
+   ],
+   "expect": {"columns": ["upper_camel", "lower"], "rows": [[505, 505]]}
+  },
+  {
+   "id": "SG14-FM-NOKEY",
+   "inventory": "NB14-C005",
+   "sql": [
+    "SELECT count(*) AS view_rows, count(DISTINCT Company) AS companies",
+    "FROM crm.NormalizedCustomer WHERE Address1 = '443 Arroyo Rd';"
+   ],
+   "expect": {"columns": ["view_rows", "companies"], "rows": [[6, 3]]}
+  },
+  {
+   "id": "SG14-FM-COUNTRY-IMPORT",
+   "inventory": "NB14-C008",
+   "sql": [
+    "SELECT count(DISTINCT country) AS spellings, count(*) FILTER (WHERE country IS NULL) AS missing",
+    "FROM dbo.PotentialMatches;"
+   ],
+   "expect": {"columns": ["spellings", "missing"], "rows": [[6, 1]]}
+  },
+  {
+   "id": "SG14-FM-ZERO-TOTAL",
+   "inventory": "NB14-C012",
+   "sql": [
+    "SELECT sum(Total) AS all_customers, count(*) FILTER (WHERE Total = 0) AS empty_states FROM crm.CustomerCountByState;"
+   ],
+   "expect": {"columns": ["all_customers", "empty_states"], "rows": [[508, 4]]}
+  }
+ ]
+}

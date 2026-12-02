@@ -1,0 +1,7 @@
+FROM postgres:15.2
+
+USER root
+
+COPY ./postgres-backup.sql /docker-entrypoint-initdb.d/create_tables.sql
+
+

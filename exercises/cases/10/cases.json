@@ -1,0 +1,3296 @@
+{
+ "chapter": "10",
+ "notebook": "10-The-Big-Score.ipynb",
+ "setup": [],
+ "cases": [
+  {
+   "id": "NB10-C002",
+   "inventory": "NB10-C002",
+   "sql": [
+    "/*",
+    "   Remember this view? Here are our customers.",
+    "*/",
+    "SELECT",
+    "    LastName,",
+    "    FirstName,",
+    "    Address1,",
+    "    PostalCode,",
+    "    MobilePhone",
+    "    -- ...and so on...",
+    "FROM crm.NormalizedCustomer",
+    "ORDER BY LastName NULLS FIRST, FirstName NULLS FIRST, Address1",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Address1",
+     "PostalCode",
+     "MobilePhone"
+    ],
+    "rows": [
+     [
+      null,
+      null,
+      "123 Snell Ave",
+      "65101",
+      null
+     ],
+     [
+      null,
+      null,
+      "443 Arroyo Rd",
+      "87740",
+      null
+     ],
+     [
+      null,
+      null,
+      "457 Prairie View St",
+      "80301",
+      null
+     ],
+     [
+      "Abdallah",
+      "Johnetta",
+      "1088 Pinehurst St",
+      "27514",
+      "9195559345"
+     ],
+     [
+      "Acey",
+      "Geoffrey",
+      "7 West Ave #1",
+      "60067",
+      "8475551734"
+     ],
+     [
+      "Acuff",
+      "Weldon",
+      "73 W Barstow Ave",
+      "60004",
+      "8475552156"
+     ],
+     [
+      "Adkin",
+      "Barbra",
+      "4 Kohler Memorial Dr",
+      "11230",
+      "7185553751"
+     ],
+     [
+      "Agramonte",
+      "Fausto",
+      "5 Harrison Rd",
+      "10038",
+      "2125551783"
+     ],
+     [
+      "Ahle",
+      "Delmy",
+      "65895 S 16th St",
+      "02909",
+      "4015552547"
+     ],
+     [
+      "Albares",
+      "Cammy",
+      "56 E Morehead St",
+      "78045",
+      "9565556195"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C005",
+   "inventory": "NB10-C005",
+   "sql": [
+    "SELECT",
+    "(",
+    "    SELECT",
+    "        COUNT(*)",
+    "    FROM crm.NormalizedCustomer",
+    ") AS \"Total Customers\",",
+    "(",
+    "    SELECT",
+    "        COUNT(*)",
+    "    FROM crm.NormalizedCustomer C",
+    "    INNER JOIN crm.NormalizedCustomer I ON",
+    "            COALESCE(C.LastName, '')    = COALESCE(I.LastName, '')",
+    "        AND COALESCE(C.FirstName, '')   = COALESCE(I.FirstName, '')",
+    "        AND COALESCE(C.Company, '')     = COALESCE(I.Company, '')",
+    "        AND COALESCE(C.Address1, '')    = COALESCE(I.Address1, '')",
+    "        AND COALESCE(C.City, '')        = COALESCE(I.City, '')",
+    "        AND COALESCE(C.County, '')      = COALESCE(I.County, '')",
+    "        AND COALESCE(C.State, '')       = COALESCE(I.State, '')",
+    "        AND COALESCE(C.PostalCode, '')  = COALESCE(I.PostalCode, '')",
+    "        AND COALESCE(C.country, '')     = COALESCE(I.country, '')",
+    "        AND COALESCE(C.MobilePhone, '') = COALESCE(I.MobilePhone, '')",
+    "        AND COALESCE(C.HomePhone, '')   = COALESCE(I.HomePhone, '')",
+    "        AND COALESCE(C.Email, '')       = COALESCE(I.Email, '')",
+    "        AND COALESCE(C.Web, '')         = COALESCE(I.Web, '')",
+    ") AS \"# Matches\";"
+   ],
+   "expect": {
+    "columns": [
+     "Total Customers",
+     "# Matches"
+    ],
+    "rows": [
+     [
+      508,
+      508
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C008",
+   "inventory": "NB10-C008",
+   "sql": [
+    "DROP VIEW IF EXISTS AttemptToMatch;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C009",
+   "inventory": "NB10-C009",
+   "sql": [
+    "/*",
+    "   Attempt to join our customer data to our \"import\" data.",
+    "   We are using straight equality checks here for this",
+    "   example, even though we're going to get more fuzzy later.",
+    "*/",
+    "CREATE VIEW AttemptToMatch",
+    "AS",
+    "(",
+    "    SELECT",
+    "        C.LastName    AS CustomerLastName,",
+    "        C.FirstName   AS CustomerFirstName,",
+    "        C.Address1    AS CustomerAddress1,",
+    "        C.PostalCode  AS CustomerPostalCode,",
+    "        C.MobilePhone AS CustomerMobilePhone,",
+    "        I.LastName    AS ImportLastName,",
+    "        I.FirstName   AS ImportFirstName,",
+    "        I.Address1    AS ImportAddress1,",
+    "        I.PostalCode  AS ImportPostalCode,",
+    "        I.MobilePhone AS ImportMobilePhone",
+    "    FROM  crm.NormalizedCustomer C",
+    "    LEFT OUTER JOIN crm.NormalizedCustomer I ON",
+    "            C.LastName    = I.LastName",
+    "        AND C.FirstName   = I.FirstName",
+    "        AND C.Address1    = I.Address1",
+    "        AND C.PostalCode  = I.PostalCode",
+    "        AND C.MobilePhone = I.MobilePhone",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C011",
+   "inventory": "NB10-C011",
+   "sql": [
+    "DROP VIEW IF EXISTS ScoreMatches;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C012",
+   "inventory": "NB10-C012",
+   "sql": [
+    "/*",
+    "   For every customer row, see if there is an import row that",
+    "   matches and if so, score one (1) attribute that matches.",
+    "   Then do it again for all the other attributes, UNIONing",
+    "   the results together.",
+    "*/",
+    "CREATE VIEW ScoreMatches",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'LastName' AS Attribute,",
+    "        CASE WHEN ImportLastName IS NOT NULL THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    "    UNION",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'FirstName' AS Attribute,",
+    "        CASE WHEN ImportFirstName IS NOT NULL THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    "    UNION",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'Address1' AS Attribute,",
+    "        CASE WHEN ImportAddress1 IS NOT NULL THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    "    UNION",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'PostalCode' AS Attribute,",
+    "        CASE WHEN ImportPostalCode IS NOT NULL THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    "    UNION",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'MobilePhone' AS Attribute,",
+    "        CASE WHEN ImportMobilePhone IS NOT NULL THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C014",
+   "inventory": "NB10-C014",
+   "sql": [
+    "SELECT",
+    "    CustomerLastName,",
+    "    CustomerFirstName,",
+    "    CustomerAddress1,",
+    "    CustomerPostalCode,",
+    "    CustomerMobilePhone,",
+    "    /*",
+    "       BEHOLD! The secret to the whole chapter, if not the book!",
+    "    */",
+    "    SUM(Score) AS Score",
+    "FROM ScoreMatches",
+    "GROUP BY CustomerLastName, CustomerFirstName, CustomerAddress1,",
+    "         CustomerPostalCode, CustomerMobilePhone",
+    "ORDER BY SUM(Score) DESC, CustomerLastName, CustomerFirstName",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "CustomerLastName",
+     "CustomerFirstName",
+     "CustomerAddress1",
+     "CustomerPostalCode",
+     "CustomerMobilePhone",
+     "Score"
+    ],
+    "rows": [
+     [
+      "Abdallah",
+      "Johnetta",
+      "1088 Pinehurst St",
+      "27514",
+      "9195559345",
+      5
+     ],
+     [
+      "Acey",
+      "Geoffrey",
+      "7 West Ave #1",
+      "60067",
+      "8475551734",
+      5
+     ],
+     [
+      "Acuff",
+      "Weldon",
+      "73 W Barstow Ave",
+      "60004",
+      "8475552156",
+      5
+     ],
+     [
+      "Adkin",
+      "Barbra",
+      "4 Kohler Memorial Dr",
+      "11230",
+      "7185553751",
+      5
+     ],
+     [
+      "Agramonte",
+      "Fausto",
+      "5 Harrison Rd",
+      "10038",
+      "2125551783",
+      5
+     ],
+     [
+      "Ahle",
+      "Delmy",
+      "65895 S 16th St",
+      "02909",
+      "4015552547",
+      5
+     ],
+     [
+      "Albares",
+      "Cammy",
+      "56 E Morehead St",
+      "78045",
+      "9565556195",
+      5
+     ],
+     [
+      "Amigon",
+      "Minna",
+      "2371 Jerrold Ave",
+      "19443",
+      "2155551229",
+      5
+     ],
+     [
+      "Amyot",
+      "Jutta",
+      "49 N Mays St",
+      "70518",
+      "3375551438",
+      5
+     ],
+     [
+      "Andreason",
+      "Tasia",
+      "4 Cowesett Ave",
+      "07032",
+      "2015559002",
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C014-exact",
+   "inventory": "NB10-C014",
+   "sql": [
+    "-- An exact match: how many customers get each score when a table matches itself?",
+    "SELECT Score, COUNT(*) AS Customers",
+    "FROM",
+    "(",
+    "    SELECT SUM(Score) AS Score",
+    "    FROM ScoreMatches",
+    "    GROUP BY CustomerLastName, CustomerFirstName, CustomerAddress1,",
+    "             CustomerPostalCode, CustomerMobilePhone",
+    ")",
+    "GROUP BY Score",
+    "ORDER BY Score DESC;"
+   ],
+   "expect": {
+    "columns": [
+     "Score",
+     "Customers"
+    ],
+    "rows": [
+     [
+      5,
+      503
+     ],
+     [
+      0,
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C017",
+   "inventory": "NB10-C017",
+   "sql": [
+    "DROP VIEW IF EXISTS ScoredCustomers;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C018",
+   "inventory": "NB10-C018",
+   "sql": [
+    "/*",
+    "   Score each customer by the number of attributes matched.",
+    "   DuckDB does not keep the order of a view, so the view",
+    "   states which ten rows to keep: the highest scores first.",
+    "*/",
+    "CREATE VIEW ScoredCustomers",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        SUM(Score) AS Score",
+    "    FROM ScoreMatches",
+    "    GROUP BY CustomerLastName, CustomerFirstName, CustomerAddress1,",
+    "            CustomerPostalCode, CustomerMobilePhone",
+    "    ORDER BY SUM(Score) DESC, CustomerLastName, CustomerFirstName",
+    "    LIMIT 10",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C020",
+   "inventory": "NB10-C020",
+   "sql": [
+    "/*",
+    "   Here is the new part - using the STRING_AGG function to take all",
+    "   the match reasons (attributes) and concatenate one string of",
+    "   reasons for each match.",
+    "*/",
+    "SELECT",
+    "    C.CustomerLastName           AS \"Last Name\",",
+    "    LEFT(C.CustomerFirstName, 1) AS \"First Initial\",",
+    "    C.Score                      AS \"Score\",",
+    "    STRING_AGG(S.Attribute, ',' ORDER BY S.Attribute) AS \"Match Reasons\"",
+    "FROM ScoredCustomers C",
+    "LEFT OUTER JOIN ScoreMatches S ON",
+    "        C.CustomerLastName    = S.CustomerLastName",
+    "    AND C.CustomerFirstName   = S.CustomerFirstName",
+    "    AND C.CustomerAddress1    = S.CustomerAddress1",
+    "    AND C.CustomerPostalCode  = S.CustomerPostalCode",
+    "    AND C.CustomerMobilePhone = S.CustomerMobilePhone",
+    "WHERE",
+    "    C.Score = 5",
+    "GROUP BY C.CustomerLastName, C.CustomerFirstName, C.CustomerAddress1,",
+    "         C.CustomerPostalCode, C.CustomerMobilePhone, C.Score",
+    "ORDER BY C.CustomerLastName, C.CustomerFirstName;"
+   ],
+   "expect": {
+    "columns": [
+     "Last Name",
+     "First Initial",
+     "Score",
+     "Match Reasons"
+    ],
+    "rows": [
+     [
+      "Abdallah",
+      "J",
+      5,
+      "Address1,FirstName,LastName,MobilePhone,PostalCode"
+     ],
+     [
+      "Acey",
+      "G",
+      5,
+      "Address1,FirstName,LastName,MobilePhone,PostalCode"
+     ],
+     [
+      "Acuff",
+      "W",
+      5,
+      "Address1,FirstName,LastName,MobilePhone,PostalCode"
+     ],
+     [
+      "Adkin",
+      "B",
+      5,
+      "Address1,FirstName,LastName,MobilePhone,PostalCode"
+     ],
+     [
+      "Agramonte",
+      "F",
+      5,
+      "Address1,FirstName,LastName,MobilePhone,PostalCode"
+     ],
+     [
+      "Ahle",
+      "D",
+      5,
+      "Address1,FirstName,LastName,MobilePhone,PostalCode"
+     ],
+     [
+      "Albares",
+      "C",
+      5,
+      "Address1,FirstName,LastName,MobilePhone,PostalCode"
+     ],
+     [
+      "Amigon",
+      "M",
+      5,
+      "Address1,FirstName,LastName,MobilePhone,PostalCode"
+     ],
+     [
+      "Amyot",
+      "J",
+      5,
+      "Address1,FirstName,LastName,MobilePhone,PostalCode"
+     ],
+     [
+      "Andreason",
+      "T",
+      5,
+      "Address1,FirstName,LastName,MobilePhone,PostalCode"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C023",
+   "inventory": "NB10-C023",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.ImportCustomer;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C024",
+   "inventory": "NB10-C024",
+   "sql": [
+    "CREATE TABLE staging.ImportCustomer AS",
+    "SELECT",
+    "    last_name  AS LastName,",
+    "    first_name AS FirstName,",
+    "    address    AS Address1,",
+    "    zip        AS PostalCode,",
+    "    phone1     AS MobilePhone",
+    "FROM dbo.PotentialMatches;"
+   ],
+   "expect": {
+    "columns": [
+     "Count"
+    ],
+    "rows": [
+     [
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C024-check",
+   "inventory": "NB10-C024",
+   "sql": [
+    "SELECT COUNT(*) AS \"Import Rows\", COUNT(MobilePhone) AS \"With Phone\", COUNT(LastName) AS \"With Last Name\"",
+    "FROM staging.ImportCustomer;"
+   ],
+   "expect": {
+    "columns": [
+     "Import Rows",
+     "With Phone",
+     "With Last Name"
+    ],
+    "rows": [
+     [
+      34,
+      31,
+      31
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C026",
+   "inventory": "NB10-C026",
+   "sql": [
+    "DROP VIEW IF EXISTS AttemptToMatch;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C027",
+   "inventory": "NB10-C027",
+   "sql": [
+    "CREATE VIEW AttemptToMatch",
+    "AS",
+    "(",
+    "    SELECT",
+    "        C.LastName    AS CustomerLastName,",
+    "        C.FirstName   AS CustomerFirstName,",
+    "        C.Address1    AS CustomerAddress1,",
+    "        C.PostalCode  AS CustomerPostalCode,",
+    "        C.MobilePhone AS CustomerMobilePhone,",
+    "        I.LastName    AS ImportLastName,",
+    "        I.FirstName   AS ImportFirstName,",
+    "        I.Address1    AS ImportAddress1,",
+    "        I.PostalCode  AS ImportPostalCode,",
+    "        I.MobilePhone AS ImportMobilePhone",
+    "    FROM  crm.NormalizedCustomer C",
+    "    LEFT OUTER JOIN staging.ImportCustomer I ON",
+    "    /*",
+    "       Note the ORs, not ANDs. We want to OR all the",
+    "       attributes we are trying to match on, so that",
+    "       we even get false positives (last name = last",
+    "       name and nothing else).",
+    "       We are also starting to apply our matching \"rules.\"",
+    "    */",
+    "           COALESCE(C.LastName, '') =",
+    "           COALESCE(I.LastName, '')",
+    "        OR COALESCE(LEFT(C.FirstName, 1), '') =",
+    "           COALESCE(LEFT(I.FirstName, 1), '')",
+    "        OR COALESCE(LEFT(C.Address1, 10), '') =",
+    "           COALESCE(LEFT(I.Address1, 10), '')",
+    "        OR COALESCE(LEFT(C.PostalCode, 5), '') =",
+    "           COALESCE(LEFT(I.PostalCode, 5), '')",
+    "        OR COALESCE(REPLACE(C.MobilePhone, '-', ''), '') =",
+    "           COALESCE(REPLACE(I.MobilePhone, '-', ''), '')",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C029",
+   "inventory": "NB10-C029",
+   "sql": [
+    "DROP VIEW IF EXISTS ScoreMatches;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C030",
+   "inventory": "NB10-C030",
+   "sql": [
+    "CREATE VIEW ScoreMatches",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'LastName' AS Attribute,",
+    "        CASE WHEN CustomerLastName IS NOT NULL",
+    "            AND ImportLastName IS NOT NULL",
+    "            AND CustomerLastName = ImportLastName",
+    "            THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    "    UNION",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'FirstName' AS Attribute,",
+    "        CASE WHEN CustomerFirstName IS NOT NULL",
+    "            AND ImportFirstName IS NOT NULL",
+    "            AND LEFT(CustomerFirstName, 1) =",
+    "                LEFT(ImportFirstName, 1)",
+    "            THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    "    UNION",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'Address1' AS Attribute,",
+    "        CASE WHEN CustomerAddress1 IS NOT NULL",
+    "            AND ImportAddress1 IS NOT NULL",
+    "            AND LEFT(CustomerAddress1, 10) =",
+    "                LEFT(ImportAddress1, 10)",
+    "            THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    "    UNION",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'PostalCode' AS Attribute,",
+    "        CASE WHEN CustomerPostalCode IS NOT NULL",
+    "            AND ImportPostalCode IS NOT NULL",
+    "            AND LEFT(CustomerPostalCode, 5) =",
+    "                LEFT(ImportPostalCode, 5)",
+    "            THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    "    UNION",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'MobilePhone' AS Attribute,",
+    "        CASE WHEN CustomerMobilePhone IS NOT NULL",
+    "            AND ImportMobilePhone IS NOT NULL",
+    "            AND REPLACE(CustomerMobilePhone, '-', '') =",
+    "                REPLACE(ImportMobilePhone, '-', '')",
+    "            THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C032",
+   "inventory": "NB10-C032",
+   "sql": [
+    "DROP VIEW IF EXISTS ScoredCustomers;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C033",
+   "inventory": "NB10-C033",
+   "sql": [
+    "CREATE VIEW ScoredCustomers",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        SUM(Score) AS Score",
+    "    FROM ScoreMatches",
+    "    GROUP BY CustomerLastName, CustomerFirstName, CustomerAddress1,",
+    "        CustomerPostalCode, CustomerMobilePhone",
+    "    ORDER BY SUM(Score) DESC, CustomerLastName, CustomerFirstName",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C035",
+   "inventory": "NB10-C035",
+   "sql": [
+    "SELECT",
+    "    C.CustomerLastName    AS \"Last Name\",",
+    "    C.CustomerFirstName   AS \"First Name\",",
+    "    C.CustomerAddress1    AS \"Address\",",
+    "    C.CustomerPostalCode  AS \"Postal Code\",",
+    "    C.CustomerMobilePhone AS \"Mobile Phone\",",
+    "    C.Score,",
+    "    STRING_AGG(S.Attribute, ', ' ORDER BY S.Attribute) AS \"Match Reasons\"",
+    "FROM ScoredCustomers C",
+    "LEFT OUTER JOIN ScoreMatches S ON",
+    "        COALESCE(C.CustomerLastName, '') =",
+    "        COALESCE(S.CustomerLastName, '')",
+    "    AND COALESCE(LEFT(C.CustomerFirstName, 1), '') =",
+    "        COALESCE(LEFT(S.CustomerFirstName, 1), '')",
+    "    AND COALESCE(LEFT(C.CustomerAddress1, 10), '') =",
+    "        COALESCE(LEFT(S.CustomerAddress1, 10), '')",
+    "    AND COALESCE(LEFT(C.CustomerPostalCode, 5), '') =",
+    "        COALESCE(LEFT(S.CustomerPostalCode, 5), '')",
+    "    AND COALESCE(REPLACE(C.CustomerMobilePhone, '-', ''), '') =",
+    "        COALESCE(REPLACE(S.CustomerMobilePhone, '-', ''), '')",
+    "WHERE",
+    "        /*",
+    "           Only looking at customers where we get at least a partial hit.",
+    "        */",
+    "        C.Score > 0",
+    "    AND S.Score > 0",
+    "GROUP BY C.CustomerLastName, C.CustomerFirstName, C.CustomerAddress1,",
+    "         C.CustomerPostalCode, C.CustomerMobilePhone, C.Score",
+    "ORDER BY C.Score DESC, C.CustomerLastName NULLS FIRST, C.CustomerFirstName NULLS FIRST,",
+    "         C.CustomerAddress1",
+    "LIMIT 35;  -- There is a LONG tail of 1's, I'm only going to show you once."
+   ],
+   "expect": {
+    "columns": [
+     "Last Name",
+     "First Name",
+     "Address",
+     "Postal Code",
+     "Mobile Phone",
+     "Score",
+     "Match Reasons"
+    ],
+    "rows": [
+     [
+      "Bayless",
+      "Merilyn",
+      "195 13n N",
+      "95054",
+      "4085555015",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Brideau",
+      "Junita",
+      "6 S Broadway St",
+      "07009",
+      "9735553423",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Chavous",
+      "Roslyn",
+      "63517 Dupont St",
+      "39211",
+      "6015559632",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Galam",
+      "Britt",
+      "2500 Pringle Rd Se #508",
+      "19440",
+      "2155553304",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Garcia Lopez",
+      "Janey",
+      "40 Cambridge Ave",
+      "53715",
+      "6085557194",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Kines",
+      "Donte",
+      "3 Aspen St",
+      "01602",
+      "5085558576",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Layous",
+      "Ma",
+      "78112 Morris Ave",
+      "06473",
+      "2035553388",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Maisto",
+      "Reena",
+      "9648 S Main",
+      "21801",
+      "4105551863",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Mirafuentes",
+      "Becky",
+      "30553 Washington Rd",
+      "07062",
+      "9085558409",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Nunlee",
+      "Gary",
+      "2 W Mount Royal Ave",
+      "46040",
+      "3175556023",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "O'Connor",
+      "Kaitlyn",
+      "2 S Biscayne Blvd",
+      "21230",
+      "4105554903",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Perin",
+      "Lavera",
+      "678 3rd Ave",
+      "33196",
+      "3055557291",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Rochin",
+      "Xuan",
+      "2 Monroe St",
+      "94403",
+      "6505555072",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Schmierer",
+      "Pamella",
+      "5161 Dorsett Rd",
+      "33030",
+      "3055558970",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Snedley",
+      "Blanche",
+      "443 Arroyo Rd",
+      "87740",
+      "5755550956",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Snedley",
+      "Mortimer",
+      "443 Arroyo Rd",
+      "87740",
+      "5755550956",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Snedley, Jr.",
+      "Mortimer",
+      "443 Arroyo Rd",
+      "87740",
+      "5755550957",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Staback",
+      "Martina",
+      "7 W Wabansia Ave #227",
+      "32822",
+      "4075556908",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Timenez",
+      "Loreta",
+      "47857 Coney Island Ave",
+      "20735",
+      "3015556420",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Zurcher",
+      "Jerry",
+      "77 Massillon Rd #822",
+      "32937",
+      "3215555938",
+      5,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Degroot",
+      "Novella",
+      "303 N Radcliffe St",
+      "96720",
+      "8085554775",
+      4,
+      "Address1, FirstName, MobilePhone, PostalCode"
+     ],
+     [
+      "Eroman",
+      "Ilene",
+      "2853 S Central Expy",
+      "21061",
+      "4105559018",
+      4,
+      "Address1, FirstName, LastName, MobilePhone"
+     ],
+     [
+      "Hamilton",
+      "Charlene",
+      "985 E 6th Ave",
+      "95407",
+      "7075551771",
+      4,
+      "Address1, FirstName, LastName, PostalCode"
+     ],
+     [
+      "Husser",
+      "Selma",
+      "9 State Highway 57 #22",
+      "07306",
+      "2015558369",
+      4,
+      "Address1, FirstName, LastName, MobilePhone"
+     ],
+     [
+      "Waycott",
+      "Kanisha",
+      "5 Tomahawk Dr",
+      "90006",
+      "3235552780",
+      3,
+      "Address1, FirstName, LastName"
+     ],
+     [
+      null,
+      null,
+      "123 Snell Ave",
+      "65101",
+      null,
+      2,
+      "Address1, PostalCode"
+     ],
+     [
+      null,
+      null,
+      "443 Arroyo Rd",
+      "87740",
+      null,
+      2,
+      "Address1, PostalCode"
+     ],
+     [
+      null,
+      null,
+      "457 Prairie View St",
+      "80301",
+      null,
+      2,
+      "Address1, PostalCode"
+     ],
+     [
+      "Treston",
+      "Lucy",
+      "57254 Brickell Ave #372",
+      "01602",
+      "5085555250",
+      2,
+      "FirstName, PostalCode"
+     ],
+     [
+      "Abdallah",
+      "Johnetta",
+      "1088 Pinehurst St",
+      "27514",
+      "9195559345",
+      1,
+      "FirstName"
+     ],
+     [
+      "Acey",
+      "Geoffrey",
+      "7 West Ave #1",
+      "60067",
+      "8475551734",
+      1,
+      "FirstName"
+     ],
+     [
+      "Adkin",
+      "Barbra",
+      "4 Kohler Memorial Dr",
+      "11230",
+      "7185553751",
+      1,
+      "FirstName"
+     ],
+     [
+      "Ahle",
+      "Delmy",
+      "65895 S 16th St",
+      "02909",
+      "4015552547",
+      1,
+      "FirstName"
+     ],
+     [
+      "Albares",
+      "Cammy",
+      "56 E Morehead St",
+      "78045",
+      "9565556195",
+      1,
+      "FirstName"
+     ],
+     [
+      "Amigon",
+      "Minna",
+      "2371 Jerrold Ave",
+      "19443",
+      "2155551229",
+      1,
+      "FirstName"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C035-nearmiss",
+   "inventory": "NB10-C035",
+   "sql": [
+    "-- Near misses: a score of 4 or 3, and the one attribute that did not match.",
+    "SELECT",
+    "    C.CustomerLastName  AS \"Last Name\",",
+    "    C.CustomerFirstName AS \"First Name\",",
+    "    C.Score,",
+    "    STRING_AGG(S.Attribute, ', ' ORDER BY S.Attribute) AS \"Match Reasons\",",
+    "    list_filter(['Address1', 'FirstName', 'LastName', 'MobilePhone', 'PostalCode'],",
+    "                lambda x: NOT list_contains(list(S.Attribute) FILTER (WHERE S.Score > 0), x)) AS \"Missed\"",
+    "FROM ScoredCustomers C",
+    "LEFT OUTER JOIN ScoreMatches S ON",
+    "        COALESCE(C.CustomerLastName, '') =",
+    "        COALESCE(S.CustomerLastName, '')",
+    "    AND COALESCE(LEFT(C.CustomerFirstName, 1), '') =",
+    "        COALESCE(LEFT(S.CustomerFirstName, 1), '')",
+    "    AND COALESCE(LEFT(C.CustomerAddress1, 10), '') =",
+    "        COALESCE(LEFT(S.CustomerAddress1, 10), '')",
+    "    AND COALESCE(LEFT(C.CustomerPostalCode, 5), '') =",
+    "        COALESCE(LEFT(S.CustomerPostalCode, 5), '')",
+    "    AND COALESCE(REPLACE(C.CustomerMobilePhone, '-', ''), '') =",
+    "        COALESCE(REPLACE(S.CustomerMobilePhone, '-', ''), '')",
+    "WHERE",
+    "        /*",
+    "           Only looking at customers where we get at least a partial hit.",
+    "        */",
+    "        C.Score BETWEEN 3 AND 4",
+    "    AND S.Score > 0",
+    "GROUP BY C.CustomerLastName, C.CustomerFirstName, C.CustomerAddress1,",
+    "         C.CustomerPostalCode, C.CustomerMobilePhone, C.Score",
+    "ORDER BY C.Score DESC, C.CustomerLastName NULLS FIRST, C.CustomerFirstName NULLS FIRST,",
+    "         C.CustomerAddress1;"
+   ],
+   "expect": {
+    "columns": [
+     "Last Name",
+     "First Name",
+     "Score",
+     "Match Reasons",
+     "Missed"
+    ],
+    "rows": [
+     [
+      "Degroot",
+      "Novella",
+      4,
+      "Address1, FirstName, MobilePhone, PostalCode",
+      [
+       "LastName"
+      ]
+     ],
+     [
+      "Eroman",
+      "Ilene",
+      4,
+      "Address1, FirstName, LastName, MobilePhone",
+      [
+       "PostalCode"
+      ]
+     ],
+     [
+      "Hamilton",
+      "Charlene",
+      4,
+      "Address1, FirstName, LastName, PostalCode",
+      [
+       "MobilePhone"
+      ]
+     ],
+     [
+      "Husser",
+      "Selma",
+      4,
+      "Address1, FirstName, LastName, MobilePhone",
+      [
+       "PostalCode"
+      ]
+     ],
+     [
+      "Waycott",
+      "Kanisha",
+      3,
+      "Address1, FirstName, LastName",
+      [
+       "MobilePhone",
+       "PostalCode"
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C035-ties",
+   "inventory": "NB10-C035",
+   "sql": [
+    "-- Ties: many customers share a score, so the rank needs a tie-breaker.",
+    "SELECT",
+    "    Score,",
+    "    COUNT(*) AS Customers,",
+    "    MIN(CustomerLastName) AS \"First Last Name (A-Z)\"",
+    "FROM ScoredCustomers",
+    "GROUP BY Score",
+    "ORDER BY Score DESC;"
+   ],
+   "expect": {
+    "columns": [
+     "Score",
+     "Customers",
+     "First Last Name (A-Z)"
+    ],
+    "rows": [
+     [
+      5,
+      20,
+      "Bayless"
+     ],
+     [
+      4,
+      4,
+      "Degroot"
+     ],
+     [
+      3,
+      1,
+      "Waycott"
+     ],
+     [
+      2,
+      4,
+      "Treston"
+     ],
+     [
+      1,
+      332,
+      "Abdallah"
+     ],
+     [
+      0,
+      145,
+      "Acuff"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C040",
+   "inventory": "NB10-C040",
+   "sql": [
+    "SELECT",
+    "    C.CustomerLastName    AS \"Last Name\",",
+    "    C.CustomerFirstName   AS \"First Name\",",
+    "    C.CustomerAddress1    AS \"Address\",",
+    "    C.CustomerPostalCode  AS \"Postal Code\",",
+    "    C.CustomerMobilePhone AS \"Mobile Phone\",",
+    "    C.Score,",
+    "    /*",
+    "       We are doing the same STRING_AGG to get the ordered reason list",
+    "       as before, but then we are hashing those with the MD5 algorithm",
+    "       (cute, yes?), and then casting that to a BIGINT, et voila! There",
+    "       is your artificial key for your \"Reasons\" join table. Don't say",
+    "       I never taught you anything.",
+    "       md5_number_lower gives the low 64 bits of the hash as an unsigned",
+    "       number. Shifting right by one bit makes it fit in a BIGINT.",
+    "    */",
+    "    CAST",
+    "    (",
+    "        md5_number_lower",
+    "        (",
+    "            STRING_AGG(S.Attribute, ', ' ORDER BY S.Attribute)",
+    "        ) >> 1",
+    "        AS BIGINT",
+    "    ) AS \"Match Reasons\"",
+    "FROM ScoredCustomers C",
+    "LEFT OUTER JOIN ScoreMatches S ON",
+    "        COALESCE(C.CustomerLastName, '') =",
+    "        COALESCE(S.CustomerLastName, '')",
+    "    AND COALESCE(LEFT(C.CustomerFirstName, 1), '') =",
+    "        COALESCE(LEFT(S.CustomerFirstName, 1), '')",
+    "    AND COALESCE(LEFT(C.CustomerAddress1, 10), '') =",
+    "        COALESCE(LEFT(S.CustomerAddress1, 10), '')",
+    "    AND COALESCE(LEFT(C.CustomerPostalCode, 5), '') =",
+    "        COALESCE(LEFT(S.CustomerPostalCode, 5), '')",
+    "    AND COALESCE(REPLACE(C.CustomerMobilePhone, '-', ''), '') =",
+    "        COALESCE(REPLACE(S.CustomerMobilePhone, '-', ''), '')",
+    "WHERE",
+    "        /*",
+    "           Only looking at customers where we get at least a partial hit.",
+    "        */",
+    "        C.Score > 0",
+    "    AND S.Score > 0",
+    "GROUP BY C.CustomerLastName, C.CustomerFirstName, C.CustomerAddress1,",
+    "         C.CustomerPostalCode, C.CustomerMobilePhone, C.Score",
+    "ORDER BY C.Score DESC, C.CustomerLastName NULLS FIRST, C.CustomerFirstName NULLS FIRST,",
+    "         C.CustomerAddress1",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "Last Name",
+     "First Name",
+     "Address",
+     "Postal Code",
+     "Mobile Phone",
+     "Score",
+     "Match Reasons"
+    ],
+    "rows": [
+     [
+      "Bayless",
+      "Merilyn",
+      "195 13n N",
+      "95054",
+      "4085555015",
+      5,
+      416592671923106437
+     ],
+     [
+      "Brideau",
+      "Junita",
+      "6 S Broadway St",
+      "07009",
+      "9735553423",
+      5,
+      416592671923106437
+     ],
+     [
+      "Chavous",
+      "Roslyn",
+      "63517 Dupont St",
+      "39211",
+      "6015559632",
+      5,
+      416592671923106437
+     ],
+     [
+      "Galam",
+      "Britt",
+      "2500 Pringle Rd Se #508",
+      "19440",
+      "2155553304",
+      5,
+      416592671923106437
+     ],
+     [
+      "Garcia Lopez",
+      "Janey",
+      "40 Cambridge Ave",
+      "53715",
+      "6085557194",
+      5,
+      416592671923106437
+     ],
+     [
+      "Kines",
+      "Donte",
+      "3 Aspen St",
+      "01602",
+      "5085558576",
+      5,
+      416592671923106437
+     ],
+     [
+      "Layous",
+      "Ma",
+      "78112 Morris Ave",
+      "06473",
+      "2035553388",
+      5,
+      416592671923106437
+     ],
+     [
+      "Maisto",
+      "Reena",
+      "9648 S Main",
+      "21801",
+      "4105551863",
+      5,
+      416592671923106437
+     ],
+     [
+      "Mirafuentes",
+      "Becky",
+      "30553 Washington Rd",
+      "07062",
+      "9085558409",
+      5,
+      416592671923106437
+     ],
+     [
+      "Nunlee",
+      "Gary",
+      "2 W Mount Royal Ave",
+      "46040",
+      "3175556023",
+      5,
+      416592671923106437
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C044",
+   "inventory": "NB10-C044",
+   "sql": [
+    "DROP VIEW IF EXISTS ScoreMatches;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C045",
+   "inventory": "NB10-C045",
+   "sql": [
+    "CREATE VIEW ScoreMatches",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'LastName' AS Attribute,",
+    "        CASE WHEN CustomerLastName IS NOT NULL",
+    "            AND ImportLastName IS NOT NULL",
+    "            AND CustomerLastName = ImportLastName",
+    "            THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    "    UNION",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'FirstName' AS Attribute,",
+    "        CASE WHEN CustomerFirstName IS NOT NULL",
+    "            AND ImportFirstName IS NOT NULL",
+    "            AND LEFT(CustomerFirstName, 1) =",
+    "                LEFT(ImportFirstName, 1)",
+    "            THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    "    UNION",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'Address1' AS Attribute,",
+    "        CASE WHEN CustomerAddress1 IS NOT NULL",
+    "            AND ImportAddress1 IS NOT NULL",
+    "            AND LEFT(CustomerAddress1, 10) =",
+    "                LEFT(ImportAddress1, 10)",
+    "            THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    "    UNION",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'PostalCode' AS Attribute,",
+    "        CASE WHEN CustomerPostalCode IS NOT NULL",
+    "            AND ImportPostalCode IS NOT NULL",
+    "            AND LEFT(CustomerPostalCode, 5) =",
+    "                LEFT(ImportPostalCode, 5)",
+    "            THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    "    UNION",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'MobilePhone' AS Attribute,",
+    "        CASE WHEN CustomerMobilePhone IS NOT NULL",
+    "            AND ImportMobilePhone IS NOT NULL",
+    "            AND REPLACE(CustomerMobilePhone, '-', '') =",
+    "                REPLACE(ImportMobilePhone, '-', '')",
+    "            THEN 5 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C047",
+   "inventory": "NB10-C047",
+   "sql": [
+    "SELECT",
+    "    C.CustomerLastName    AS \"Last Name\",",
+    "    C.CustomerFirstName   AS \"First Name\",",
+    "    C.CustomerAddress1    AS \"Address\",",
+    "    C.CustomerPostalCode  AS \"Postal Code\",",
+    "    C.CustomerMobilePhone AS \"Mobile Phone\",",
+    "    C.Score,",
+    "    STRING_AGG(S.Attribute, ', ' ORDER BY S.Attribute) AS \"Match Reasons\"",
+    "FROM ScoredCustomers C",
+    "LEFT OUTER JOIN ScoreMatches S ON",
+    "        COALESCE(C.CustomerLastName, '') =",
+    "        COALESCE(S.CustomerLastName, '')",
+    "    AND COALESCE(LEFT(C.CustomerFirstName, 1), '') =",
+    "        COALESCE(LEFT(S.CustomerFirstName, 1), '')",
+    "    AND COALESCE(LEFT(C.CustomerAddress1, 10), '') =",
+    "        COALESCE(LEFT(S.CustomerAddress1, 10), '')",
+    "    AND COALESCE(LEFT(C.CustomerPostalCode, 5), '') =",
+    "        COALESCE(LEFT(S.CustomerPostalCode, 5), '')",
+    "    AND COALESCE(REPLACE(C.CustomerMobilePhone, '-', ''), '') =",
+    "        COALESCE(REPLACE(S.CustomerMobilePhone, '-', ''), '')",
+    "WHERE",
+    "        /*",
+    "           Only looking at customers where we get at least a partial hit.",
+    "        */",
+    "        C.Score > 0",
+    "    AND S.Score > 0",
+    "GROUP BY C.CustomerLastName, C.CustomerFirstName, C.CustomerAddress1,",
+    "         C.CustomerPostalCode, C.CustomerMobilePhone, C.Score",
+    "ORDER BY C.Score DESC, C.CustomerLastName NULLS FIRST, C.CustomerFirstName NULLS FIRST,",
+    "         C.CustomerAddress1",
+    "LIMIT 35;"
+   ],
+   "expect": {
+    "columns": [
+     "Last Name",
+     "First Name",
+     "Address",
+     "Postal Code",
+     "Mobile Phone",
+     "Score",
+     "Match Reasons"
+    ],
+    "rows": [
+     [
+      "Bayless",
+      "Merilyn",
+      "195 13n N",
+      "95054",
+      "4085555015",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Brideau",
+      "Junita",
+      "6 S Broadway St",
+      "07009",
+      "9735553423",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Chavous",
+      "Roslyn",
+      "63517 Dupont St",
+      "39211",
+      "6015559632",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Galam",
+      "Britt",
+      "2500 Pringle Rd Se #508",
+      "19440",
+      "2155553304",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Garcia Lopez",
+      "Janey",
+      "40 Cambridge Ave",
+      "53715",
+      "6085557194",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Kines",
+      "Donte",
+      "3 Aspen St",
+      "01602",
+      "5085558576",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Layous",
+      "Ma",
+      "78112 Morris Ave",
+      "06473",
+      "2035553388",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Maisto",
+      "Reena",
+      "9648 S Main",
+      "21801",
+      "4105551863",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Mirafuentes",
+      "Becky",
+      "30553 Washington Rd",
+      "07062",
+      "9085558409",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Nunlee",
+      "Gary",
+      "2 W Mount Royal Ave",
+      "46040",
+      "3175556023",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "O'Connor",
+      "Kaitlyn",
+      "2 S Biscayne Blvd",
+      "21230",
+      "4105554903",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Perin",
+      "Lavera",
+      "678 3rd Ave",
+      "33196",
+      "3055557291",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Rochin",
+      "Xuan",
+      "2 Monroe St",
+      "94403",
+      "6505555072",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Schmierer",
+      "Pamella",
+      "5161 Dorsett Rd",
+      "33030",
+      "3055558970",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Snedley",
+      "Blanche",
+      "443 Arroyo Rd",
+      "87740",
+      "5755550956",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Snedley",
+      "Mortimer",
+      "443 Arroyo Rd",
+      "87740",
+      "5755550956",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Snedley, Jr.",
+      "Mortimer",
+      "443 Arroyo Rd",
+      "87740",
+      "5755550957",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Staback",
+      "Martina",
+      "7 W Wabansia Ave #227",
+      "32822",
+      "4075556908",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Timenez",
+      "Loreta",
+      "47857 Coney Island Ave",
+      "20735",
+      "3015556420",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Zurcher",
+      "Jerry",
+      "77 Massillon Rd #822",
+      "32937",
+      "3215555938",
+      9,
+      "Address1, FirstName, LastName, MobilePhone, PostalCode"
+     ],
+     [
+      "Degroot",
+      "Novella",
+      "303 N Radcliffe St",
+      "96720",
+      "8085554775",
+      8,
+      "Address1, FirstName, MobilePhone, PostalCode"
+     ],
+     [
+      "Eroman",
+      "Ilene",
+      "2853 S Central Expy",
+      "21061",
+      "4105559018",
+      8,
+      "Address1, FirstName, LastName, MobilePhone"
+     ],
+     [
+      "Husser",
+      "Selma",
+      "9 State Highway 57 #22",
+      "07306",
+      "2015558369",
+      8,
+      "Address1, FirstName, LastName, MobilePhone"
+     ],
+     [
+      "Hamilton",
+      "Charlene",
+      "985 E 6th Ave",
+      "95407",
+      "7075551771",
+      4,
+      "Address1, FirstName, LastName, PostalCode"
+     ],
+     [
+      "Waycott",
+      "Kanisha",
+      "5 Tomahawk Dr",
+      "90006",
+      "3235552780",
+      3,
+      "Address1, FirstName, LastName"
+     ],
+     [
+      null,
+      null,
+      "123 Snell Ave",
+      "65101",
+      null,
+      2,
+      "Address1, PostalCode"
+     ],
+     [
+      null,
+      null,
+      "443 Arroyo Rd",
+      "87740",
+      null,
+      2,
+      "Address1, PostalCode"
+     ],
+     [
+      null,
+      null,
+      "457 Prairie View St",
+      "80301",
+      null,
+      2,
+      "Address1, PostalCode"
+     ],
+     [
+      "Treston",
+      "Lucy",
+      "57254 Brickell Ave #372",
+      "01602",
+      "5085555250",
+      2,
+      "FirstName, PostalCode"
+     ],
+     [
+      "Abdallah",
+      "Johnetta",
+      "1088 Pinehurst St",
+      "27514",
+      "9195559345",
+      1,
+      "FirstName"
+     ],
+     [
+      "Acey",
+      "Geoffrey",
+      "7 West Ave #1",
+      "60067",
+      "8475551734",
+      1,
+      "FirstName"
+     ],
+     [
+      "Adkin",
+      "Barbra",
+      "4 Kohler Memorial Dr",
+      "11230",
+      "7185553751",
+      1,
+      "FirstName"
+     ],
+     [
+      "Ahle",
+      "Delmy",
+      "65895 S 16th St",
+      "02909",
+      "4015552547",
+      1,
+      "FirstName"
+     ],
+     [
+      "Albares",
+      "Cammy",
+      "56 E Morehead St",
+      "78045",
+      "9565556195",
+      1,
+      "FirstName"
+     ],
+     [
+      "Amigon",
+      "Minna",
+      "2371 Jerrold Ave",
+      "19443",
+      "2155551229",
+      1,
+      "FirstName"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C047-w1",
+   "inventory": "NB10-C047",
+   "sql": [
+    "-- Change the weight of MobilePhone (the number after 'MobilePhone') and run again.",
+    "WITH weights(Attribute, Weight) AS",
+    "(",
+    "    VALUES ('LastName', 1), ('FirstName', 1), ('Address1', 1),",
+    "           ('PostalCode', 1), ('MobilePhone', 1)",
+    "),",
+    "hits AS",
+    "(",
+    "    -- Only the attributes that matched. The weight comes from the table above.",
+    "    SELECT DISTINCT CustomerLastName, CustomerFirstName, CustomerAddress1,",
+    "           CustomerPostalCode, CustomerMobilePhone, Attribute",
+    "    FROM ScoreMatches",
+    "    WHERE Score > 0",
+    ")",
+    "SELECT",
+    "    RANK() OVER (ORDER BY SUM(W.Weight) DESC) AS Rank,",
+    "    H.CustomerLastName AS \"Last Name\",",
+    "    H.CustomerFirstName AS \"First Name\",",
+    "    SUM(W.Weight) AS Score,",
+    "    STRING_AGG(H.Attribute, ', ' ORDER BY H.Attribute) AS \"Match Reasons\"",
+    "FROM hits H",
+    "INNER JOIN weights W ON W.Attribute = H.Attribute",
+    "WHERE H.CustomerLastName IN ('Waycott', 'Treston', 'Hamilton', 'Degroot', 'Eroman')",
+    "GROUP BY H.CustomerLastName, H.CustomerFirstName, H.CustomerAddress1,",
+    "         H.CustomerPostalCode, H.CustomerMobilePhone",
+    "ORDER BY Rank, \"Last Name\";"
+   ],
+   "expect": {
+    "columns": [
+     "Rank",
+     "Last Name",
+     "First Name",
+     "Score",
+     "Match Reasons"
+    ],
+    "rows": [
+     [
+      1,
+      "Degroot",
+      "Novella",
+      4,
+      "Address1, FirstName, MobilePhone, PostalCode"
+     ],
+     [
+      1,
+      "Eroman",
+      "Ilene",
+      4,
+      "Address1, FirstName, LastName, MobilePhone"
+     ],
+     [
+      1,
+      "Hamilton",
+      "Charlene",
+      4,
+      "Address1, FirstName, LastName, PostalCode"
+     ],
+     [
+      4,
+      "Waycott",
+      "Kanisha",
+      3,
+      "Address1, FirstName, LastName"
+     ],
+     [
+      5,
+      "Treston",
+      "Lucy",
+      2,
+      "FirstName, PostalCode"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C047-w5",
+   "inventory": "NB10-C047",
+   "sql": [
+    "-- Change the weight of MobilePhone (the number after 'MobilePhone') and run again.",
+    "WITH weights(Attribute, Weight) AS",
+    "(",
+    "    VALUES ('LastName', 1), ('FirstName', 1), ('Address1', 1),",
+    "           ('PostalCode', 1), ('MobilePhone', 5)",
+    "),",
+    "hits AS",
+    "(",
+    "    -- Only the attributes that matched. The weight comes from the table above.",
+    "    SELECT DISTINCT CustomerLastName, CustomerFirstName, CustomerAddress1,",
+    "           CustomerPostalCode, CustomerMobilePhone, Attribute",
+    "    FROM ScoreMatches",
+    "    WHERE Score > 0",
+    ")",
+    "SELECT",
+    "    RANK() OVER (ORDER BY SUM(W.Weight) DESC) AS Rank,",
+    "    H.CustomerLastName AS \"Last Name\",",
+    "    H.CustomerFirstName AS \"First Name\",",
+    "    SUM(W.Weight) AS Score,",
+    "    STRING_AGG(H.Attribute, ', ' ORDER BY H.Attribute) AS \"Match Reasons\"",
+    "FROM hits H",
+    "INNER JOIN weights W ON W.Attribute = H.Attribute",
+    "WHERE H.CustomerLastName IN ('Waycott', 'Treston', 'Hamilton', 'Degroot', 'Eroman')",
+    "GROUP BY H.CustomerLastName, H.CustomerFirstName, H.CustomerAddress1,",
+    "         H.CustomerPostalCode, H.CustomerMobilePhone",
+    "ORDER BY Rank, \"Last Name\";"
+   ],
+   "expect": {
+    "columns": [
+     "Rank",
+     "Last Name",
+     "First Name",
+     "Score",
+     "Match Reasons"
+    ],
+    "rows": [
+     [
+      1,
+      "Degroot",
+      "Novella",
+      8,
+      "Address1, FirstName, MobilePhone, PostalCode"
+     ],
+     [
+      1,
+      "Eroman",
+      "Ilene",
+      8,
+      "Address1, FirstName, LastName, MobilePhone"
+     ],
+     [
+      3,
+      "Hamilton",
+      "Charlene",
+      4,
+      "Address1, FirstName, LastName, PostalCode"
+     ],
+     [
+      4,
+      "Waycott",
+      "Kanisha",
+      3,
+      "Address1, FirstName, LastName"
+     ],
+     [
+      5,
+      "Treston",
+      "Lucy",
+      2,
+      "FirstName, PostalCode"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C047-w10",
+   "inventory": "NB10-C047",
+   "sql": [
+    "-- Change the weight of MobilePhone (the number after 'MobilePhone') and run again.",
+    "WITH weights(Attribute, Weight) AS",
+    "(",
+    "    VALUES ('LastName', 1), ('FirstName', 1), ('Address1', 1),",
+    "           ('PostalCode', 1), ('MobilePhone', 10)",
+    "),",
+    "hits AS",
+    "(",
+    "    -- Only the attributes that matched. The weight comes from the table above.",
+    "    SELECT DISTINCT CustomerLastName, CustomerFirstName, CustomerAddress1,",
+    "           CustomerPostalCode, CustomerMobilePhone, Attribute",
+    "    FROM ScoreMatches",
+    "    WHERE Score > 0",
+    ")",
+    "SELECT",
+    "    RANK() OVER (ORDER BY SUM(W.Weight) DESC) AS Rank,",
+    "    H.CustomerLastName AS \"Last Name\",",
+    "    H.CustomerFirstName AS \"First Name\",",
+    "    SUM(W.Weight) AS Score,",
+    "    STRING_AGG(H.Attribute, ', ' ORDER BY H.Attribute) AS \"Match Reasons\"",
+    "FROM hits H",
+    "INNER JOIN weights W ON W.Attribute = H.Attribute",
+    "WHERE H.CustomerLastName IN ('Waycott', 'Treston', 'Hamilton', 'Degroot', 'Eroman')",
+    "GROUP BY H.CustomerLastName, H.CustomerFirstName, H.CustomerAddress1,",
+    "         H.CustomerPostalCode, H.CustomerMobilePhone",
+    "ORDER BY Rank, \"Last Name\";"
+   ],
+   "expect": {
+    "columns": [
+     "Rank",
+     "Last Name",
+     "First Name",
+     "Score",
+     "Match Reasons"
+    ],
+    "rows": [
+     [
+      1,
+      "Degroot",
+      "Novella",
+      13,
+      "Address1, FirstName, MobilePhone, PostalCode"
+     ],
+     [
+      1,
+      "Eroman",
+      "Ilene",
+      13,
+      "Address1, FirstName, LastName, MobilePhone"
+     ],
+     [
+      3,
+      "Hamilton",
+      "Charlene",
+      4,
+      "Address1, FirstName, LastName, PostalCode"
+     ],
+     [
+      4,
+      "Waycott",
+      "Kanisha",
+      3,
+      "Address1, FirstName, LastName"
+     ],
+     [
+      5,
+      "Treston",
+      "Lucy",
+      2,
+      "FirstName, PostalCode"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C050",
+   "inventory": "NB10-C050",
+   "sql": [
+    "DROP VIEW IF EXISTS AttemptToMatch;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C051",
+   "inventory": "NB10-C051",
+   "sql": [
+    "CREATE VIEW AttemptToMatch",
+    "AS",
+    "(",
+    "    SELECT",
+    "        C.LastName    AS CustomerLastName,",
+    "        C.FirstName   AS CustomerFirstName,",
+    "        C.Address1    AS CustomerAddress1,",
+    "        C.PostalCode  AS CustomerPostalCode,",
+    "        C.MobilePhone AS CustomerMobilePhone,",
+    "        I.LastName    AS ImportLastName,",
+    "        I.FirstName   AS ImportFirstName,",
+    "        I.Address1    AS ImportAddress1,",
+    "        I.PostalCode  AS ImportPostalCode,",
+    "        I.MobilePhone AS ImportMobilePhone",
+    "    FROM  crm.NormalizedCustomer C",
+    "    LEFT OUTER JOIN staging.ImportCustomer I ON",
+    "        COALESCE(REPLACE(C.MobilePhone, '-', ''), '') =",
+    "        COALESCE(REPLACE(I.MobilePhone, '-', ''), '')",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C052",
+   "inventory": "NB10-C052",
+   "sql": [
+    "DROP VIEW IF EXISTS ScoreMatches;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C053",
+   "inventory": "NB10-C053",
+   "sql": [
+    "CREATE VIEW ScoreMatches",
+    "AS",
+    "(",
+    "    SELECT",
+    "        CustomerLastName,",
+    "        CustomerFirstName,",
+    "        CustomerAddress1,",
+    "        CustomerPostalCode,",
+    "        CustomerMobilePhone,",
+    "        'MobilePhone' AS Attribute,",
+    "        CASE WHEN CustomerMobilePhone IS NOT NULL",
+    "            AND ImportMobilePhone IS NOT NULL",
+    "            /*",
+    "               Changed it back to 1.",
+    "            */",
+    "            AND REPLACE(CustomerMobilePhone, '-', '') =",
+    "                REPLACE(ImportMobilePhone, '-', '')",
+    "            THEN 1 ELSE 0 END AS Score",
+    "    FROM AttemptToMatch",
+    ");"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C055",
+   "inventory": "NB10-C055",
+   "sql": [
+    "SELECT",
+    "    C.CustomerLastName    AS \"Last Name\",",
+    "    C.CustomerFirstName   AS \"First Name\",",
+    "    C.CustomerAddress1    AS \"Address\",",
+    "    C.CustomerPostalCode  AS \"Postal Code\",",
+    "    C.CustomerMobilePhone AS \"Mobile Phone\",",
+    "    C.Score",
+    "FROM ScoredCustomers C",
+    "LEFT OUTER JOIN ScoreMatches S ON",
+    "    COALESCE(REPLACE(C.CustomerMobilePhone, '-', ''), '') =",
+    "    COALESCE(REPLACE(S.CustomerMobilePhone, '-', ''), '')",
+    "WHERE",
+    "    /*",
+    "       Only looking at customers where we get at least a partial hit.",
+    "    */",
+    "        C.Score > 0",
+    "    AND S.Score > 0",
+    "GROUP BY C.CustomerLastName, C.CustomerFirstName, C.CustomerAddress1,",
+    "         C.CustomerPostalCode, C.CustomerMobilePhone, C.Score",
+    "ORDER BY C.Score DESC, C.CustomerLastName NULLS FIRST, C.CustomerFirstName NULLS FIRST;"
+   ],
+   "expect": {
+    "columns": [
+     "Last Name",
+     "First Name",
+     "Address",
+     "Postal Code",
+     "Mobile Phone",
+     "Score"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "Mortimer",
+      "443 Arroyo Rd",
+      "87740",
+      "5755550956",
+      12
+     ],
+     [
+      "Snedley",
+      "Blanche",
+      "443 Arroyo Rd",
+      "87740",
+      "5755550956",
+      4
+     ],
+     [
+      "Snedley, Jr.",
+      "Mortimer",
+      "443 Arroyo Rd",
+      "87740",
+      "5755550957",
+      3
+     ],
+     [
+      "O'Connor",
+      "Kaitlyn",
+      "2 S Biscayne Blvd",
+      "21230",
+      "4105554903",
+      2
+     ],
+     [
+      "Bayless",
+      "Merilyn",
+      "195 13n N",
+      "95054",
+      "4085555015",
+      1
+     ],
+     [
+      "Brideau",
+      "Junita",
+      "6 S Broadway St",
+      "07009",
+      "9735553423",
+      1
+     ],
+     [
+      "Chavous",
+      "Roslyn",
+      "63517 Dupont St",
+      "39211",
+      "6015559632",
+      1
+     ],
+     [
+      "Degroot",
+      "Novella",
+      "303 N Radcliffe St",
+      "96720",
+      "8085554775",
+      1
+     ],
+     [
+      "Eroman",
+      "Ilene",
+      "2853 S Central Expy",
+      "21061",
+      "4105559018",
+      1
+     ],
+     [
+      "Galam",
+      "Britt",
+      "2500 Pringle Rd Se #508",
+      "19440",
+      "2155553304",
+      1
+     ],
+     [
+      "Garcia Lopez",
+      "Janey",
+      "40 Cambridge Ave",
+      "53715",
+      "6085557194",
+      1
+     ],
+     [
+      "Husser",
+      "Selma",
+      "9 State Highway 57 #22",
+      "07306",
+      "2015558369",
+      1
+     ],
+     [
+      "Kines",
+      "Donte",
+      "3 Aspen St",
+      "01602",
+      "5085558576",
+      1
+     ],
+     [
+      "Layous",
+      "Ma",
+      "78112 Morris Ave",
+      "06473",
+      "2035553388",
+      1
+     ],
+     [
+      "Maisto",
+      "Reena",
+      "9648 S Main",
+      "21801",
+      "4105551863",
+      1
+     ],
+     [
+      "Mirafuentes",
+      "Becky",
+      "30553 Washington Rd",
+      "07062",
+      "9085558409",
+      1
+     ],
+     [
+      "Nunlee",
+      "Gary",
+      "2 W Mount Royal Ave",
+      "46040",
+      "3175556023",
+      1
+     ],
+     [
+      "Perin",
+      "Lavera",
+      "678 3rd Ave",
+      "33196",
+      "3055557291",
+      1
+     ],
+     [
+      "Rochin",
+      "Xuan",
+      "2 Monroe St",
+      "94403",
+      "6505555072",
+      1
+     ],
+     [
+      "Schmierer",
+      "Pamella",
+      "5161 Dorsett Rd",
+      "33030",
+      "3055558970",
+      1
+     ],
+     [
+      "Staback",
+      "Martina",
+      "7 W Wabansia Ave #227",
+      "32822",
+      "4075556908",
+      1
+     ],
+     [
+      "Timenez",
+      "Loreta",
+      "47857 Coney Island Ave",
+      "20735",
+      "3015556420",
+      1
+     ],
+     [
+      "Zurcher",
+      "Jerry",
+      "77 Massillon Rd #822",
+      "32937",
+      "3215555938",
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C055-dups",
+   "inventory": "NB10-C055",
+   "sql": [
+    "-- Duplicates: a score above 1 means one customer phone matched more than one row.",
+    "SELECT",
+    "    I.MobilePhone AS \"Import Phone\",",
+    "    COUNT(*)      AS \"Import Rows\",",
+    "    (SELECT COUNT(*) FROM crm.NormalizedCustomer N",
+    "     WHERE N.MobilePhone = REPLACE(I.MobilePhone, '-', '')) AS \"Customer Rows With It\"",
+    "FROM staging.ImportCustomer I",
+    "WHERE I.MobilePhone IS NOT NULL",
+    "GROUP BY I.MobilePhone",
+    "HAVING COUNT(*) > 1",
+    "ORDER BY COUNT(*) DESC, I.MobilePhone;"
+   ],
+   "expect": {
+    "columns": [
+     "Import Phone",
+     "Import Rows",
+     "Customer Rows With It"
+    ],
+    "rows": [
+     [
+      "575-555-0956",
+      4,
+      4
+     ],
+     [
+      "575-555-0957",
+      3,
+      1
+     ],
+     [
+      "410-555-4903",
+      2,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C055-twelve",
+   "inventory": "NB10-C055",
+   "sql": [
+    "-- Why 12? Three customer rows share one name, address and phone (they differ only in Company).",
+    "-- Each of the four import rows with that phone adds one point to each customer row: 3 x 4 = 12.",
+    "SELECT",
+    "    C.LastName, C.FirstName, C.MobilePhone,",
+    "    COUNT(*) AS \"Customer Rows\",",
+    "    (SELECT COUNT(*) FROM staging.ImportCustomer I",
+    "     WHERE REPLACE(I.MobilePhone, '-', '') = C.MobilePhone) AS \"Import Rows\",",
+    "    COUNT(*) * (SELECT COUNT(*) FROM staging.ImportCustomer I",
+    "                WHERE REPLACE(I.MobilePhone, '-', '') = C.MobilePhone) AS \"Score\"",
+    "FROM crm.NormalizedCustomer C",
+    "GROUP BY C.LastName, C.FirstName, C.Address1, C.PostalCode, C.MobilePhone",
+    "HAVING COUNT(*) > 1",
+    "ORDER BY C.LastName, C.FirstName;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "MobilePhone",
+     "Customer Rows",
+     "Import Rows",
+     "Score"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "Mortimer",
+      "5755550956",
+      3,
+      4,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C060",
+   "inventory": "NB10-C060",
+   "sql": [
+    "SELECT",
+    "/*",
+    "   Let's look at all columns to decide what else we can match against.",
+    "*/",
+    "    *",
+    "FROM crm.NormalizedCustomer",
+    "WHERE",
+    "    LastName LIKE 'Snedley%'      /* Ignoring suffixes for now */",
+    "    AND LEFT(FirstName, 1) = 'M'  /* Looking at first initial  */",
+    "ORDER BY LastName, FirstName, Company;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Company",
+     "Address1",
+     "City",
+     "County",
+     "State",
+     "PostalCode",
+     "country",
+     "MobilePhone",
+     "HomePhone",
+     "Email",
+     "Web"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "Mortimer",
+      "Mortimer Snedley Estate",
+      "443 Arroyo Rd",
+      "Raton",
+      "Colfax",
+      "NM",
+      "87740",
+      "U.S.",
+      "5755550956",
+      "5755550956",
+      "mortimer.snedley@example.com",
+      null
+     ],
+     [
+      "Snedley",
+      "Mortimer",
+      "Mortimer Snedley Trust",
+      "443 Arroyo Rd",
+      "Raton",
+      "Colfax",
+      "NM",
+      "87740",
+      "United States",
+      "5755550956",
+      "5755550956",
+      null,
+      null
+     ],
+     [
+      "Snedley",
+      "Mortimer",
+      null,
+      "443 Arroyo Rd",
+      "Raton",
+      "Colfax",
+      "NM",
+      "87740",
+      "US",
+      "5755550956",
+      "5755550956",
+      "mortimer.snedley@example.com",
+      null
+     ],
+     [
+      "Snedley, Jr.",
+      "Mortimer",
+      null,
+      "443 Arroyo Rd",
+      "Raton",
+      "Colfax",
+      "NM",
+      "87740",
+      "USA",
+      "5755550957",
+      "5755550956",
+      "mortimer.snedley@example.com",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C063",
+   "inventory": "NB10-C063",
+   "sql": [
+    "SELECT",
+    "    *",
+    "FROM crm.NormalizedCustomer",
+    "WHERE",
+    "    LastName LIKE 'Snedley%'",
+    "    AND LEFT(FirstName, 1) = 'M'",
+    "    AND Company IS NULL  /* Get rid of those pesky person-like entities */",
+    "ORDER BY LastName, FirstName, Company;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Company",
+     "Address1",
+     "City",
+     "County",
+     "State",
+     "PostalCode",
+     "country",
+     "MobilePhone",
+     "HomePhone",
+     "Email",
+     "Web"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "Mortimer",
+      null,
+      "443 Arroyo Rd",
+      "Raton",
+      "Colfax",
+      "NM",
+      "87740",
+      "US",
+      "5755550956",
+      "5755550956",
+      "mortimer.snedley@example.com",
+      null
+     ],
+     [
+      "Snedley, Jr.",
+      "Mortimer",
+      null,
+      "443 Arroyo Rd",
+      "Raton",
+      "Colfax",
+      "NM",
+      "87740",
+      "USA",
+      "5755550957",
+      "5755550956",
+      "mortimer.snedley@example.com",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C066",
+   "inventory": "NB10-C066",
+   "sql": [
+    "SELECT",
+    "    *",
+    "FROM crm.NormalizedCustomer",
+    "WHERE",
+    "    LastName LIKE 'Snedley%'",
+    "    AND LEFT(FirstName, 1) = 'M'",
+    "    AND Company IS NULL",
+    "    AND '5755550956' IN (MobilePhone, HomePhone) -- Check both",
+    "ORDER BY LastName, FirstName, Company;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Company",
+     "Address1",
+     "City",
+     "County",
+     "State",
+     "PostalCode",
+     "country",
+     "MobilePhone",
+     "HomePhone",
+     "Email",
+     "Web"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "Mortimer",
+      null,
+      "443 Arroyo Rd",
+      "Raton",
+      "Colfax",
+      "NM",
+      "87740",
+      "US",
+      "5755550956",
+      "5755550956",
+      "mortimer.snedley@example.com",
+      null
+     ],
+     [
+      "Snedley, Jr.",
+      "Mortimer",
+      null,
+      "443 Arroyo Rd",
+      "Raton",
+      "Colfax",
+      "NM",
+      "87740",
+      "USA",
+      "5755550957",
+      "5755550956",
+      "mortimer.snedley@example.com",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C069",
+   "inventory": "NB10-C069",
+   "sql": [
+    "SELECT",
+    "    *",
+    "FROM crm.NormalizedCustomer",
+    "WHERE",
+    "    LastName = 'Snedley'  -- No longer a wildcard but an exact search",
+    "    AND LEFT(FirstName, 1) = 'M'",
+    "    AND Company IS NULL",
+    "    AND '5755550956' IN (MobilePhone, HomePhone)",
+    "ORDER BY LastName, FirstName, Company;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Company",
+     "Address1",
+     "City",
+     "County",
+     "State",
+     "PostalCode",
+     "country",
+     "MobilePhone",
+     "HomePhone",
+     "Email",
+     "Web"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "Mortimer",
+      null,
+      "443 Arroyo Rd",
+      "Raton",
+      "Colfax",
+      "NM",
+      "87740",
+      "US",
+      "5755550956",
+      "5755550956",
+      "mortimer.snedley@example.com",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C072",
+   "inventory": "NB10-C072",
+   "sql": [
+    "SELECT COUNT(*) AS \"Original Customer Count\" FROM dbo.PotentialMatches;"
+   ],
+   "expect": {
+    "columns": [
+     "Original Customer Count"
+    ],
+    "rows": [
+     [
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C074",
+   "inventory": "NB10-C074",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.DeDup;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C077",
+   "inventory": "NB10-C077",
+   "sql": [
+    "CREATE TABLE staging.Dedup AS",
+    "SELECT DISTINCT  /* Drop dups */",
+    "    last_name,",
+    "    first_name,",
+    "    company_name,",
+    "    address,",
+    "    city,",
+    "    state,",
+    "    zip,",
+    "    phone1,",
+    "    email",
+    "FROM dbo.PotentialMatches;"
+   ],
+   "expect": {
+    "row_count": 1
+   }
+  },
+  {
+   "id": "NB10-C078",
+   "inventory": "NB10-C078",
+   "sql": [
+    "SELECT COUNT(*) AS \"Deduped Customer Count\" FROM staging.DeDup;"
+   ],
+   "expect": {
+    "columns": [
+     "Deduped Customer Count"
+    ],
+    "rows": [
+     [
+      33
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C081",
+   "inventory": "NB10-C081",
+   "sql": [
+    "SELECT",
+    "    COUNT(*) AS Total,",
+    "    last_name,",
+    "    first_name,",
+    "    company_name,",
+    "    address,",
+    "    city,",
+    "    state,",
+    "    zip,",
+    "    phone1,",
+    "    email",
+    "FROM dbo.PotentialMatches",
+    "GROUP BY last_name, first_name, company_name, address, city, state,",
+    "         zip, phone1, email",
+    "HAVING COUNT(*) > 1",
+    "ORDER BY COUNT(*) DESC, last_name, first_name, company_name",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "Total",
+     "last_name",
+     "first_name",
+     "company_name",
+     "address",
+     "city",
+     "state",
+     "zip",
+     "phone1",
+     "email"
+    ],
+    "rows": [
+     [
+      2,
+      "O'Connor",
+      "Kaitlyn",
+      null,
+      "2 S Biscayne Blvd",
+      "Baltimore",
+      "MD",
+      "21230-4903",
+      "410-555-4903",
+      "kaitlyn.ogg@example.com"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C085",
+   "inventory": "NB10-C085",
+   "sql": [
+    "SELECT",
+    "    last_name,",
+    "    first_name,",
+    "    address,",
+    "    city,",
+    "    state,",
+    "    zip,",
+    "    phone1",
+    "FROM staging.Dedup",
+    "WHERE",
+    "    last_name LIKE 'Snedley%'",
+    "    AND company_name IS NULL  -- No pesky person-like entities for now",
+    "ORDER BY last_name, first_name, address;"
+   ],
+   "expect": {
+    "columns": [
+     "last_name",
+     "first_name",
+     "address",
+     "city",
+     "state",
+     "zip",
+     "phone1"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "Blanche",
+      "443 Arroyo Road",
+      "Raton",
+      "NM",
+      "87740-0956",
+      "575-555-0956"
+     ],
+     [
+      "Snedley",
+      "Mortimer",
+      "443 Arroyo Road",
+      "Raton",
+      "NM",
+      "87740-0956",
+      "575-555-0956"
+     ],
+     [
+      "Snedley, Jr.",
+      "Mortimer",
+      "443 Arroyo",
+      "Raton",
+      "NM",
+      "87740-0957",
+      "575-555-0957"
+     ],
+     [
+      "Snedley, Jr.",
+      "Mortimer",
+      "443 Arroyo Road",
+      "Raton",
+      "NM",
+      "87740-0957",
+      "575-555-0957"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C088",
+   "inventory": "NB10-C088",
+   "sql": [
+    "DROP TABLE IF EXISTS staging.Dedup;"
+   ],
+   "expect": {
+    "row_count": 0
+   }
+  },
+  {
+   "id": "NB10-C090",
+   "inventory": "NB10-C090",
+   "sql": [
+    "CREATE TABLE staging.Dedup AS",
+    "SELECT DISTINCT  /* Drop dups */",
+    "    last_name LastName,",
+    "    LEFT(first_name, 1) FirstName,",
+    "    TRANSLATE(company_name, '.,-()', '     ') Company,",
+    "    LEFT(address, 10) Address1,",
+    "    city City,",
+    "    state State,",
+    "    /*",
+    "       SQL Server cut the ZIP to five characters in CAST(... AS VARCHAR(5)),",
+    "       before it padded. DuckDB does not cut, so cut with LEFT first.",
+    "    */",
+    "    LPAD(LEFT(zip, 5), 5, '0') PostalCode,",
+    "    REPLACE(TRANSLATE(phone1, '-()', '   '), ' ', '') MobilePhone,",
+    "    CASE",
+    "        WHEN email IS NULL THEN NULL",
+    "        WHEN STRPOS(email, '@') = 0",
+    "             OR STRPOS(email, '.') = 0 THEN NULL",
+    "        ELSE email",
+    "    END Email",
+    "FROM dbo.PotentialMatches;"
+   ],
+   "expect": {
+    "row_count": 1
+   }
+  },
+  {
+   "id": "NB10-C092",
+   "inventory": "NB10-C092",
+   "sql": [
+    "SELECT COUNT(*) AS \"Deduped Customer Count\" FROM staging.DeDup;"
+   ],
+   "expect": {
+    "columns": [
+     "Deduped Customer Count"
+    ],
+    "rows": [
+     [
+      33
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C095",
+   "inventory": "NB10-C095",
+   "sql": [
+    "SELECT",
+    "    LastName,",
+    "    FirstName,",
+    "    Address1,",
+    "    City,",
+    "    State,",
+    "    PostalCode,",
+    "    MobilePhone",
+    "FROM staging.Dedup",
+    "WHERE",
+    "    LastName LIKE 'Snedley%'",
+    "    AND Company IS NULL",
+    "ORDER BY LastName, FirstName;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Address1",
+     "City",
+     "State",
+     "PostalCode",
+     "MobilePhone"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "B",
+      "443 Arroyo",
+      "Raton",
+      "NM",
+      "87740",
+      "5755550956"
+     ],
+     [
+      "Snedley",
+      "M",
+      "443 Arroyo",
+      "Raton",
+      "NM",
+      "87740",
+      "5755550956"
+     ],
+     [
+      "Snedley, Jr.",
+      "M",
+      "443 Arroyo",
+      "Raton",
+      "NM",
+      "87740",
+      "5755550957"
+     ],
+     [
+      "Snedley, Jr.",
+      "M",
+      "443 Arroyo",
+      "Raton",
+      "NM",
+      "87740",
+      "5755550957"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C098",
+   "inventory": "NB10-C098",
+   "sql": [
+    "SELECT",
+    "    LastName,",
+    "    FirstName,",
+    "    Address1,",
+    "    City,",
+    "    State,",
+    "    PostalCode,",
+    "    MobilePhone,",
+    "    Email",
+    "FROM staging.Dedup",
+    "WHERE",
+    "    LastName LIKE 'Snedley%'",
+    "    AND Company IS NULL",
+    "ORDER BY LastName, FirstName, Email;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Address1",
+     "City",
+     "State",
+     "PostalCode",
+     "MobilePhone",
+     "Email"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "B",
+      "443 Arroyo",
+      "Raton",
+      "NM",
+      "87740",
+      "5755550956",
+      "mortimer.snedley@example.com"
+     ],
+     [
+      "Snedley",
+      "M",
+      "443 Arroyo",
+      "Raton",
+      "NM",
+      "87740",
+      "5755550956",
+      "mortimer.snedley@example.com"
+     ],
+     [
+      "Snedley, Jr.",
+      "M",
+      "443 Arroyo",
+      "Raton",
+      "NM",
+      "87740",
+      "5755550957",
+      "mortimer.snedley.jr@example.com"
+     ],
+     [
+      "Snedley, Jr.",
+      "M",
+      "443 Arroyo",
+      "Raton",
+      "NM",
+      "87740",
+      "5755550957",
+      "mortimer.snedley@example.com"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C101",
+   "inventory": "NB10-C101",
+   "sql": [
+    "SELECT DISTINCT  /* Add this, but know why you are doing it */",
+    "    LastName,",
+    "    FirstName,",
+    "    Address1,",
+    "    City,",
+    "    State,",
+    "    PostalCode,",
+    "    MobilePhone",
+    "FROM staging.Dedup",
+    "WHERE",
+    "    LastName LIKE 'Snedley%'",
+    "    AND Company IS NULL",
+    "ORDER BY LastName, FirstName;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Address1",
+     "City",
+     "State",
+     "PostalCode",
+     "MobilePhone"
+    ],
+    "rows": [
+     [
+      "Snedley",
+      "B",
+      "443 Arroyo",
+      "Raton",
+      "NM",
+      "87740",
+      "5755550956"
+     ],
+     [
+      "Snedley",
+      "M",
+      "443 Arroyo",
+      "Raton",
+      "NM",
+      "87740",
+      "5755550956"
+     ],
+     [
+      "Snedley, Jr.",
+      "M",
+      "443 Arroyo",
+      "Raton",
+      "NM",
+      "87740",
+      "5755550957"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C090-zip",
+   "inventory": "NB10-C090",
+   "sql": [
+    "-- Check the ZIP cut: every ZIP that is there must be five characters, with no dash.",
+    "SELECT COUNT(*) AS Total, COUNT(PostalCode) AS \"With ZIP\",",
+    "       COUNT(*) FILTER (WHERE length(PostalCode) = 5) AS \"Five Characters\",",
+    "       COUNT(*) FILTER (WHERE PostalCode LIKE '%-%') AS \"With A Dash\"",
+    "FROM staging.Dedup;"
+   ],
+   "expect": {
+    "columns": [
+     "Total",
+     "With ZIP",
+     "Five Characters",
+     "With A Dash"
+    ],
+    "rows": [
+     [
+      33,
+      30,
+      30,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB10-C090-zipbug",
+   "inventory": "NB10-C090",
+   "sql": [
+    "-- Why LEFT comes first. A direct copy of the SQL Server code keeps the LAST five characters.",
+    "SELECT DISTINCT",
+    "    zip,",
+    "    LEFT(RIGHT('00000' || CAST(zip AS VARCHAR), 5), 5) AS \"Direct Copy\",",
+    "    LPAD(LEFT(zip, 5), 5, '0')                         AS \"Cut First\"",
+    "FROM dbo.PotentialMatches",
+    "WHERE last_name = 'Snedley' AND zip LIKE '87740%'",
+    "ORDER BY zip;"
+   ],
+   "expect": {
+    "columns": [
+     "zip",
+     "Direct Copy",
+     "Cut First"
+    ],
+    "rows": [
+     [
+      "87740-0956",
+      "-0956",
+      "87740"
+     ]
+    ]
+   }
+  }
+ ]
+}

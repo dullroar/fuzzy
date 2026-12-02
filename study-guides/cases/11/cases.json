@@ -1,0 +1,246 @@
+{
+ "chapter": "11",
+ "setup": [],
+ "cases": [
+  {
+   "id": "SG11-TRACE-ZIP",
+   "inventory": "NB11-C014-customer-copy-bad",
+   "sql": [
+    "WITH pair AS (",
+    "    SELECT 'original' AS src, id, zip FROM crm.Customer WHERE id = 1",
+    "    UNION ALL",
+    "    SELECT 'copy', id, '6O601' FROM crm.Customer WHERE id = 1)",
+    "SELECT src, id, zip FROM pair ORDER BY src DESC;"
+   ],
+   "expect": {"columns": ["src", "id", "zip"], "rows": [["original", 1, "65101"], ["copy", 1, "6O601"]]}
+  },
+  {
+   "id": "SG11-TRACE-LEN",
+   "inventory": "NB11-C014-customer-copy-bad",
+   "sql": [
+    "WITH pair AS (",
+    "    SELECT 'original' AS src, zip FROM crm.Customer WHERE id = 1",
+    "    UNION ALL",
+    "    SELECT 'copy', '6O601' FROM crm.Customer WHERE id = 1)",
+    "SELECT src, length(zip) AS zip_length FROM pair ORDER BY src DESC;"
+   ],
+   "expect": {"columns": ["src", "zip_length"], "rows": [["original", 5], ["copy", 5]]}
+  },
+  {
+   "id": "SG11-TRACE-REGEX",
+   "inventory": "NB11-C014-customer-copy-bad",
+   "sql": [
+    "WITH pair AS (",
+    "    SELECT 'original' AS src, zip FROM crm.Customer WHERE id = 1",
+    "    UNION ALL",
+    "    SELECT 'copy', '6O601' FROM crm.Customer WHERE id = 1)",
+    "SELECT src, regexp_matches(zip, '^[0-9]{5}$') AS five_digits FROM pair ORDER BY src DESC;"
+   ],
+   "expect": {"columns": ["src", "five_digits"], "rows": [["original", true], ["copy", false]]}
+  },
+  {
+   "id": "SG11-TRACE-TEST",
+   "inventory": "NB11-C014-customer-copy-bad",
+   "sql": [
+    "WITH pair AS (",
+    "    SELECT 'original' AS src, zip FROM crm.Customer WHERE id = 1",
+    "    UNION ALL",
+    "    SELECT 'copy', '6O601' FROM crm.Customer WHERE id = 1)",
+    "SELECT src, (zip IS NULL OR NOT regexp_matches(zip, '^[0-9]{5}$')) AS bad_zip FROM pair ORDER BY src DESC;"
+   ],
+   "expect": {"columns": ["src", "bad_zip"], "rows": [["original", false], ["copy", true]]}
+  },
+  {
+   "id": "SG11-TRACE-MEASURE",
+   "inventory": "NB11-C014-customer-copy-measure",
+   "sql": [
+    "SELECT 'original' AS src, count(*) FILTER (WHERE zip IS NULL OR NOT regexp_matches(zip, '^[0-9]{5}$')) AS bad_zip",
+    "FROM crm.Customer",
+    "UNION ALL",
+    "SELECT 'copy', count(*) FILTER (WHERE z IS NULL OR NOT regexp_matches(z, '^[0-9]{5}$'))",
+    "FROM (SELECT CASE WHEN id = 1 THEN '6O601' ELSE zip END AS z FROM crm.Customer)",
+    "ORDER BY src DESC;"
+   ],
+   "expect": {"columns": ["src", "bad_zip"], "rows": [["original", 0], ["copy", 1]]}
+  },
+  {
+   "id": "SG11-TRACE-DECISION",
+   "inventory": "NB11-C014-customer-copy-measure",
+   "sql": [
+    "SELECT count(*) AS total_rows,",
+    "       count(*) FILTER (WHERE z IS NULL OR NOT regexp_matches(z, '^[0-9]{5}$')) AS bad_zip,",
+    "       round(100.0 * count(*) FILTER (WHERE z IS NULL OR NOT regexp_matches(z, '^[0-9]{5}$')) / count(*), 1) AS percent_bad",
+    "FROM (SELECT CASE WHEN id = 1 THEN '6O601' ELSE zip END AS z FROM crm.Customer);"
+   ],
+   "expect": {"columns": ["total_rows", "bad_zip", "percent_bad"], "rows": [[508, 1, 0.2]]}
+  },
+  {
+   "id": "SG11-COUNT-BLANK",
+   "inventory": "NB11-C014",
+   "sql": [
+    "WITH cleaned AS (",
+    "    SELECT CASE WHEN Grade NOT IN ('A', 'B', 'C', 'D', 'F') THEN '' ELSE Grade END AS Grade",
+    "    FROM (VALUES ('A'), ('B'), ('D'), ('F'), ('H'), ('Dropped')) t(Grade))",
+    "SELECT count(*) AS rows_kept,",
+    "       count(*) FILTER (WHERE Grade NOT IN ('A', 'B', 'C', 'D', 'F') AND Grade <> '') AS bad_visible,",
+    "       count(*) FILTER (WHERE Grade = '') AS blanks",
+    "FROM cleaned;"
+   ],
+   "expect": {"columns": ["rows_kept", "bad_visible", "blanks"], "rows": [[6, 0, 2]]}
+  },
+  {
+   "id": "SG11-COUNT-FILTER",
+   "inventory": "NB11-C014",
+   "sql": [
+    "SELECT count(*) AS rows_kept,",
+    "       count(*) FILTER (WHERE Grade NOT IN ('A', 'B', 'C', 'D', 'F')) AS bad_visible",
+    "FROM (VALUES ('A'), ('B'), ('D'), ('F'), ('H'), ('Dropped')) t(Grade)",
+    "WHERE Grade IN ('A', 'B', 'C', 'D', 'F');"
+   ],
+   "expect": {"columns": ["rows_kept", "bad_visible"], "rows": [[4, 0]]}
+  },
+  {
+   "id": "SG11-COUNT-MEASURE",
+   "inventory": "NB11-C014-measure",
+   "sql": [
+    "SELECT count(*) AS rows_kept,",
+    "       count(*) FILTER (WHERE Grade NOT IN ('A', 'B', 'C', 'D', 'F')) AS bad_visible,",
+    "       round(100.0 * count(*) FILTER (WHERE Grade NOT IN ('A', 'B', 'C', 'D', 'F')) / count(*), 1) AS percent_bad",
+    "FROM (VALUES ('A'), ('B'), ('D'), ('F'), ('H'), ('Dropped')) t(Grade);"
+   ],
+   "expect": {"columns": ["rows_kept", "bad_visible", "percent_bad"], "rows": [[6, 2, 33.3]]}
+  },
+  {
+   "id": "SG11-EX1-NOD",
+   "inventory": "NB11-C014-measure",
+   "sql": [
+    "SELECT count(*) AS total_rows,",
+    "       count(*) FILTER (WHERE Grade NOT IN ('A', 'B', 'C', 'F')) AS bad_grades,",
+    "       round(100.0 * count(*) FILTER (WHERE Grade NOT IN ('A', 'B', 'C', 'F')) / count(*), 1) AS percent_bad",
+    "FROM (VALUES ('A'), ('B'), ('D'), ('F'), ('H'), ('Dropped')) t(Grade);"
+   ],
+   "expect": {"columns": ["total_rows", "bad_grades", "percent_bad"], "rows": [[6, 3, 50.0]]}
+  },
+  {
+   "id": "SG11-EX2-DIRTY",
+   "inventory": "NB11-C014-customer-measure",
+   "sql": [
+    "SELECT count(*) AS total_rows,",
+    "       count(*) FILTER (WHERE zip IS NULL OR NOT regexp_matches(zip, '^[0-9]{5}$')) AS bad_zip,",
+    "       count(*) FILTER (WHERE state IS NULL OR NOT regexp_matches(state, '^[A-Z]{2}$')) AS bad_state",
+    "FROM read_csv('study-guides/cases/11/zip_edit.csv', all_varchar = true);"
+   ],
+   "expect": {"columns": ["total_rows", "bad_zip", "bad_state"], "rows": [[5, 2, 2]]}
+  },
+  {
+   "id": "SG11-EX2-FIXED",
+   "inventory": "NB11-C014-customer-measure",
+   "sql": [
+    "SELECT count(*) AS total_rows,",
+    "       count(*) FILTER (WHERE z IS NULL OR NOT regexp_matches(z, '^[0-9]{5}$')) AS bad_zip,",
+    "       count(*) FILTER (WHERE s IS NULL OR NOT regexp_matches(s, '^[A-Z]{2}$')) AS bad_state",
+    "FROM (SELECT CASE WHEN id = '2' THEN '80301' ELSE zip END AS z,",
+    "             CASE WHEN id = '3' THEN 'NM' ELSE state END AS s",
+    "      FROM read_csv('study-guides/cases/11/zip_edit.csv', all_varchar = true));"
+   ],
+   "expect": {"columns": ["total_rows", "bad_zip", "bad_state"], "rows": [[5, 1, 1]]}
+  },
+  {
+   "id": "SG11-EX3-STATE",
+   "inventory": "NB11-C014-customer-copy-measure",
+   "sql": [
+    "SELECT 'original' AS src,",
+    "       count(*) FILTER (WHERE zip IS NULL OR NOT regexp_matches(zip, '^[0-9]{5}$')) AS bad_zip,",
+    "       count(*) FILTER (WHERE state IS NULL OR NOT regexp_matches(state, '^[A-Z]{2}$')) AS bad_state",
+    "FROM crm.Customer",
+    "UNION ALL",
+    "SELECT 'copy',",
+    "       count(*) FILTER (WHERE zip IS NULL OR NOT regexp_matches(zip, '^[0-9]{5}$')),",
+    "       count(*) FILTER (WHERE s IS NULL OR NOT regexp_matches(s, '^[A-Z]{2}$'))",
+    "FROM (SELECT zip, CASE WHEN id = 1 THEN 'Illinois' ELSE state END AS s FROM crm.Customer)",
+    "ORDER BY src DESC;"
+   ],
+   "expect": {"columns": ["src", "bad_zip", "bad_state"], "rows": [["original", 0, 0], ["copy", 0, 1]]}
+  },
+  {
+   "id": "SG11-EX4-NULLZIP",
+   "inventory": "NB11-C014-customer-copy-measure",
+   "sql": [
+    "SELECT count(*) FILTER (WHERE z IS NULL OR NOT regexp_matches(z, '^[0-9]{5}$')) AS with_null_test,",
+    "       count(*) FILTER (WHERE NOT regexp_matches(z, '^[0-9]{5}$')) AS without_null_test",
+    "FROM (SELECT CASE WHEN id = 1 THEN NULL ELSE zip END AS z FROM crm.Customer);"
+   ],
+   "expect": {"columns": ["with_null_test", "without_null_test"], "rows": [[1, 0]]}
+  },
+  {
+   "id": "SG11-EX5-AREA",
+   "inventory": "NB11-C048",
+   "sql": [
+    "SELECT count(*) AS rows_found",
+    "FROM (SELECT * FROM crm.NormalizedCustomer ORDER BY LastName LIMIT 10)",
+    "WHERE left(MobilePhone, 3) IN ('847');"
+   ],
+   "expect": {"columns": ["rows_found"], "rows": [[2]]}
+  },
+  {
+   "id": "SG11-FM-NULL",
+   "inventory": "NB11-C014-measure",
+   "sql": [
+    "SELECT count(*) FILTER (WHERE Grade NOT IN ('A', 'B', 'C', 'D', 'F')) AS plain_test,",
+    "       count(*) FILTER (WHERE Grade IS NULL OR Grade NOT IN ('A', 'B', 'C', 'D', 'F')) AS null_aware_test",
+    "FROM (VALUES ('A'), (NULL), ('H')) t(Grade);"
+   ],
+   "expect": {"columns": ["plain_test", "null_aware_test"], "rows": [[1, 2]]}
+  },
+  {
+   "id": "SG11-FM-SHAPE",
+   "inventory": "NB11-C014-customer-measure",
+   "sql": [
+    "SELECT regexp_matches('60610', '^[0-9]{5}$') AS wrong_but_well_formed,",
+    "       regexp_matches('6O601', '^[0-9]{5}$') AS typo_caught;"
+   ],
+   "expect": {"columns": ["wrong_but_well_formed", "typo_caught"], "rows": [[true, false]]}
+  },
+  {
+   "id": "SG11-FM-ANCHOR",
+   "inventory": "NB11-C014-customer-measure",
+   "sql": [
+    "SELECT regexp_matches('123456', '[0-9]{5}') AS no_anchors,",
+    "       regexp_matches('123456', '^[0-9]{5}$') AS anchored;"
+   ],
+   "expect": {"columns": ["no_anchors", "anchored"], "rows": [[true, false]]}
+  },
+  {
+   "id": "SG11-FM-CLEAN",
+   "inventory": "NB11-C014-customer-measure",
+   "sql": [
+    "SELECT count(*) AS total_rows,",
+    "       count(*) FILTER (WHERE zip IS NULL OR NOT regexp_matches(zip, '^[0-9]{5}$')) AS bad_zip,",
+    "       count(*) FILTER (WHERE state IS NULL OR NOT regexp_matches(state, '^[A-Z]{2}$')) AS bad_state,",
+    "       count(*) FILTER (WHERE email IS NULL) AS no_email",
+    "FROM crm.Customer;"
+   ],
+   "expect": {"columns": ["total_rows", "bad_zip", "bad_state", "no_email"], "rows": [[508, 0, 0, 4]]}
+  },
+  {
+   "id": "SG11-FM-NOEMAIL",
+   "inventory": "NB11-C014-customer-measure",
+   "sql": [
+    "SELECT count(*) FILTER (WHERE email IS NULL) AS no_email,",
+    "       count(*) FILTER (WHERE email IS NULL AND first_name IS NULL AND last_name IS NULL) AS no_email_and_no_name",
+    "FROM crm.Customer;"
+   ],
+   "expect": {"columns": ["no_email", "no_email_and_no_name"], "rows": [[4, 3]]}
+  },
+  {
+   "id": "SG11-SC3-BIRTH",
+   "inventory": "NB11-C014-measure",
+   "sql": [
+    "SELECT count(*) AS total_rows,",
+    "       count(*) FILTER (WHERE birth_year IS NULL OR birth_year NOT BETWEEN 1900 AND 2026) AS bad_birth_year",
+    "FROM (VALUES (1975), (989), (2087), (NULL), (2001)) t(birth_year);"
+   ],
+   "expect": {"columns": ["total_rows", "bad_birth_year"], "rows": [[5, 3]]}
+  }
+ ]
+}

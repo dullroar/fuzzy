@@ -1,0 +1,790 @@
+{
+ "chapter": "00",
+ "notebook": "00-Preface.ipynb",
+ "setup": [],
+ "cases": [
+  {
+   "id": "NB00-LIVE",
+   "inventory": "NB00",
+   "sql": [
+    "SELECT State, Total",
+    "FROM crm.CustomerCountByState",
+    "WHERE State IN ('CA', 'NJ')",
+    "ORDER BY State;"
+   ],
+   "expect": {
+    "columns": [
+     "State",
+     "Total"
+    ],
+    "rows": [
+     [
+      "CA",
+      72
+     ],
+     [
+      "NJ",
+      52
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB00-C005-B1",
+   "inventory": "NB00-C005-B1",
+   "sql": [
+    "-- DuckDB lists its databases with a function, not with sys.databases.",
+    "SELECT database_name FROM duckdb_databases() WHERE NOT internal;"
+   ],
+   "expect": {
+    "columns": [
+     "database_name"
+    ],
+    "rows": [
+     [
+      "memory"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB00-C005-B1-ERR",
+   "inventory": "NB00-C005-B1",
+   "sql": [
+    "-- The SQL Server catalog view does not exist here.",
+    "SELECT * FROM sys.databases;"
+   ],
+   "expect": {
+    "error": "sys"
+   }
+  },
+  {
+   "id": "NB00-C005-B2",
+   "inventory": "NB00-C005-B2",
+   "sql": [
+    "/*",
+    "   Comments can be between C-style delimiters",
+    "   and span multiple lines.",
+    "*/",
+    "SELECT     /* Only get 10 rows */",
+    "    *",
+    "FROM crm.Customer",
+    "ORDER BY id",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "row_count": 10
+   }
+  },
+  {
+   "id": "NB00-C005-B3",
+   "inventory": "NB00-C005-B3",
+   "sql": [
+    "-- The other style of comments simply comment everything",
+    "-- out until the end of the line.",
+    "SELECT           -- Only get 10 rows",
+    "    *",
+    "FROM crm.Customer",
+    "ORDER BY id",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "row_count": 10
+   }
+  },
+  {
+   "id": "NB00-C006",
+   "inventory": "NB00-C006",
+   "sql": [
+    "SELECT",
+    "    LastName,",
+    "    FirstName",
+    "FROM crm.NormalizedCustomer",
+    "ORDER BY LastName, FirstName",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName"
+    ],
+    "rows": [
+     [
+      "Abdallah",
+      "Johnetta"
+     ],
+     [
+      "Acey",
+      "Geoffrey"
+     ],
+     [
+      "Acuff",
+      "Weldon"
+     ],
+     [
+      "Adkin",
+      "Barbra"
+     ],
+     [
+      "Agramonte",
+      "Fausto"
+     ],
+     [
+      "Ahle",
+      "Delmy"
+     ],
+     [
+      "Albares",
+      "Cammy"
+     ],
+     [
+      "Amigon",
+      "Minna"
+     ],
+     [
+      "Amyot",
+      "Jutta"
+     ],
+     [
+      "Andreason",
+      "Tasia"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB00-C008-B1",
+   "inventory": "NB00-C008-B1",
+   "sql": [
+    "SELECT TOP 10 * FROM crm.NormalizedCustomer;"
+   ],
+   "expect": {
+    "error": "syntax error"
+   }
+  },
+  {
+   "id": "NB00-C008-B2",
+   "inventory": "NB00-C008-B2",
+   "sql": [
+    "SELECT * FROM crm.NormalizedCustomer ORDER BY LastName, FirstName LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Company",
+     "Address1",
+     "City",
+     "County",
+     "State",
+     "PostalCode",
+     "country",
+     "MobilePhone",
+     "HomePhone",
+     "Email",
+     "Web"
+    ],
+    "rows": [
+     [
+      "Abdallah",
+      "Johnetta",
+      null,
+      "1088 Pinehurst St",
+      "Chapel Hill",
+      "Orange",
+      "NC",
+      "27514",
+      "United States",
+      "9195559345",
+      "9195553791",
+      "johnetta_abdallah@example.com",
+      null
+     ],
+     [
+      "Acey",
+      "Geoffrey",
+      null,
+      "7 West Ave #1",
+      "Palatine",
+      "Cook",
+      "IL",
+      "60067",
+      "USA",
+      "8475551734",
+      "8475552909",
+      "geoffrey@example.com",
+      null
+     ],
+     [
+      "Acuff",
+      "Weldon",
+      null,
+      "73 W Barstow Ave",
+      "Arlington Heights",
+      "Cook",
+      "IL",
+      "60004",
+      "U.S.A.",
+      "8475552156",
+      "8475555866",
+      "wacuff@example.com",
+      null
+     ],
+     [
+      "Adkin",
+      "Barbra",
+      null,
+      "4 Kohler Memorial Dr",
+      "Brooklyn",
+      "Kings",
+      "NY",
+      "11230",
+      "US",
+      "7185553751",
+      "7185559475",
+      "badkin@example.com",
+      null
+     ],
+     [
+      "Agramonte",
+      "Fausto",
+      null,
+      "5 Harrison Rd",
+      "New York",
+      "New York",
+      "NY",
+      "10038",
+      "U.S.",
+      "2125551783",
+      "2125553063",
+      "fausto_agramonte@example.com",
+      null
+     ],
+     [
+      "Ahle",
+      "Delmy",
+      null,
+      "65895 S 16th St",
+      "Providence",
+      "Providence",
+      "RI",
+      "02909",
+      "United States",
+      "4015552547",
+      "4015558961",
+      "delmy.ahle@example.com",
+      null
+     ],
+     [
+      "Albares",
+      "Cammy",
+      null,
+      "56 E Morehead St",
+      "Laredo",
+      "Webb",
+      "TX",
+      "78045",
+      "USA",
+      "9565556195",
+      "9565557216",
+      "calbares@example.com",
+      null
+     ],
+     [
+      "Amigon",
+      "Minna",
+      null,
+      "2371 Jerrold Ave",
+      "Kulpsville",
+      "Montgomery",
+      "PA",
+      "19443",
+      "U.S.A.",
+      "2155551229",
+      "2155558694",
+      "minna_amigon@example.com",
+      null
+     ],
+     [
+      "Amyot",
+      "Jutta",
+      null,
+      "49 N Mays St",
+      "Broussard",
+      "Lafayette",
+      "LA",
+      "70518",
+      "US",
+      "3375551438",
+      "3375558070",
+      "jamyot@example.com",
+      null
+     ],
+     [
+      "Andreason",
+      "Tasia",
+      null,
+      "4 Cowesett Ave",
+      "Kearny",
+      "Hudson",
+      "NJ",
+      "07032",
+      "U.S.",
+      "2015559002",
+      "2015557063",
+      "tasia_andreason@example.com",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB00-C008-B3",
+   "inventory": "NB00-C008-B3",
+   "sql": [
+    "SELECT",
+    "    date_part('dayofweek', DATE '2023-04-01') AS \"Day of Week\",",
+    "    date_part('week', DATE '2023-04-01') AS \"ISO Week #\";"
+   ],
+   "expect": {
+    "columns": [
+     "Day of Week",
+     "ISO Week #"
+    ],
+    "rows": [
+     [
+      6,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB00-C008-B4",
+   "inventory": "NB00-C008-B4",
+   "sql": [
+    "SELECT",
+    "    date_part('dow', DATE '2023-04-01') AS \"Day of Week (diff name)\",",
+    "    date_part('epoch', DATE '2023-04-01') AS \"UNIX Epoch\";"
+   ],
+   "expect": {
+    "columns": [
+     "Day of Week (diff name)",
+     "UNIX Epoch"
+    ],
+    "rows": [
+     [
+      6,
+      1680307200.0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB00-C010",
+   "inventory": "NB00-C010",
+   "sql": [
+    "SET VARIABLE CustomerDOB = TIMESTAMP '1990-04-01 12:53:49';",
+    "SET VARIABLE IncomingDOB = CAST(strptime('April 1, 1990', '%B %d, %Y') AS DATE);",
+    "SELECT",
+    "    CASE",
+    "        WHEN CAST(getvariable('CustomerDOB') AS DATE) = getvariable('IncomingDOB')",
+    "            THEN 'Match!'",
+    "        ELSE 'No Match!'",
+    "    END AS \"Do They Match?\";"
+   ],
+   "expect": {
+    "columns": [
+     "Do They Match?"
+    ],
+    "rows": [
+     [
+      "Match!"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB00-C010-ERR",
+   "inventory": "NB00-C010",
+   "sql": [
+    "-- SQL Server reads 'April 1, 1990' as a date. DuckDB needs the format spelled out.",
+    "SELECT CAST('April 1, 1990' AS DATE);"
+   ],
+   "expect": {
+    "error": "invalid date field format"
+   }
+  },
+  {
+   "id": "NB00-C016",
+   "inventory": "NB00-C016",
+   "sql": [
+    "SELECT /* Just sniff 10 rows for data sanity.*/",
+    "    *",
+    "FROM crm.Customer",
+    "ORDER BY id",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "id",
+     "first_name",
+     "last_name",
+     "company_name",
+     "address",
+     "city",
+     "county",
+     "state",
+     "zip",
+     "country",
+     "phone1",
+     "phone2",
+     "email",
+     "web_address"
+    ],
+    "rows": [
+     [
+      1,
+      null,
+      null,
+      "Acme Corp",
+      "123 Snell Ave",
+      "Jefferson City",
+      "Cole",
+      "MO",
+      "65101",
+      "U.S.A.",
+      null,
+      "573-555-3256",
+      null,
+      "www.acme.test"
+     ],
+     [
+      2,
+      null,
+      null,
+      "Foo, Inc.",
+      "457 Prairie View St",
+      "Boulder",
+      "Boulder",
+      "CO",
+      "80301",
+      "US",
+      null,
+      "303-555-5623",
+      null,
+      "www.foo.test"
+     ],
+     [
+      3,
+      null,
+      null,
+      "Snedley & Sons, L.L.C.",
+      "443 Arroyo Rd",
+      "Raton",
+      "Colfax",
+      "NM",
+      "87740",
+      "U.S.",
+      null,
+      "575-555-0956",
+      null,
+      "www.snedley.test"
+     ],
+     [
+      4,
+      "Johnetta",
+      "Abdallah",
+      null,
+      "1088 Pinehurst St",
+      "Chapel Hill",
+      "Orange",
+      "NC",
+      "27514",
+      "United States",
+      "919-555-9345",
+      "919-555-3791",
+      "johnetta_abdallah@example.com",
+      null
+     ],
+     [
+      5,
+      "Geoffrey",
+      "Acey",
+      null,
+      "7 West Ave #1",
+      "Palatine",
+      "Cook",
+      "IL",
+      "60067",
+      "USA",
+      "847-555-1734",
+      "847-555-2909",
+      "geoffrey@example.com",
+      null
+     ],
+     [
+      6,
+      "Weldon",
+      "Acuff",
+      null,
+      "73 W Barstow Ave",
+      "Arlington Heights",
+      "Cook",
+      "IL",
+      "60004",
+      "U.S.A.",
+      "847-555-2156",
+      "847-555-5866",
+      "wacuff@example.com",
+      null
+     ],
+     [
+      7,
+      "Barbra",
+      "Adkin",
+      null,
+      "4 Kohler Memorial Dr",
+      "Brooklyn",
+      "Kings",
+      "NY",
+      "11230",
+      "US",
+      "718-555-3751",
+      "718-555-9475",
+      "badkin@example.com",
+      null
+     ],
+     [
+      8,
+      "Fausto",
+      "Agramonte",
+      null,
+      "5 Harrison Rd",
+      "New York",
+      "New York",
+      "NY",
+      "10038",
+      "U.S.",
+      "212-555-1783",
+      "212-555-3063",
+      "fausto_agramonte@example.com",
+      null
+     ],
+     [
+      9,
+      "Delmy",
+      "Ahle",
+      null,
+      "65895 S 16th St",
+      "Providence",
+      "Providence",
+      "RI",
+      "02909",
+      "United States",
+      "401-555-2547",
+      "401-555-8961",
+      "delmy.ahle@example.com",
+      null
+     ],
+     [
+      10,
+      "Cammy",
+      "Albares",
+      null,
+      "56 E Morehead St",
+      "Laredo",
+      "Webb",
+      "TX",
+      "78045",
+      "USA",
+      "956-555-6195",
+      "956-555-7216",
+      "calbares@example.com",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "id": "NB00-C019",
+   "inventory": "NB00-C019",
+   "sql": [
+    "SELECT",
+    "    *",
+    "FROM crm.NormalizedCustomer",
+    "ORDER BY LastName, FirstName",
+    "LIMIT 10;"
+   ],
+   "expect": {
+    "columns": [
+     "LastName",
+     "FirstName",
+     "Company",
+     "Address1",
+     "City",
+     "County",
+     "State",
+     "PostalCode",
+     "country",
+     "MobilePhone",
+     "HomePhone",
+     "Email",
+     "Web"
+    ],
+    "rows": [
+     [
+      "Abdallah",
+      "Johnetta",
+      null,
+      "1088 Pinehurst St",
+      "Chapel Hill",
+      "Orange",
+      "NC",
+      "27514",
+      "United States",
+      "9195559345",
+      "9195553791",
+      "johnetta_abdallah@example.com",
+      null
+     ],
+     [
+      "Acey",
+      "Geoffrey",
+      null,
+      "7 West Ave #1",
+      "Palatine",
+      "Cook",
+      "IL",
+      "60067",
+      "USA",
+      "8475551734",
+      "8475552909",
+      "geoffrey@example.com",
+      null
+     ],
+     [
+      "Acuff",
+      "Weldon",
+      null,
+      "73 W Barstow Ave",
+      "Arlington Heights",
+      "Cook",
+      "IL",
+      "60004",
+      "U.S.A.",
+      "8475552156",
+      "8475555866",
+      "wacuff@example.com",
+      null
+     ],
+     [
+      "Adkin",
+      "Barbra",
+      null,
+      "4 Kohler Memorial Dr",
+      "Brooklyn",
+      "Kings",
+      "NY",
+      "11230",
+      "US",
+      "7185553751",
+      "7185559475",
+      "badkin@example.com",
+      null
+     ],
+     [
+      "Agramonte",
+      "Fausto",
+      null,
+      "5 Harrison Rd",
+      "New York",
+      "New York",
+      "NY",
+      "10038",
+      "U.S.",
+      "2125551783",
+      "2125553063",
+      "fausto_agramonte@example.com",
+      null
+     ],
+     [
+      "Ahle",
+      "Delmy",
+      null,
+      "65895 S 16th St",
+      "Providence",
+      "Providence",
+      "RI",
+      "02909",
+      "United States",
+      "4015552547",
+      "4015558961",
+      "delmy.ahle@example.com",
+      null
+     ],
+     [
+      "Albares",
+      "Cammy",
+      null,
+      "56 E Morehead St",
+      "Laredo",
+      "Webb",
+      "TX",
+      "78045",
+      "USA",
+      "9565556195",
+      "9565557216",
+      "calbares@example.com",
+      null
+     ],
+     [
+      "Amigon",
+      "Minna",
+      null,
+      "2371 Jerrold Ave",
+      "Kulpsville",
+      "Montgomery",
+      "PA",
+      "19443",
+      "U.S.A.",
+      "2155551229",
+      "2155558694",
+      "minna_amigon@example.com",
+      null
+     ],
+     [
+      "Amyot",
+      "Jutta",
+      null,
+      "49 N Mays St",
+      "Broussard",
+      "Lafayette",
+      "LA",
+      "70518",
+      "US",
+      "3375551438",
+      "3375558070",
+      "jamyot@example.com",
+      null
+     ],
+     [
+      "Andreason",
+      "Tasia",
+      null,
+      "4 Cowesett Ave",
+      "Kearny",
+      "Hudson",
+      "NJ",
+      "07032",
+      "U.S.",
+      "2015559002",
+      "2015557063",
+      "tasia_andreason@example.com",
+      null
+     ]
+    ]
+   }
+  }
+ ]
+}

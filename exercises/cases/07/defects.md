@@ -1,0 +1,13 @@
+# Defects found in chapter 07 (Dates, Dates, Dates)
+
+One row for each confirmed defect. A passing case is a regression case: it fails if the defect returns.
+
+| Inventory ID | Original location | Failing input | Expected behavior | Passing case |
+| --- | --- | --- | --- | --- |
+| NB07-C022 | cells 22 and 25 | The queries call `GETDATE()`. The saved output shows 353073 days to the year 2990 and `-3` and `-133` years, and each run on another day gives other values. | A calendar-sensitive example gives the same result on every run. | `NB07-C022` and `NB07-C025` use the fixed reference date 2023-07-27. |
+| NB07-C014 | cells 14 and 17 (dialect difference, not a book bug) | `CAST('April 1, 1990' AS DATE)` works in SQL Server. DuckDB `CAST` reads only ISO text and gives an error. | The lesson (text in another format is a valid date, and a misspelling is not) still shows. | `NB07-C014` and `NB07-C017` use `strptime` with an explicit format. `NB07-C014-cast` records the `CAST` error. |
+| NB07-C019 | cell 19 (dialect difference) | `ISDATE` has no DuckDB twin. A failed parse must not stop the query. | An invalid date gives `No Match!`, not an error. | `NB07-C019` tests `try_strptime(...) IS NOT NULL`. `NB07-C019-null` records that a comparison with `NULL` is `NULL`, and a `CASE` takes the `ELSE` branch. |
+| NB07-C028 | cell 28 (dialect difference) | Two-digit year `50` is 1950 in SQL Server (pivot 49). DuckDB `strptime` with `%y` gives 2050 (pivot 69), and `CAST('04-01-80' AS DATE)` gives an error. | The windowing lesson shows, with the DuckDB rule stated. | `NB07-C028` and `NB07-C028-pivot` give the DuckDB rule. `NB07-C028-cast` records the `CAST` error. |
+| NB07-C034 | cell 34 (dialect difference) | The saved output shows 880 ms and 2163 ms. SQL Server `DATETIME` rounds to 1/300 second. DuckDB `TIMESTAMP` keeps the milliseconds as typed. | The same answer for both events: `Maybe?` and `Not the Same Event!`. | `NB07-C034` gives 881 ms and 2164 ms. The conclusions do not change. |
+| NB07-C025 | cell 25 | `DATEDIFF(yyyy, ...)` counts year boundaries, not full years. A person born on 2005-12-31 shows 18 years on 2023-07-27 but is 17. The book uses the boundary count for the 18-year test. | The count is named for what it is. | `NB07-C025-boundary` shows the difference between `date_diff` and `date_sub`. The prompt in the notebook names the trap. |
+| NB07-C034 (prose) | cell 33, list of date styles | "4/1/2023" and "1/4/2023" are both valid, and the text asks how to tell them apart. | The reader sees both readings from one text. | `NB07-C034-order` shows both readings with explicit formats. |

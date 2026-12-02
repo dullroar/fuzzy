@@ -1,0 +1,239 @@
+{
+ "chapter": "02",
+ "inventoried": false,
+ "cases": [
+  {
+   "id": "SG02-TRACE-ZIP-STAGING",
+   "inventory": "SG02-TRACE-ZIP-STAGING",
+   "sql": [
+    "SELECT PostalCode, LEFT(PostalCode, 5) AS Zip5",
+    "FROM staging.ImportCustomer",
+    "WHERE Address1 = '443 Arroyo Road' AND MobilePhone IS NULL"
+   ],
+   "expect": {"rows": [["87740-0956", "87740"]]}
+  },
+  {
+   "id": "SG02-TRACE-ADDR-REPLACE",
+   "inventory": "SG02-TRACE-ADDR-REPLACE",
+   "sql": [
+    "SELECT Address1, REPLACE(Address1, ' Road', ' Rd') AS Short",
+    "FROM staging.ImportCustomer",
+    "WHERE Address1 = '443 Arroyo Road' AND MobilePhone IS NULL"
+   ],
+   "expect": {"rows": [["443 Arroyo Road", "443 Arroyo Rd"]]}
+  },
+  {
+   "id": "SG02-TRACE-ADDR-UPPER",
+   "inventory": "SG02-TRACE-ADDR-UPPER",
+   "sql": [
+    "SELECT UPPER('443 Arroyo Rd') AS FromStaging, UPPER(address) AS FromCrm",
+    "FROM crm.Customer",
+    "WHERE id = 3"
+   ],
+   "expect": {"rows": [["443 ARROYO RD", "443 ARROYO RD"]]}
+  },
+  {
+   "id": "SG02-TRACE-ZIP-CRM",
+   "inventory": "SG02-TRACE-ZIP-CRM",
+   "sql": [
+    "SELECT zip, LEFT(zip, 5) AS Zip5",
+    "FROM crm.Customer",
+    "WHERE id = 3"
+   ],
+   "expect": {"rows": [["87740", "87740"]]}
+  },
+  {
+   "id": "SG02-TRACE-ZIP-EQ",
+   "inventory": "SG02-TRACE-ZIP-EQ",
+   "sql": [
+    "SELECT LEFT(S.PostalCode, 5) = LEFT(C.zip, 5) AS SameZip",
+    "FROM staging.ImportCustomer AS S",
+    "CROSS JOIN crm.Customer AS C",
+    "WHERE S.Address1 = '443 Arroyo Road' AND S.MobilePhone IS NULL AND C.id = 3"
+   ],
+   "expect": {"rows": [[true]]}
+  },
+  {
+   "id": "SG02-TRACE-PHONE-EQ",
+   "inventory": "SG02-TRACE-PHONE-EQ",
+   "sql": [
+    "SELECT S.MobilePhone IS NULL AS StagingMissing,",
+    "       C.phone1 IS NULL AS CrmMissing,",
+    "       S.MobilePhone = C.phone1 AS Equal",
+    "FROM staging.ImportCustomer AS S",
+    "CROSS JOIN crm.Customer AS C",
+    "WHERE S.Address1 = '443 Arroyo Road' AND S.MobilePhone IS NULL AND C.id = 3"
+   ],
+   "expect": {"rows": [[true, true, null]]}
+  },
+  {
+   "id": "SG02-TRACE-PHONE-COALESCE",
+   "inventory": "SG02-TRACE-PHONE-COALESCE",
+   "sql": [
+    "SELECT COALESCE(S.MobilePhone, '') AS StagingPhone,",
+    "       COALESCE(C.phone1, '') AS CrmPhone,",
+    "       COALESCE(S.MobilePhone, '') = COALESCE(C.phone1, '') AS Equal",
+    "FROM staging.ImportCustomer AS S",
+    "CROSS JOIN crm.Customer AS C",
+    "WHERE S.Address1 = '443 Arroyo Road' AND S.MobilePhone IS NULL AND C.id = 3"
+   ],
+   "expect": {"rows": [["", "", true]]}
+  },
+  {
+   "id": "SG02-TRACE-DECISION",
+   "inventory": "SG02-TRACE-DECISION",
+   "sql": [
+    "SELECT COUNT(*) AS Pairs",
+    "FROM staging.ImportCustomer AS S",
+    "JOIN crm.Customer AS C",
+    "  ON UPPER(REPLACE(C.address, ' Road', ' Rd')) = UPPER(REPLACE(S.Address1, ' Road', ' Rd'))",
+    " AND C.zip = LEFT(S.PostalCode, 5)",
+    "WHERE S.Address1 = '443 Arroyo Road' AND S.MobilePhone IS NULL AND C.id = 3"
+   ],
+   "expect": {"rows": [[1]]}
+  },
+  {
+   "id": "SG02-COUNT-STRICT",
+   "inventory": "SG02-COUNT-STRICT",
+   "sql": [
+    "SELECT COUNT(*) AS Pairs, COUNT(DISTINCT S.rowid) AS StagingRowsMatched",
+    "FROM staging.ImportCustomer AS S",
+    "JOIN crm.Customer AS C",
+    "  ON C.address = S.Address1 AND C.zip = S.PostalCode"
+   ],
+   "expect": {"rows": [[0, 0]]}
+  },
+  {
+   "id": "SG02-COUNT-CLEAN",
+   "inventory": "SG02-COUNT-CLEAN",
+   "sql": [
+    "SELECT COUNT(*) AS Pairs, COUNT(DISTINCT S.rowid) AS StagingRowsMatched",
+    "FROM staging.ImportCustomer AS S",
+    "JOIN crm.Customer AS C",
+    "  ON UPPER(REPLACE(C.address, ' Road', ' Rd')) = UPPER(REPLACE(S.Address1, ' Road', ' Rd'))",
+    " AND C.zip = LEFT(S.PostalCode, 5)"
+   ],
+   "expect": {"rows": [[64, 29]]}
+  },
+  {
+   "id": "SG02-COUNT-CLEAN-NAMES",
+   "inventory": "SG02-COUNT-CLEAN-NAMES",
+   "sql": [
+    "SELECT COUNT(*) FILTER (WHERE S.LastName = C.last_name) AS SameLastName,",
+    "       COUNT(*) FILTER (WHERE S.LastName <> C.last_name) AS DifferentLastName,",
+    "       COUNT(*) FILTER (WHERE S.LastName IS NULL OR C.last_name IS NULL) AS Unknown",
+    "FROM staging.ImportCustomer AS S",
+    "JOIN crm.Customer AS C",
+    "  ON UPPER(REPLACE(C.address, ' Road', ' Rd')) = UPPER(REPLACE(S.Address1, ' Road', ' Rd'))",
+    " AND C.zip = LEFT(S.PostalCode, 5)"
+   ],
+   "expect": {"rows": [[37, 13, 14]]}
+  },
+  {
+   "id": "SG02-EX1-NO-UPPER",
+   "inventory": "SG02-EX1-NO-UPPER",
+   "sql": [
+    "SELECT COUNT(*) AS Pairs",
+    "FROM staging.ImportCustomer AS S",
+    "JOIN crm.Customer AS C",
+    "  ON REPLACE(C.address, ' Road', ' Rd') = REPLACE(S.Address1, ' Road', ' Rd')",
+    " AND C.zip = LEFT(S.PostalCode, 5)"
+   ],
+   "expect": {"rows": [[58]]}
+  },
+  {
+   "id": "SG02-EX2-CSV-SPACE",
+   "inventory": "SG02-EX2-CSV-SPACE",
+   "sql": [
+    "WITH E AS (",
+    "    SELECT * FROM read_csv('study-guides/cases/02/import_customers_edit.csv',",
+    "        header = true, nullstr = 'NULL',",
+    "        columns = {'LastName': 'VARCHAR', 'FirstName': 'VARCHAR', 'Address1': 'VARCHAR',",
+    "                   'PostalCode': 'VARCHAR', 'MobilePhone': 'VARCHAR'})",
+    "    WHERE Address1 = '443 Arroyo Road' AND MobilePhone IS NULL",
+    ")",
+    "SELECT",
+    "    (SELECT COUNT(*) FROM E JOIN crm.Customer AS C",
+    "       ON UPPER(REPLACE(C.address, ' Road', ' Rd')) = UPPER(REPLACE(E.Address1, ' Road', ' Rd'))",
+    "      AND C.zip = LEFT(E.PostalCode, 5)) AS WithoutTrim,",
+    "    (SELECT COUNT(*) FROM E JOIN crm.Customer AS C",
+    "       ON UPPER(REPLACE(C.address, ' Road', ' Rd')) = UPPER(REPLACE(E.Address1, ' Road', ' Rd'))",
+    "      AND C.zip = LEFT(TRIM(E.PostalCode), 5)) AS WithTrim"
+   ],
+   "expect": {"rows": [[0, 6]]}
+  },
+  {
+   "id": "SG02-EX3-NULL-JOIN",
+   "inventory": "SG02-EX3-NULL-JOIN",
+   "sql": [
+    "SELECT",
+    "    (SELECT COUNT(*) FROM staging.ImportCustomer AS S JOIN crm.Customer AS C",
+    "       ON S.MobilePhone = C.phone1) AS PlainEquals,",
+    "    (SELECT COUNT(*) FROM staging.ImportCustomer AS S JOIN crm.Customer AS C",
+    "       ON COALESCE(S.MobilePhone, '') = COALESCE(C.phone1, '')) AS WithCoalesce,",
+    "    (SELECT COUNT(*) FROM staging.ImportCustomer AS S JOIN crm.Customer AS C",
+    "       ON S.MobilePhone IS NOT DISTINCT FROM C.phone1) AS NotDistinct"
+   ],
+   "expect": {"rows": [[40, 49, 49]]}
+  },
+  {
+   "id": "SG02-EX4-ORDER",
+   "inventory": "SG02-EX4-ORDER",
+   "sql": [
+    "SELECT COUNT(*) AS Pairs",
+    "FROM staging.ImportCustomer AS S",
+    "JOIN crm.Customer AS C",
+    "  ON REPLACE(UPPER(C.address), ' Road', ' Rd') = REPLACE(UPPER(S.Address1), ' Road', ' Rd')",
+    " AND C.zip = LEFT(S.PostalCode, 5)"
+   ],
+   "expect": {"rows": [[24]]}
+  },
+  {
+   "id": "SG02-FM-NULL-EQ",
+   "inventory": "SG02-FM-NULL-EQ",
+   "sql": [
+    "SELECT NULL = NULL AS Equals, NULL IS NOT DISTINCT FROM NULL AS NotDistinct"
+   ],
+   "expect": {"rows": [[null, true]]}
+  },
+  {
+   "id": "SG02-FM-NULL-FUNC",
+   "inventory": "SG02-FM-NULL-FUNC",
+   "sql": [
+    "SELECT LEFT(CAST(NULL AS VARCHAR), 5) IS NULL AS LeftIsNull,",
+    "       UPPER(CAST(NULL AS VARCHAR)) IS NULL AS UpperIsNull,",
+    "       ('a' || CAST(NULL AS VARCHAR)) IS NULL AS JoinIsNull,",
+    "       COALESCE(CAST(NULL AS VARCHAR), '') = '' AS CoalesceIsEmpty"
+   ],
+   "expect": {"rows": [[true, true, true, true]]}
+  },
+  {
+   "id": "SG02-FM-NEG-LEFT",
+   "inventory": "SG02-FM-NEG-LEFT",
+   "sql": [
+    "SELECT LEFT('87740-0956', -5) AS NegativeLength"
+   ],
+   "expect": {"rows": [["87740"]]}
+  },
+  {
+   "id": "SG02-FM-ZIP-CLEAN",
+   "inventory": "SG02-FM-ZIP-CLEAN",
+   "sql": [
+    "SELECT COUNT(*) FILTER (WHERE length(zip) <> 5 OR zip <> trim(zip)) AS OddZips,",
+    "       COUNT(*) FILTER (WHERE zip IS NULL) AS NullZips",
+    "FROM crm.Customer"
+   ],
+   "expect": {"rows": [[0, 0]]}
+  },
+  {
+   "id": "SG02-FM-STAGING-NULL-ZIP",
+   "inventory": "SG02-FM-STAGING-NULL-ZIP",
+   "sql": [
+    "SELECT COUNT(*) FILTER (WHERE PostalCode IS NULL) AS NullZips,",
+    "       COUNT(*) FILTER (WHERE LEFT(PostalCode, 5) IS NULL) AS NullAfterLeft",
+    "FROM staging.ImportCustomer"
+   ],
+   "expect": {"rows": [[3, 3]]}
+  }
+ ]
+}

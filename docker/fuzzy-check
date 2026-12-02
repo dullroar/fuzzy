@@ -1,0 +1,5 @@
+#!/bin/sh
+# Run all checks of the book. Run me when: I want to know that every example still passes in this container.
+set -eu
+cd /work/fuzzy
+exec python3 exercises/run.py --all "$@"

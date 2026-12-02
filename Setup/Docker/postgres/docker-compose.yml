@@ -1,0 +1,22 @@
+version: "3.1"
+services:
+  jupyter:
+    container_name: fuzzy-jupyter-postgres
+    build:
+      dockerfile: Dockerfile
+    volumes:
+      - ./:/home/jovyan/
+    ports:
+      - 8889:8888
+  db:
+    container_name: fuzzy-postgres
+    image: postgres:15.2
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: CHANGE_ME
+      POSTGRES_DB: postgres
+    ports:
+      - 5433:5432
+    volumes:
+      - ./postgres-backup.sql:/docker-entrypoint-initdb.d/create_tables.sql
