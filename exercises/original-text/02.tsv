@@ -4,3 +4,5 @@ paragraph	sha	class	reason
 To illustrate most functions we will use the *crm.CustomerCountByState* view as a	c34498508244	defect	The block or sentence named a table or column that the teaching data does not have (NB02-C001-B1, defects.md).
 Since in the first example we passed in a valid hexadecimal string	25d988341e7e	defect	The text named TRY_PARSE but the example calls TRY_CONVERT (NB02-C047, defects.md).
 There's a lot going on in that query. First, we declare and	ae63cf4a63fd	defect	The text named a variable that the code does not use (NB02-C117, defects.md).
+<mark>**TODO:** Any way to get this error message to wrap?	4d8b7033ada7	removed	A note from the author to himself about wrapping a long SQL Server error message. The DuckDB messages are short and the PDF wraps them. The author asked for the removal on 2026-12-02.
+<mark>**TODO:** Any way to get this error message (and the	a17d632a7e71	removed	A note from the author to himself about wrapping a long SQL Server error message. The DuckDB messages are short and the PDF wraps them. The author asked for the removal on 2026-12-02.

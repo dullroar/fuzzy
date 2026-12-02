@@ -3,3 +3,4 @@ paragraph	sha	class	reason
 Azure Data Studio import wizard screen :::	b665e38059df	screenshot	Import wizard screenshot replaced by a runnable cell (NB08-C001-F1, NB08-C001-F2).
 :::{figure} ./SSMSImportWizard.png :alt: SSMS import wizard	d56dda7129a7	screenshot	Import wizard screenshot replaced by a runnable cell (NB08-C001-F1, NB08-C001-F2).
 SSMS import wizard screen :::	be73dc36d3de	screenshot	Import wizard screenshot replaced by a runnable cell (NB08-C001-F1, NB08-C001-F2).
+<mark>**TODO:** Need to get the error above to wrap in	53a91279dfda	removed	A note from the author to himself about wrapping a long SQL Server error message. The DuckDB messages are short and the PDF wraps them. The author asked for the removal on 2026-12-02.

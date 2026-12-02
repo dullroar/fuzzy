@@ -258,7 +258,7 @@ Plan `container-course`, step `60-verify`. Each command of the step gate ran in 
 
 The voice record of chapter 00 also lists 8 paragraphs as `kept`. They are the changed original paragraphs, not text to reword. Chapters 01, 05, 06, 08, 10, 12 and 14 list 1 to 3 `kept` paragraphs each.
 
-The changes to the original paragraphs are in `docs/changes-to-original-text.md`: 1222 original paragraphs, 22 changed, 0 removed.
+The changes to the original paragraphs are in `docs/changes-to-original-text.md`: 1222 original paragraphs, 26 changed or removed (4 of them removed).
 
 ### The study guides
 
