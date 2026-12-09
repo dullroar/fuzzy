@@ -26,4 +26,4 @@ evidence: ""
 
 ## Resume notes
 
-(none)
+Added a `preflight` job to `exercises.yml` (checkout pinned to the SHA already used in the file, `persist-credentials: false`). Wrote `docs/plan-preflight.md`. Refreshed the indexes: no line-ending change of a whole file. Gate passed.
