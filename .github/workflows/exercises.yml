@@ -35,6 +35,15 @@ jobs:
       - name: Run all exercises
         run: python exercises/run.py --all
 
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Check all plans
+        run: python3 scripts/plan_preflight.py --all
+
   container:
     runs-on: ubuntu-latest
     steps:
