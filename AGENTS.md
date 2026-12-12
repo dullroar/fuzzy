@@ -34,9 +34,15 @@ Do not duplicate a fact across layers. Correct its canonical source.
 - A step is done only with recorded evidence. Report unavailable verification honestly.
 - Retiring a rule, correcting documentation, and tolerating a known violation are different outcomes; record which one (see `plans/for-each-plan/spec.md`).
 
+<!-- BEGIN SHARED IMPLEMENTATION RULE -->
+## Implementation rule
+
+Before planning or changing code, confirm the need and trace the callers and data. Choose a solution in this order: existing repository code, standard library or platform features, installed dependencies, then a small complete implementation. Justify each new dependency, abstraction or option with a current requirement. Remove obsolete code when the contract permits it. Preserve security, accessibility, validation, error handling, correctness and effective tests.
+<!-- END SHARED IMPLEMENTATION RULE -->
+
 ## Validation
 
-Run the smallest check that proves the change, then `python scripts/check_context.py` for any change to context files.
+Run the smallest check that proves the change, then `python scripts/check_context.py` for any change to context files. For exercise test ownership, setup reuse, the full gate and skip evidence, see [test and CI coverage](memory/test-ci-coverage.md).
 
 ## Safety
 
