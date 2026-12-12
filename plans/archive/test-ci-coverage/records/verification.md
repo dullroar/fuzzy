@@ -23,7 +23,9 @@ Three paired sets ran in alternating order (baseline then candidate, candidate t
 
 The median sum was 50.738 s baseline and 48.383 s candidate, a 2.355 s reduction (4.6%). Baseline range was 49.990–52.832 s; candidate range was 44.305–52.576 s. Candidate variation overlaps the difference, so these three runs do not establish a stable full-gate speedup. The prototype guide-only result is documented in [reuse](reuse.md). No local measurement predicts hosted timing. Raw output is kept outside Git.
 
-Container and local/manual command evidence remains pending.
+The candidate reference container passed the same 20 tooling assertions and complete exercise route. The tooling command took 15.158 s and the offline full exercise command took 31.088 s. This single container observation verifies its coverage. The 30 book tests, 58 guide tests, 12 preflight tests, data and voice scripts, and context check also passed on the candidate.
+
+The candidate SQL-only trace passed all 33 targets. It called the setup loader 20 times versus 343 at baseline and read 40 setup SQL paths versus 686. The original connection wrapper observed 19 calls because the guide route now opens its separate in-memory catalogs through the seed clone path. Every guide case still gets its own connection. The inventory reader was called once versus 18 at baseline.
 
 ## Workflow and hosted checks
 
