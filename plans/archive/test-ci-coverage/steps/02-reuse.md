@@ -1,6 +1,6 @@
 ---
 id: 02-reuse
-status: pending
+status: done
 depends_on: [01-baseline]
 touches:
   - "plans/test-ci-coverage/records/assertions.md"
@@ -12,7 +12,7 @@ touches:
 lane: none
 gate: "test -s plans/test-ci-coverage/records/assertions.md && test -s plans/test-ci-coverage/records/reuse.md && python3 scripts/plan_preflight.py --all"
 requirements: [R2]
-evidence: ""
+evidence: "Highest measured repeat tested: isolated guide prototype median 11.22 to 8.05 s over three pairs, all 14 targets passed. Implement lazy guide seed with fresh in-memory copies and one inventory read per invocation. Catalog, variables, source refresh, failure retry, fallback and mutation isolation checked; DuckDB 1.1.0 and 2.0.1 supported by direct probe. No assertions removed. Native runner/full guides passed before the last focused test simplification; exact full candidate gates to follow."
 ---
 
 # Reuse metadata and consolidate equivalent assertions

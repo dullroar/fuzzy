@@ -15,6 +15,7 @@ import os
 import shutil
 import sys
 import tempfile
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -397,6 +398,90 @@ def test_guides_and_sections(tmp):
                 [] if lines == wanted else [f"lines: {lines}"])
 
 
+def test_reuse(tmp):
+    from exercises.env import load as loader
+
+    guides = os.path.join(tmp, "reuse-guides")
+    write_cases(os.path.join(guides, "01"), [
+        case("R1", "SELECT count(*) FROM crm.Customer", rows=[[508]]),
+        case("R2", "SELECT count(*) FROM crm.NormalizedCustomer", rows=[[508]]),
+    ])
+    with patch.object(loader, "load", wraps=loader.load) as loads:
+        code, out = quiet_main(["--guide", "all", "--guides-root", guides])
+        expect_pass("one guide seed loads once for multiple cases",
+                    [] if code == 0 and loads.call_count == 1 else [out, str(loads.call_count)])
+        code, out = quiet_main(["--guide", "01", "--guides-root", guides, "--case", "missing"])
+        expect_pass("unknown guide case does not load data",
+                    [] if code == 1 and loads.call_count == 1 and "no case missing" in out else [out])
+
+    with patch.object(runner.tempfile, "TemporaryDirectory", side_effect=OSError("no temporary directory")):
+        fallback = runner._GuideSeed()
+        try:
+            con = fallback.connect()
+            try:
+                count = con.execute("SELECT count(*) FROM crm.Customer").fetchone()[0]
+            finally:
+                con.close()
+            expect_pass("guide load falls back when temp allocation fails", [] if count == 508 else [str(count)])
+        finally:
+            fallback.close()
+
+    data_dir = os.path.join(tmp, "custom data")
+    shutil.copytree(os.path.join(REPO, "data"), data_dir)
+    seed = runner._GuideSeed()
+    try:
+        try:
+            seed.connect(data_dir=os.path.join(tmp, "missing data"))
+            failed = False
+        except Exception:
+            failed = True
+        first = seed.connect(data_dir=data_dir)
+        second = seed.connect(data_dir=data_dir)
+        try:
+            first.execute("DELETE FROM crm.Customer")
+            unchanged = second.execute("SELECT count(*) FROM crm.Customer").fetchone()[0] == 508
+            variable = second.execute("SELECT getvariable('data_dir')").fetchone()[0] == os.path.abspath(data_dir)
+            expect_pass("failed seed retries and clones remain isolated with custom data",
+                        [] if failed and unchanged and variable else ["retry, isolation or variable failed"])
+        finally:
+            first.close()
+            second.close()
+    finally:
+        seed.close()
+
+    edit_customer_state(os.path.join(data_dir, "customers.csv"), "NJ")
+    fresh_seed = runner._GuideSeed()
+    try:
+        con = fresh_seed.connect(data_dir=data_dir)
+        try:
+            ca = con.execute("SELECT count(*) FROM crm.Customer WHERE state = 'CA'").fetchone()[0]
+        finally:
+            con.close()
+        baseline = runner._GuideSeed()
+        try:
+            con = baseline.connect()
+            try:
+                original_ca = con.execute("SELECT count(*) FROM crm.Customer WHERE state = 'CA'").fetchone()[0]
+            finally:
+                con.close()
+        finally:
+            baseline.close()
+        expect_pass("new guide seed refreshes edited CSV", [] if ca == original_ca - 1 else [str((ca, original_ca))])
+    finally:
+        fresh_seed.close()
+
+    # Two real inventoried chapters share one read in a main invocation.
+    with patch.object(runner, "CHAPTERS", ["00", "05"]), \
+            patch.object(runner, "read_inventory", wraps=runner.read_inventory) as reads:
+        with tempfile.TemporaryDirectory() as empty:
+            code, out = quiet_main(["--all", "--sql-only", "--course-root", empty, "--guides-root", empty])
+        expect_pass("inventory reads once for an invocation",
+                    [] if code == 0 and reads.call_count == 1 else [out, str(reads.call_count)])
+        code, out = quiet_main(["00", "--sql-only"])
+        expect_pass("inventory reads again in a new invocation",
+                    [] if code == 0 and reads.call_count == 2 else [out, str(reads.call_count)])
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="fuzzy runner ") as tmp:
         test_fixture(tmp)
@@ -407,6 +492,7 @@ def main():
         test_error_text(tmp)
         test_sample_file(tmp)
         test_guides_and_sections(tmp)
+        test_reuse(tmp)
     test_missing_cases()
     if FAILURES:
         print(f"\n{len(FAILURES)} check(s) failed: {', '.join(FAILURES)}")

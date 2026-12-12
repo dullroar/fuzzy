@@ -60,6 +60,8 @@ The old SQL Server and Postgres setup is archival. See [Setup/README.md](Setup/R
 
 Ken Astl built the original Docker environments for the book in February 2023: the SQL Server and PostgreSQL containers with Jupyter, the scripts that load the data when a container starts, and the pinned package versions. That work is kept in `Setup/Docker/` as the archival setup of the original SQL Server edition, and it is the ancestor of the container in `docker/`.
 
+Some ideas here were taken from [Ponytail](https://github.com/DietrichGebert/ponytail) with great gratitude.
+
 # License
 
 This repository is released under the MIT License. See [LICENSE](LICENSE).

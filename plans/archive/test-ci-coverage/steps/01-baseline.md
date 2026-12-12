@@ -1,13 +1,13 @@
 ---
 id: 01-baseline
-status: pending
+status: done
 depends_on: []
 touches:
   - "plans/test-ci-coverage/records/baseline.md"
 lane: none
 gate: "test -s plans/test-ci-coverage/records/baseline.md && python3 scripts/plan_preflight.py --all"
 requirements: [R1]
-evidence: ""
+evidence: "Exact 67ca546: five hosted jobs passed including the three-OS matrix and container. Three native and three container local gates passed all 33 targets and 962 logical cases; hosted native CLI comparisons retain two documented skips. SQL profile counted 343 independent connects at 8.734 s, with 324 fresh guide cases, and 18 canonical inventory reads at 7.472 ms. Manual book, guide, data, voice, preflight and context checks passed."
 ---
 
 # Measure the complete current gate

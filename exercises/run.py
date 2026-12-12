@@ -96,7 +96,7 @@ def show_case(case, columns, rows, error):
             print("      " + "  ".join("-" * w for w in widths))
 
 
-def run_sql(data, data_dir=None, only=None, fresh=False, show=False):
+def run_sql(data, data_dir=None, only=None, fresh=False, show=False, *, fresh_connect=None):
     """Run the SQL of each case. Return a list of problems.
 
     The SQL runs with the repository root as the working folder, so a path in a case
@@ -117,7 +117,10 @@ def run_sql(data, data_dir=None, only=None, fresh=False, show=False):
         for case in cases:
             try:
                 if con is None or fresh:
-                    con = connect(data_dir=data_dir)
+                    if con is not None:
+                        con.close()
+                        con = None
+                    con = (fresh_connect or connect)(data_dir=data_dir)
                     nbmod.prepare(con, data)
             except Exception as err:
                 return problems + [f"setup failed: {type(err).__name__}: {err}"]
@@ -128,7 +131,11 @@ def run_sql(data, data_dir=None, only=None, fresh=False, show=False):
             problems += found
         return problems
     finally:
-        os.chdir(old)
+        try:
+            if fresh and con is not None:
+                con.close()
+        finally:
+            os.chdir(old)
 
 
 def _short(text, lines=12):
@@ -198,7 +205,7 @@ def run_notebook(data, data_dir=None, keep=False):
 
 
 def run_cases_file(path, data_dir=None, sql_only=False, only=None, keep=False, inventory=INVENTORY,
-                   fresh=False, show=False):
+                   fresh=False, show=False, *, fresh_connect=None, inventory_snapshot=None):
     """Run one cases file. Return a list of problems."""
     try:
         data = load_cases(path)
@@ -206,12 +213,58 @@ def run_cases_file(path, data_dir=None, sql_only=False, only=None, keep=False, i
         return [str(err)]
     problems = []
     if inventory and data.get("inventoried") is not False:  # a new section can opt out of the inventory
-        problems += check_inventory(data, read_inventory(inventory))
-    problems += run_sql(data, data_dir, only, fresh, show)
+        snapshot = inventory_snapshot(inventory) if inventory_snapshot else read_inventory(inventory)
+        problems += check_inventory(data, snapshot)
+    problems += run_sql(data, data_dir, only, fresh, show, fresh_connect=fresh_connect)
     if not sql_only and not only and data.get("notebook") and not problems:
         print(f"  notebook {data['notebook']}")
         problems += run_notebook(data, data_dir, keep)
     return problems
+
+
+class _GuideSeed:
+    """Make isolated guide databases from one lazily loaded, private snapshot."""
+
+    def __init__(self):
+        self.temp = None
+        self.path = None
+
+    def connect(self, data_dir=None):
+        import duckdb
+        from exercises.env.load import connect, load
+
+        if self.path is None:
+            try:
+                temp = tempfile.TemporaryDirectory(prefix="fuzzy-guide-")
+            except OSError:
+                return connect(data_dir=data_dir)
+            path = os.path.join(temp.name, "seed.duckdb")
+            try:
+                seed = duckdb.connect(path)
+                try:
+                    load(seed, data_dir=data_dir)
+                finally:
+                    seed.close()
+            except Exception:
+                temp.cleanup()
+                raise
+            self.temp, self.path = temp, path
+        con = duckdb.connect(":memory:")
+        try:
+            quoted_path = self.path.replace("'", "''")
+            con.execute(f"ATTACH '{quoted_path}' AS fuzzy_seed (READ_ONLY)")
+            con.execute("COPY FROM DATABASE fuzzy_seed TO memory")
+            con.execute("DETACH fuzzy_seed")
+            if data_dir is not None:
+                con.execute("SET VARIABLE data_dir = ?", [os.path.abspath(data_dir)])
+            return con
+        except Exception:
+            con.close()
+            raise
+
+    def close(self):
+        if self.temp is not None:
+            self.temp.cleanup()
 
 
 def course_sections(root):
@@ -273,6 +326,21 @@ def main(argv=None):
     else:
         ap.error("give a CHAPTER, --course SECTION, --guide NN or --all")
 
+    seed = _GuideSeed()
+    inventories = {}
+
+    def inventory_snapshot(path):
+        if path not in inventories:
+            inventories[path] = read_inventory(path)
+        return inventories[path]
+
+    try:
+        return run_targets(targets, args, seed, inventory_snapshot)
+    finally:
+        seed.close()
+
+
+def run_targets(targets, args, seed, inventory_snapshot):
     failed = []
     for label, path, is_guide in targets:
         try:
@@ -282,9 +350,10 @@ def main(argv=None):
         print(f"{label}: {shown}")
         if is_guide:  # SQL only, no inventory file, a fresh database for each case
             problems = run_cases_file(path, args.data_dir, True, args.case, args.keep, inventory=None,
-                                      fresh=True, show=args.show)
+                                      fresh=True, show=args.show, fresh_connect=seed.connect)
         else:
-            problems = run_cases_file(path, args.data_dir, args.sql_only, args.case, args.keep, show=args.show)
+            problems = run_cases_file(path, args.data_dir, args.sql_only, args.case, args.keep, show=args.show,
+                                      inventory_snapshot=inventory_snapshot)
         if problems:
             failed.append(label)
             print(f"FAIL {label}")

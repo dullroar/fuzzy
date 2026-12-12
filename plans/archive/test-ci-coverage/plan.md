@@ -10,7 +10,7 @@ Reduce repeated parsing, fixture construction and equivalent assertions where th
 
 Default branch `main`. These entries come from the tracked tree. Confirm branch protection, exact checks, timings and the complete local inventory in step 01.
 
-- [.github/workflows/exercises.yml](../../.github/workflows/exercises.yml) runs on pull_request, push, workflow_dispatch with jobs native, preflight, container. Entry points include `python exercises/test_load.py`, `python exercises/test_runner.py`, `python exercises/run.py --all`, `python3 scripts/plan_preflight.py --all`.
+- [.github/workflows/exercises.yml](../../../.github/workflows/exercises.yml) runs on pull_request, push, workflow_dispatch with jobs native, preflight, container. Entry points include `python exercises/test_load.py`, `python exercises/test_runner.py`, `python exercises/run.py --all`, `python3 scripts/plan_preflight.py --all`.
 
 Profile config, fixture and DuckDB build costs across `exercises/test_load.py`, `exercises/test_runner.py`, `exercises/test_container.py` and `exercises/run.py --all`. Load the canonical exercise inventory once per run, keep a seeded read-only source database where possible, and give each mutating exercise an isolated copy.
 
