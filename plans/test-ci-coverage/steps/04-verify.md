@@ -1,13 +1,13 @@
 ---
 id: 04-verify
-status: pending
+status: done
 depends_on: [03-guidance]
 touches:
   - "plans/test-ci-coverage/records/verification.md"
 lane: none
 gate: "test -s plans/test-ci-coverage/records/verification.md && python3 scripts/plan_preflight.py --all && git diff --check"
 requirements: [R4]
-evidence: ""
+evidence: "Three paired native gates preserved 33 targets, 962 ordered cases and every baseline label. Median three-command sum 50.738 to 48.383 seconds; all three candidate sums lower, overlapping ranges. Reference container and supplemental local gates passed. Independent scratch mutations detected both guide catalog leakage and repeated inventory parsing. Exact preliminary hosted checkout ee4e76f passed all five existing jobs and baseline skips."
 ---
 
 # Prove coverage and pipeline parity
