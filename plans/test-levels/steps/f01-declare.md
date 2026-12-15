@@ -1,6 +1,6 @@
 ---
 id: f01-declare
-status: pending
+status: done
 depends_on: []
 touches:
   - test-levels.toml
@@ -13,7 +13,7 @@ requirements: [R1]
 gate: test -s test-levels.toml && python3 tests/test_levels_parity.py && ! grep -q 'levels.regression' test-levels.toml && grep -q '^validator: ok$' plans/test-levels/records/declare.md && grep -q '^full-level: passed$' plans/test-levels/records/declare.md && grep -q '^verdict: fresh$' plans/test-levels/records/declare.md && grep -Eq '^base-commit: [0-9a-f]{40}$' plans/test-levels/records/declare.md && grep -Eq '^runner-commit: [0-9a-f]{40}$' plans/test-levels/records/declare.md && (test ! -f scripts/build_indexes.py || python3 scripts/build_indexes.py --check) && python3 scripts/plan_preflight.py plans/test-levels && (test ! -f scripts/check_context.py || python3 scripts/check_context.py) && git diff --check
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "2026-12-15: gate parts passed on 31ba3518cbb1 (parity test ok; levels validate ok; full check CHECK PASSED in 63.6 s; verdict fresh; build_indexes --check, plan_preflight, check_context, git diff --check clean). See plans/test-levels/records/declare.md."
 ---
 
 # Declare the full level from the release checks
@@ -49,8 +49,8 @@ If you cannot finish, write "Resume notes" below. Keep the status `in_progress`.
 
 ## Resume notes
 
-(none)
+Worker, 2026-12-15: work is committed. The index rebuild (`plans: rebuild agent indexes`) and the declaration commit (`test-levels: declare the full level and add a parity test`) are in the branch. The checks ran on `31ba3518cbb1`: `levels.py validate` printed `levels: ok`; `checkpoint.py check ... --level full` ended with `CHECK PASSED` (63.6 s); `evidence.py status` printed `verdict fresh`; `python3 tests/test_levels_parity.py` printed `ok`. Details are in `plans/test-levels/records/declare.md`. Skipped: macOS and Windows native jobs (hosted only). Next verification: the gate.
 
-## Resume notes
+## Orchestrator note
 
 Orchestrator, 2026-12-15: the first attempt found that the host `python3` has no `duckdb` and no `nbformat`, and `pip install` is refused. Do not install packages. Run the exercise checks in the course container, which carries the pinned packages: `python3 exercises/container.py exec -- python3 exercises/test_load.py`, `python3 exercises/container.py exec -- python3 exercises/test_runner.py`, `python3 exercises/container.py exec -- python3 exercises/run.py --all`, and on the host `python3 exercises/test_container.py` and `python3 scripts/plan_preflight.py --all`. The orchestrator ran these on the base commit: all pass (1 s, 19 s, 30 s, 13 s; the image was already built). Set `exclusive = true` on the full level, because it uses Docker. The parity test names the host-to-container change as a known difference from the workflow commands. The commit `5557749` of the first attempt (index rebuild) is not on the plan branch; run `python3 scripts/build_indexes.py` again.
