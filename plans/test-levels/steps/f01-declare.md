@@ -1,6 +1,6 @@
 ---
 id: f01-declare
-status: blocked
+status: pending
 depends_on: []
 touches:
   - test-levels.toml
@@ -50,3 +50,7 @@ If you cannot finish, write "Resume notes" below. Keep the status `in_progress`.
 ## Resume notes
 
 (none)
+
+## Resume notes
+
+Orchestrator, 2026-12-15: the first attempt found that the host `python3` has no `duckdb` and no `nbformat`, and `pip install` is refused. Do not install packages. Run the exercise checks in the course container, which carries the pinned packages: `python3 exercises/container.py exec -- python3 exercises/test_load.py`, `python3 exercises/container.py exec -- python3 exercises/test_runner.py`, `python3 exercises/container.py exec -- python3 exercises/run.py --all`, and on the host `python3 exercises/test_container.py` and `python3 scripts/plan_preflight.py --all`. The orchestrator ran these on the base commit: all pass (1 s, 19 s, 30 s, 13 s; the image was already built). Set `exclusive = true` on the full level, because it uses Docker. The parity test names the host-to-container change as a known difference from the workflow commands. The commit `5557749` of the first attempt (index rebuild) is not on the plan branch; run `python3 scripts/build_indexes.py` again.
