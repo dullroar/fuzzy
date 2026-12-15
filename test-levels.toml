@@ -1,0 +1,16 @@
+# Test levels of this book repository. It has no test suite: the full level lists the
+# release checks of .github/workflows/exercises.yml and memory/test-ci-coverage.md.
+schema_version = 1
+
+[levels.full]
+# The host python has no duckdb or nbformat, so the exercise checks run in the course container.
+commands = [
+  "python3 exercises/container.py exec -- python3 exercises/test_load.py",
+  "python3 exercises/container.py exec -- python3 exercises/test_runner.py",
+  "python3 exercises/container.py exec -- python3 exercises/run.py --all",
+  "python3 exercises/test_container.py",
+  "python3 scripts/plan_preflight.py --all",
+]
+timeout_minutes = 10
+exclusive = true
+ci_workflow = ".github/workflows/exercises.yml"
