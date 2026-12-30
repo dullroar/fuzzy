@@ -51,8 +51,9 @@ You need no database server. The examples read the CSV files in [data/](data/REA
    kernels, builds the book in a temporary folder and compares the student archive with its source.
    It also needs `jupyter-book` 1.x (`python -m pip install "jupyter-book<2"`).
 
-`requirements.txt` in this folder is a pinned freeze of the original authoring environment (2023, older Python). You do
-not need it for the exercises or the labs. Use `exercises/env/requirements-notebook.txt` instead.
+The root `requirements.txt` comes from the 2023 authoring environment and includes later
+updates to packages such as `docutils`. For the exercises and labs, use
+`exercises/env/requirements-notebook.txt` instead.
 
 The old SQL Server and Postgres setup is archival. See [Setup/README.md](Setup/README.md).
 
